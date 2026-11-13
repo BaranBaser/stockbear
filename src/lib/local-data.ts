@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeBistSymbol } from "./instruments";
 
 export const DATA_KEYS = {
   watchlist: "stockbear.watchlist",
@@ -29,6 +30,8 @@ const alarm = z
 const historyEntry = alarm.omit({ active: true, createdAt: true }).extend({
   triggeredPrice: positive,
   triggeredAt: z.string().datetime({ offset: true }),
+  alarmId: z.string().optional(),
+  quoteAsOf: z.string().datetime({ offset: true }).optional(),
 });
 export type Position = z.infer<typeof position>;
 export type Alarm = z.infer<typeof alarm>;
@@ -248,6 +251,10 @@ export function createLocalDataStores(
       add: (value: Position) =>
         portfolio.update((previous) => {
           const next = position.parse(value);
+          const code = normalizeBistSymbol(next.symbol);
+          if (!code)
+            throw new Error("Yalnızca TRY fiyatlı BIST hisseleri eklenebilir.");
+          next.symbol = code;
           const existing = previous.find((item) => item.symbol === next.symbol);
           if (!existing) return [...previous, next];
           const lots = existing.lots + next.lots;
@@ -302,6 +309,32 @@ export function createLocalDataStores(
     },
     alarmHistory: {
       ...alarmHistory,
+      claim: (
+        value: Omit<AlarmHistoryEntry, "id"> & {
+          alarmId: string;
+          quoteAsOf: string;
+        },
+      ) => {
+        let claimed = false;
+        const saved = alarmHistory.update((previous) => {
+          const id = `${value.alarmId}:${value.type}:${value.targetPrice}:${value.quoteAsOf}`;
+          if (
+            previous.some(
+              (entry) =>
+                entry.id === id ||
+                (entry.alarmId === value.alarmId &&
+                  Date.parse(value.triggeredAt) -
+                    Date.parse(entry.triggeredAt) <
+                    30 * 60 * 1000),
+            )
+          )
+            return previous;
+          const entry = historyEntry.parse({ ...value, id });
+          claimed = true;
+          return [entry, ...previous].slice(0, 100);
+        });
+        return saved && claimed;
+      },
       add: (value: Omit<AlarmHistoryEntry, "id">) =>
         alarmHistory.update((previous) =>
           [historyEntry.parse({ ...value, id: newId() }), ...previous].slice(

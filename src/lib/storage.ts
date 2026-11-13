@@ -95,6 +95,7 @@ export function useAlarmHistory() {
     entries,
     storage,
     add: stores.alarmHistory.add,
+    claim: stores.alarmHistory.claim,
     clear: stores.alarmHistory.clear,
   };
 }

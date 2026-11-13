@@ -91,7 +91,7 @@ stockbear/
 
 ## Lisans
 
-MIT
+Bu özel depoda henüz bir LICENSE dosyası bulunmuyor. Açık kaynak lisansı ilan edilmemiştir.
 
 ## Beta geliştirme durumu
 

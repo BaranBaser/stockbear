@@ -46,17 +46,21 @@ describe("market feed", () => {
     expect(parseQuote(usd, "AAPL").currency).toBe("USD");
     expect(parseQuote(chart(), "THYAO.IS").currency).toBe("—");
   });
-  it("stops a slow market scan within its request budget and marks unqueried symbols unavailable", async () => {
+  it("preserves fast quotes while enforcing a hard scan budget and marking the rest unavailable", async () => {
     vi.useFakeTimers();
-    const load = vi.fn(async (symbol: string) => {
-      await vi.advanceTimersByTimeAsync(2);
-      return { ...parseQuote(chart(), "THYAO.IS"), symbol };
-    });
-    const result = await collectQuotes(["A", "B", "C"], load, 1, 1);
-    expect(load).toHaveBeenCalledTimes(1);
+    const load = vi.fn((symbol: string) =>
+      symbol === "A"
+        ? Promise.resolve({ ...parseQuote(chart(), "THYAO.IS"), symbol })
+        : new Promise<never>(() => {}),
+    );
+    const pending = collectQuotes(["A", "B", "C"], load, 1, 50);
+    await vi.advanceTimersByTimeAsync(51);
+    const result = await pending;
+    expect(load).toHaveBeenCalledTimes(2);
     expect(result.stocks.map((q) => q.symbol)).toEqual(["A"]);
     expect(result.unavailableSymbols).toEqual(["B", "C"]);
     expect(result.requestedCount).toBe(3);
+    expect(vi.getTimerCount()).toBe(0);
   });
   it("keeps the last successful quote and original timestamp during partial refresh", () => {
     const old = { ...parseQuote(chart(), "THYAO.IS"), symbol: "THYAO" };

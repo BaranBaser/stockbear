@@ -1,3 +1,4 @@
+import { fetchJson } from "./http";
 import { z } from "zod";
 
 const symbolSchema = z
@@ -157,7 +158,25 @@ export async function collectQuotes<T extends MarketQuote>(
       break;
     }
     const batch = symbols.slice(i, i + concurrency);
-    const results = await Promise.allSettled(batch.map(load));
+    const remaining = budgetMs - (Date.now() - startedAt);
+    const results = await Promise.allSettled(
+      batch.map(async (symbol) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          return await Promise.race([
+            load(symbol),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(
+                () => reject(new Error("Toplam istek süresi doldu.")),
+                remaining,
+              );
+            }),
+          ]);
+        } finally {
+          clearTimeout(timer);
+        }
+      }),
+    );
     results.forEach((result, index) => {
       if (result.status === "fulfilled") stocks.push(result.value);
       else unavailableSymbols.push(batch[index]);
@@ -190,29 +209,24 @@ export function createYahooClient(
       return Promise.resolve(cached.data);
     const running = pending.get(key);
     if (running) return running;
+    if (pending.size >= 1000)
+      return Promise.reject(
+        new Error("Veri servisi meşgul. Daha sonra tekrar deneyin."),
+      );
     const request = (async () => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${new URLSearchParams({ range, interval })}`;
-        const response = await fetcher(url, {
-          headers: { "User-Agent": "Mozilla/5.0" },
-          signal: controller.signal,
-        });
-        if (!response.ok)
-          throw new Error(
-            `Veri sağlayıcısı yanıt vermedi (${response.status}).`,
-          );
-        const json = await response.json();
-        const data = chartSchema.parse(json.chart?.result?.[0]);
-        parseQuote(data, symbol);
-        // Keep the process cache bounded, including arbitrary valid user symbols.
-        if (cache.size >= 1000) cache.delete(cache.keys().next().value!);
-        cache.set(key, { data, at: Date.now() });
-        return data;
-      } finally {
-        clearTimeout(timer);
-      }
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${new URLSearchParams({ range, interval })}`;
+      const json = (await fetchJson(
+        url,
+        { headers: { "User-Agent": "Mozilla/5.0" } },
+        timeoutMs,
+        fetcher,
+      )) as { chart?: { result?: unknown[] } };
+      const data = chartSchema.parse(json.chart?.result?.[0]);
+      parseQuote(data, symbol);
+      // Keep the process cache bounded, including arbitrary valid user symbols.
+      if (cache.size >= 1000) cache.delete(cache.keys().next().value!);
+      cache.set(key, { data, at: Date.now() });
+      return data;
     })();
     pending.set(key, request);
     void request.finally(() => pending.delete(key)).catch(() => {});

@@ -1,3 +1,4 @@
+import { sessionReturn } from "@/lib/returns";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -33,7 +34,15 @@ export const Route = createFileRoute("/karsilastir")({
 
 const COLORS = ["#3b82f6", "#ef4444", "#22c55e", "#f59e0b"];
 
-function StockRow({ symbol, index, history }: { symbol: string; index: number; history: Array<{ close: number; high: number; low: number; volume: number }> }) {
+function StockRow({
+  symbol,
+  index,
+  history,
+}: {
+  symbol: string;
+  index: number;
+  history: Array<{ close: number; high: number; low: number; volume: number }>;
+}) {
   const quote = useLivePrice(symbol);
   const { price, changePercent, hasData } = quote;
 
@@ -42,18 +51,18 @@ function StockRow({ symbol, index, history }: { symbol: string; index: number; h
     return runSimpleTechnicalEngine(history, symbol);
   }, [history, symbol]);
 
-  const returns = useMemo(() => {
-    if (history.length < 2) return { daily: 0, weekly: 0, monthly: 0 };
-    const latest = history[history.length - 1].close;
-    const d1 = history[history.length - 2]?.close || latest;
-    const w1 = history[Math.max(0, history.length - 5)]?.close || latest;
-    const m1 = history[Math.max(0, history.length - 22)]?.close || latest;
-    return {
-      daily: ((latest - d1) / d1) * 100,
-      weekly: ((latest - w1) / w1) * 100,
-      monthly: ((latest - m1) / m1) * 100,
-    };
-  }, [history]);
+  const returns = useMemo(
+    () => ({
+      daily: sessionReturn(history, 1),
+      weekly: sessionReturn(history, 5),
+      monthly: sessionReturn(history, 21),
+    }),
+    [history],
+  );
+  const formatReturn = (value: number | null) =>
+    value === null
+      ? "Hesaplanamıyor"
+      : `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
 
   const stockName = stocks.find((s) => s.symbol === symbol)?.name || symbol;
 
@@ -63,7 +72,9 @@ function StockRow({ symbol, index, history }: { symbol: string; index: number; h
       <div className="flex items-center justify-between">
         <div>
           <div className="text-xs text-muted-foreground">{stockName}</div>
-          <div className="text-xl font-bold">{hasData ? `${price.toFixed(2)} TL` : "Fiyat alınamadı"}</div>
+          <div className="text-xl font-bold">
+            {hasData ? `${price.toFixed(2)} TL` : "Fiyat alınamadı"}
+          </div>
           <div
             className={`text-sm font-medium ${
               changePercent >= 0
@@ -84,42 +95,39 @@ function StockRow({ symbol, index, history }: { symbol: string; index: number; h
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className="p-2 rounded-lg bg-secondary/40">
-          <div className="text-[10px] text-muted-foreground">Günlük</div>
+          <div className="text-[10px] text-muted-foreground">1 işlem günü</div>
           <div
             className={`text-xs font-semibold ${
-              returns.daily >= 0
+              (returns.daily ?? 0) >= 0
                 ? "text-[color:var(--success)]"
                 : "text-destructive"
             }`}
           >
-            {returns.daily >= 0 ? "+" : ""}
-            {returns.daily.toFixed(2)}%
+            {formatReturn(returns.daily)}
           </div>
         </div>
         <div className="p-2 rounded-lg bg-secondary/40">
-          <div className="text-[10px] text-muted-foreground">Haftalık</div>
+          <div className="text-[10px] text-muted-foreground">5 işlem günü</div>
           <div
             className={`text-xs font-semibold ${
-              returns.weekly >= 0
+              (returns.weekly ?? 0) >= 0
                 ? "text-[color:var(--success)]"
                 : "text-destructive"
             }`}
           >
-            {returns.weekly >= 0 ? "+" : ""}
-            {returns.weekly.toFixed(2)}%
+            {formatReturn(returns.weekly)}
           </div>
         </div>
         <div className="p-2 rounded-lg bg-secondary/40">
-          <div className="text-[10px] text-muted-foreground">Aylık</div>
+          <div className="text-[10px] text-muted-foreground">21 işlem günü</div>
           <div
             className={`text-xs font-semibold ${
-              returns.monthly >= 0
+              (returns.monthly ?? 0) >= 0
                 ? "text-[color:var(--success)]"
                 : "text-destructive"
             }`}
           >
-            {returns.monthly >= 0 ? "+" : ""}
-            {returns.monthly.toFixed(2)}%
+            {formatReturn(returns.monthly)}
           </div>
         </div>
       </div>
@@ -155,37 +163,79 @@ function KarsilastirPage() {
 
   const fetchHistory = useServerFn(fetchStockHistory);
 
-  const queryFn = useCallback(async (s: string) => {
-    try {
-      const r = await fetchHistory({ data: { symbol: s, range: "6mo" } });
-      return r ?? [];
-    } catch (e) { console.warn("fetchComparisonHistory error:", e);
-      return [];
-    }
-  }, [fetchHistory]);
+  const queryFn = useCallback(
+    async (s: string) => {
+      try {
+        const r = await fetchHistory({ data: { symbol: s, range: "6mo" } });
+        return r ?? [];
+      } catch (e) {
+        console.warn("fetchComparisonHistory error:", e);
+        return [];
+      }
+    },
+    [fetchHistory],
+  );
 
-  const { data: hist0 = [], isLoading: loading0 } = useQuery({ queryKey: ["stock-history", symbols[0], "6mo"], queryFn: () => queryFn(symbols[0]), staleTime: 300_000, throwOnError: false, enabled: symbols.length > 0 });
-  const { data: hist1 = [], isLoading: loading1 } = useQuery({ queryKey: ["stock-history", symbols[1], "6mo"], queryFn: () => queryFn(symbols[1]), staleTime: 300_000, throwOnError: false, enabled: symbols.length > 1 });
-  const { data: hist2 = [], isLoading: loading2 } = useQuery({ queryKey: ["stock-history", symbols[2], "6mo"], queryFn: () => queryFn(symbols[2]), staleTime: 300_000, throwOnError: false, enabled: symbols.length > 2 });
-  const { data: hist3 = [], isLoading: loading3 } = useQuery({ queryKey: ["stock-history", symbols[3], "6mo"], queryFn: () => queryFn(symbols[3]), staleTime: 300_000, throwOnError: false, enabled: symbols.length > 3 });
+  const { data: hist0 = [], isLoading: loading0 } = useQuery({
+    queryKey: ["stock-history", symbols[0], "6mo"],
+    queryFn: () => queryFn(symbols[0]),
+    staleTime: 300_000,
+    throwOnError: false,
+    enabled: symbols.length > 0,
+  });
+  const { data: hist1 = [], isLoading: loading1 } = useQuery({
+    queryKey: ["stock-history", symbols[1], "6mo"],
+    queryFn: () => queryFn(symbols[1]),
+    staleTime: 300_000,
+    throwOnError: false,
+    enabled: symbols.length > 1,
+  });
+  const { data: hist2 = [], isLoading: loading2 } = useQuery({
+    queryKey: ["stock-history", symbols[2], "6mo"],
+    queryFn: () => queryFn(symbols[2]),
+    staleTime: 300_000,
+    throwOnError: false,
+    enabled: symbols.length > 2,
+  });
+  const { data: hist3 = [], isLoading: loading3 } = useQuery({
+    queryKey: ["stock-history", symbols[3], "6mo"],
+    queryFn: () => queryFn(symbols[3]),
+    staleTime: 300_000,
+    throwOnError: false,
+    enabled: symbols.length > 3,
+  });
   const allHistories = [hist0, hist1, hist2, hist3];
   const histories = allHistories.slice(0, symbols.length);
-  const historiesLoading = [loading0, loading1, loading2, loading3].slice(0, symbols.length).some(Boolean);
+  const historiesLoading = [loading0, loading1, loading2, loading3]
+    .slice(0, symbols.length)
+    .some(Boolean);
 
   const radarData = useMemo(() => {
-    const metrics = ["Getiri (Aylık)", "Volatilite", "RSI", "Hacim", "Trend Gücü"];
+    const metrics = [
+      "Getiri puanı (21 seans)",
+      "Volatilite",
+      "RSI",
+      "Hacim",
+      "Trend Gücü",
+    ];
     return metrics.map((metric) => {
-      const entry: Record<string, string> = { metric };
+      const entry: Record<string, string | null> = { metric };
       symbols.forEach((s, i) => {
         const h = histories[i];
         if (h.length < 2) {
-          entry[s] = "0";
+          entry[s] = null;
           return;
         }
         const closes = h.map((p: { close: number }) => p.close);
-        const latest = closes[closes.length - 1];
-        const m22 = closes[Math.max(0, closes.length - 22)] || latest;
-        const monthlyReturn = ((latest - m22) / m22) * 100;
+        const monthlyReturn = sessionReturn(h, 21);
+        if (
+          ((metric === "Getiri puanı (21 seans)" || metric === "Trend Gücü") &&
+            monthlyReturn === null) ||
+          (metric === "RSI" && h.length < 15)
+        ) {
+          entry[s] = null;
+          return;
+        }
         const vol =
           Math.sqrt(
             closes.reduce((acc: number, c: number, idx: number) => {
@@ -209,8 +259,11 @@ function KarsilastirPage() {
         }
 
         switch (metric) {
-          case "Getiri (Aylık)":
-            entry[s] = Math.max(0, Math.min(100, monthlyReturn + 50)).toFixed(0);
+          case "Getiri puanı (21 seans)":
+            entry[s] = Math.max(
+              0,
+              Math.min(100, (monthlyReturn ?? 0) + 50),
+            ).toFixed(0);
             break;
           case "Volatilite":
             entry[s] = Math.min(100, vol * 5).toFixed(0);
@@ -220,13 +273,22 @@ function KarsilastirPage() {
             break;
           case "Hacim": {
             const volumes = h.map((p: { volume?: number }) => p.volume ?? 0);
-            const avgVolume = volumes.length > 0 ? volumes.reduce((a: number, b: number) => a + b, 0) / volumes.length : 0;
+            const avgVolume =
+              volumes.length > 0
+                ? volumes.reduce((a: number, b: number) => a + b, 0) /
+                  volumes.length
+                : 0;
             const maxVolume = Math.max(...volumes, 1);
-            entry[s] = Math.min(100, Math.round((avgVolume / maxVolume) * 100)).toFixed(0);
+            entry[s] = Math.min(
+              100,
+              Math.round((avgVolume / maxVolume) * 100),
+            ).toFixed(0);
             break;
           }
           case "Trend Gücü":
-            entry[s] = String(Math.floor(Math.abs(monthlyReturn) * 3 + 20));
+            entry[s] = String(
+              Math.floor(Math.abs(monthlyReturn ?? 0) * 3 + 20),
+            );
             break;
         }
       });
@@ -321,6 +383,10 @@ function KarsilastirPage() {
         </ResponsiveContainer>
       </div>
 
+      <p className="text-xs text-muted-foreground">
+        Radar değerleri karşılaştırma için 0–100 puan ölçeğindedir; getiri
+        yüzdesi değildir. Eksik geçmiş hesaplanamıyor olarak gösterilir.
+      </p>
       <div className="rounded-xl bg-card border border-border overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -347,7 +413,7 @@ function KarsilastirPage() {
                 <td className="p-3 font-medium">{row.metric}</td>
                 {symbols.map((s) => (
                   <td key={s} className="p-3 text-right">
-                    {row[s]}
+                    {row[s] ?? "Hesaplanamıyor"}
                   </td>
                 ))}
               </tr>

@@ -11,6 +11,7 @@ import aiChip from "@/assets/ai-chip.jpg";
 import { stocks } from "@/lib/market-data";
 import { usePreferences } from "@/lib/preferences";
 import { HeaderAccount } from "./HeaderAccount";
+import { LocalAccountNotice } from "./LocalAccountNotice";
 
 const bottomNav = [
   { icon: Home, label: "Ana Sayfa", to: "/" },
@@ -180,6 +181,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main id="main-content" className={`flex-1 min-w-0 overflow-x-hidden p-4 md:p-6 space-y-6 ${isMobile ? "pb-24" : ""}`} tabIndex={-1}>
           <p className="text-xs text-muted-foreground rounded-lg border border-border p-3">Çevrimiçi beta · Veriler gecikebilir. Analizler deneyseldir ve yatırım tavsiyesi değildir. Portföy ve takip kayıtları bu tarayıcıda saklanır.</p>
+          <LocalAccountNotice />
           {children}
         </main>
       </div>
@@ -211,19 +213,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-// Shared helpers
-function seedRandom(seed: number) {
-  return () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-}
-export function genLine(seed: number, points = 40, trend: "up" | "down" | "flat" = "up") {
-  const r = seedRandom(seed);
-  const arr: number[] = []; let v = 50;
-  for (let i = 0; i < points; i++) {
-    const drift = trend === "up" ? 0.6 : trend === "down" ? -0.6 : 0;
-    v += (r() - 0.5) * 6 + drift; arr.push(v);
-  }
-  return arr;
-}
 export function Sparkline({ data, color, height = 60, width = 200, fill = true }: { data: number[]; color: string; height?: number; width?: number; fill?: boolean }) {
   const min = Math.min(...data), max = Math.max(...data), range = max - min || 1;
   const step = width / (data.length - 1);

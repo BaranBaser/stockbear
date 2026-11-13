@@ -1,5 +1,5 @@
 {
-  "name": "tanstack_start_ts",
+  "name": "stockbear",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -13,7 +13,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "smoke": "node release-smoke.mjs"
+    "smoke": "node release-smoke.mjs",
+    "lint:check": "eslint src --rule \"prettier/prettier: off\""
   },
   "dependencies": {
     "@radix-ui/react-popover": "^1.1.15",
