@@ -1,0 +1,14 @@
+.git
+node_modules
+.output
+.nitro
+.wrangler
+.tanstack
+.vercel
+dist
+.env
+.env.*
+!.env.example
+*.log
+.release*
+ml-api

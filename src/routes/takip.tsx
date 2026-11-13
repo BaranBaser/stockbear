@@ -1,3 +1,4 @@
+import { LocalDataNotice } from "@/components/LocalDataNotice";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
@@ -72,7 +73,7 @@ function WatchlistCard({ symbol, onToggle }: { symbol: string; onToggle: () => v
 }
 
 function TakipPage() {
-  const { list, toggle } = useWatchlist();
+  const { list, toggle, storage } = useWatchlist();
   const [showAdd, setShowAdd] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const notAdded = useMemo(() => {
@@ -84,6 +85,7 @@ function TakipPage() {
 
   return (
     <AppShell>
+      <LocalDataNotice status={storage} label="Takip listesi" />
       <PageHeader
         title="Takip Listem"
         subtitle="Favori hisselerinizi buradan izleyin. Listeniz bu tarayıcıda saklanır."
@@ -121,7 +123,7 @@ function TakipPage() {
         {list.length === 0 && (
           <div className="col-span-full text-center py-16 text-muted-foreground">
             <Star className="w-8 h-8 mx-auto mb-3 opacity-50" />
-            <p className="text-sm">Takip listeniz boş. Yukarıdan hisse ekleyin.</p>
+            <p className="text-sm">{!storage.ready ? "Yerel kayıtlar yükleniyor…" : storage.issue ? "Kayıtlar okunamadı; yukarıdaki uyarıyı inceleyin." : "Takip listeniz boş. Yukarıdan hisse ekleyin."}</p>
           </div>
         )}
       </div>

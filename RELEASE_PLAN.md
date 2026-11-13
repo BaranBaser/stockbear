@@ -1,8 +1,61 @@
 # Stockbear ilk beta yayın planı
 
+## Geliştirici devri — 13 Kasım 2026
+
+Bu bölüm aşağıdaki tarihsel planın güncel devamıdır.
+
+- Dal: `codex/reliable-market-data`. Node.js 24; `npm ci`, `npx tsc --noEmit`,
+  `npm test`, `npm audit --audit-level=moderate`, `npm run build`, `npm run smoke`.
+- Son tam test: 13 dosya / 106 test geçti; bağımlılık taraması 0 açık. Tam lintte
+  eski biçimlendirme borcu var; anlamsal lintte yalnızca AppShell Fast Refresh
+  uyarısı bulunuyor. Yeni çıkış menüsünün lint kontrolü temiz.
+- Gelişmiş Ayarlar: hesap, güvenlik, görünüm, bildirim izinleri, veri/yedek ve
+  gelişmiş bağlantı kontrolleri. Hakkında kaldırıldı. Sağ üstte Giriş yap/Kayıt ol,
+  oturum açınca Hesabım menüsü ve bu cihazdan Çıkış yap bulunur.
+- Firebase kaldırıldı; ayrı Supabase projesi ve Brevo SMTP kullanılır.
+  [AUTH_SETUP.md](AUTH_SETUP.md) hesap/proje geçişini, kullanıcı tarafından
+  doğrulanan mail kaydını ve henüz canlıda denenmeyen şifre sıfırlamayı anlatır.
+  [DEPLOYMENT.md](DEPLOYMENT.md) Vercel/Docker yayın yolunu belgeler.
+- Yayın adresi: https://stockbear-bay.vercel.app. Yeni sürüm
+  `dpl_3HsyArSXArqcY9NRWWS9T4HorcEW` ile promote edildi. Canlı 15 sayfa/40 varlık
+  smoke ve tarayıcıda giriş/kayıt bağlantıları geçti; konsol hata kaydı boş.
+- Kişisel kayıtlar tarayıcıda kalır; hesapla bulut senkronizasyonu yok. Alarmlar
+  sayfa açıkken çalışır; PWA/push beta kapsamı dışında. AI skorları kalibre edilmiş
+  başarı olasılığı veya yatırım tavsiyesi değildir.
+- Devam önceliği: canlı şifre sıfırlama → doğrulama bağlantısı → yeni şifreyle
+  giriş ve eski/süresi geçmiş link kontrolü. Ardından hesap bazlı veri saklama ve
+  sunucu alarmları ayrı işler olarak tasarlanmalı.
+- GitHub için kullanıcı yalnızca iki kişinin eriştiği özel depo istedi. Mevcut
+  `BaranBaser/stockbear` kontrolde Public çıktı; bağlı hesapta admin yetkisi yok.
+  Özel hedef doğrulanmadan yeni değişiklikler bu depoya gönderilmemeli.
+
 Tarih: 6 Kasım 2026. İncelenen temel: `890434bf383e90036bf0e4262edcae3436d71c3e`.
 
 Amaç: Kullanıcı bir BIST hissesini bulabilsin, kaynağı ve zamanı belli fiyatı ile gerçek geçmiş grafiğini inceleyebilsin ve takip listesine ekleyebilsin. Veri sağlanamadığında örnek fiyat veya üretilmiş grafik güncel veri olarak gösterilmesin.
+
+## Yayın adayı kontrolleri — 13 Kasım 2026
+
+- İlk beta çevrimiçi olarak hazırlanmıştır. Tarayıcıda worker değerlendirme hatası tekrar gözlendiği için PWA eklentisi, kaydı ve manifest bağlantısı kaldırıldı. Eski kayıtlar için istek yakalamayan, kendini kaldıran `/sw.js` sunulur. PWA tamamlandı sayılmaz; bu sürümün kapsamı dışındadır.
+- Arama önerilerindeki örnek fiyatlar kaldırıldı. Klavye odağı sonuçlara geçince liste kapanmaz; Enter ile doğru analiz adresi açılır. Kapalı mobil menü etkileşime kapatıldı. Çevrimiçi beta ve cihazda saklama bilgisi ekranlarda görünür.
+- Çalışmayan e-posta/push/haber/AI bildirim anahtarları yerine gerçek beta kapsamı anlatılır. Alarmlar sayfası açıkken kontrol şartı açıkça gösterilir. Hakkında ekranındaki doğrulanmamış model/barındırma iddiaları kaldırıldı.
+- Node 24, `npm ci`, dar kapsamlı bağımlılık yamaları ve yenilenen kilit dosyasıyla `npm audit --audit-level=moderate`: **0 açık**. Zod 4 şema uyarlaması ve yamalı TanStack Start üretim derlemesinde çalıştı. Firebase'in yapılandırılmış giriş akışı denenmedi.
+- `/health` sağlayıcılardan bağımsızdır. HTML `no-store`, nosniff/referrer/frame başlıkları eklendi; hata kodları ve yanıt gövdeleri korunur. Docker artık yalnızca `.output` ile yetkisiz `node` kullanıcısında çalışır. Eski localhost Python/CORS ayarları temizlendi.
+- **Geçen yerel kontroller:** Temiz `npm ci`, 93 test, TypeScript, Windows üretim derlemesi, Linux Docker build ve iki ortamda `npm run smoke`. Smoke: 15 sayfa, 54 JS/CSS varlığı, sağlık GET/HEAD/POST, 404 ve eski worker betiği. Biçimlendirme hariç tüm `src` lint kontrolünde hata yok; mevcut Fast Refresh uyarısı sürer. Tam lint biçimlendirme borcu bu tur kapatılmadı.
+- **Tarayıcı:** GARAN portföy ekleme → yenileme → önbellek temizleme sonrası kayıt korunması; takip ekleme → yenileme → takip listesi; alarm ekleme → yenileme → pasifleştirme → silme geçti. Deneme kayıtları temizlendi. GARAN ve THYAO fiyatı/kaynak zamanı, gerçek geçmiş, bilinmeyen sembolde açık hata ve 390×844 mobil menü/görünüm kontrol edildi. Mobil sayfada yatay taşma yok. Linux paketinden THYAO fiyatı ve 250 günlük geçmiş alındı.
+- GitHub Actions için aynı test/build/audit/smoke adımları eklendi; uzak CI henüz çalıştırılmadı. GitHub push, merge veya dağıtım yapılmadı.
+- Vercel ortamında yanlışlıkla Node sunucu paketi seçilmesi düzeltildi: `VERCEL=1` ile Vercel preset'i, normal yerel/Docker build ile Node preset'i seçilir. Vercel build yerelde v3 çıktı, Node 24 sunucu fonksiyonu ve SSR yönlendirmesi üretti. Bu platformda yayın yapılmış olduğunu göstermez.
+- Linux paketinde gerçek THYAO analizi ve Kronos yanıtı alındı; kalibre edilmemiş teknik puan ve MAPE açıklamaları görünür. Güncel fiyat ile analizde kullanılan son günlük kapanışın farklı olabildiği görüldüğü için analiz kartının fiyat etiketi açıkça günlük kapanış olarak düzeltildi.
+- **Kalan dış kontrol:** Vercel bağlantısı yeniden oturum açmayı istedi. Mevcut yayın projesi, barındırılan önizlemede sağlayıcı erişimi, alan adı ve üretime geri dönüş hedefi doğrulanmadı. Bu bilgiler tamamlanmadan üretim yayını doğrulanmış sayılmaz. Adımlar: [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Yerel kayıt güvenliği — 13 Kasım 2026
+
+- Önceki sürüm `376117c`, `codex/reliable-market-data` dalına gönderilmişti. Bu bölümdeki yeni değişiklikler yereldir; henüz GitHub'a gönderilmedi veya yayınlanmadı.
+- Portföy, takip listesi, alarmlar ve alarm geçmişi doğrulanan ortak depolamaya taşındı. Eski dizi biçimi korunuyor. Peş peşe güncellemeler son kaydı yeniden okur; aynı tur tetiklenen alarm geçmişleri birbirini ezmez.
+- Bozuk JSON, geçersiz değerler, kapalı depolama ve kota hataları açık uyarı verir. Bozuk ham veri otomatik silinmez veya üzerine yazılmaz; yedek indirme ve yeniden okuma sunulur. Formlar ancak kayıt başarılıysa temizlenir.
+- Önbellek temizliğinin portföyü, takip listesini ve alarmları da silmesi düzeltildi. Kişisel kayıt sıfırlama ayrı ve onaylıdır; uygulama tercihlerini ve diğer uygulamaların verilerini korur.
+- Yeni testler bozuk kayıt, kota, hızlı güncelleme, sekme olayı, birden fazla alarm geçmişi, temizleme sınırları ve sunucu render'ında tarayıcı depolamasına erişilmemesini kapsar. 90 test, TypeScript ve değişen dosyaların biçimlendirme kuralı hariç lint kontrolü geçti.
+- Üretim derlemesi geçti. Güncel sürüm `http://127.0.0.1:4321` üzerinde başlatıldı; ana sayfa, takip, portföy, alarm, ayarlar ve THYAO analiz adresi HTTP 200 ve HTML belge döndürdü. Bu kontrol tarayıcıdaki etkileşim veya canlı veri doğrulaması değildir.
+- Sınırlar: Eşzamanlı farklı sekme yazımları atomik değildir; hesaplar arası senkronizasyon ve yedekten otomatik içe aktarma yoktur. Bu tur tarayıcı etkileşim testi yapılmadı. PWA çevrimdışı geçişi ve barındırma doğrulaması açık kalıyor.
 
 ## İkinci uygulama sonucu — 6 Kasım 2026
 

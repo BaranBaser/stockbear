@@ -13,7 +13,9 @@ const result = spawnSync(
     stdio: "inherit",
     env: {
       ...process.env,
-      NITRO_PRESET: process.env.NITRO_PRESET || "node-server",
+      NITRO_PRESET:
+        process.env.NITRO_PRESET ||
+        (process.env.VERCEL === "1" ? "vercel" : "node-server"),
     },
   },
 );

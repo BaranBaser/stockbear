@@ -19,7 +19,7 @@ export const batchInput = z.object({
 
 const numberArray = z.array(z.number().finite().nullable());
 const chartSchema = z.object({
-  meta: z.record(z.unknown()),
+  meta: z.record(z.string(), z.unknown()),
   timestamp: z.array(z.number().finite()).optional(),
   indicators: z
     .object({

@@ -9,6 +9,7 @@ dist-ssr/
 .tanstack/
 .nitro/
 .vercel/
+.release-evidence/
 
 # Logs
 logs/
@@ -52,3 +53,5 @@ components.json
 .prettierrc
 .prettierignore
 AGENTS.md
+.vercel
+.env*

@@ -1,89 +1,100 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+import { createLocalDataStores, type LocalDataIssue } from "./local-data";
 
-type Watchlist = string[];
-type Portfolio = { symbol: string; lots: number; avgPrice: number }[];
-type Alarm = { id: string; symbol: string; type: "above" | "below"; targetPrice: number; active: boolean; createdAt: string };
+const stores = createLocalDataStores(
+  () => window.localStorage,
+  (listener) => {
+    const onStorage = (event: StorageEvent) => {
+      try {
+        if (event.storageArea === window.localStorage) listener(event.key);
+      } catch {
+        listener(event.key);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  },
+);
 
-const WKEY = "stockbear.watchlist";
-const PKEY = "stockbear.portfolio";
-const AKEY = "stockbear.alarms";
+export type LocalDataStatus = {
+  ready: boolean;
+  issue: LocalDataIssue | null;
+  key: string;
+  reload: () => void;
+  readBackup: () => string | null;
+};
+
+function useLocalData<T>(store: {
+  getSnapshot: () => { data: T; ready: boolean; issue: LocalDataIssue | null };
+  getServerSnapshot: () => {
+    data: T;
+    ready: boolean;
+    issue: LocalDataIssue | null;
+  };
+  subscribe: (listener: () => void) => () => void;
+  key: string;
+  reload: () => void;
+  readBackup: () => string | null;
+}) {
+  const snapshot = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getServerSnapshot,
+  );
+  const storage: LocalDataStatus = {
+    ready: snapshot.ready,
+    issue: snapshot.issue,
+    key: store.key,
+    reload: store.reload,
+    readBackup: store.readBackup,
+  };
+  return { data: snapshot.data, storage };
+}
+
+export function reloadLocalData() {
+  Object.values(stores).forEach((store) => store.reload());
+}
 
 export function useWatchlist() {
-  const [list, setList] = useState<Watchlist>([]);
-  useEffect(() => {
-    const raw = localStorage.getItem(WKEY);
-    if (raw) try { setList(JSON.parse(raw)); } catch (e) { console.warn("Watchlist parse error:", e); }
-    else setList(["THYAO", "ASELS", "AKBNK"]);
-  }, []);
-  const save = (next: Watchlist) => { setList(next); localStorage.setItem(WKEY, JSON.stringify(next)); };
-  const toggle = (s: string) => save(list.includes(s) ? list.filter((x) => x !== s) : [...list, s]);
-  return { list, toggle, has: (s: string) => list.includes(s), save };
+  const { data: list, storage } = useLocalData(stores.watchlist);
+  return {
+    list,
+    storage,
+    toggle: stores.watchlist.toggle,
+    save: stores.watchlist.save,
+    has: (symbol: string) => list.includes(symbol.trim().toUpperCase()),
+  };
 }
 
 export function usePortfolio() {
-  const [items, setItems] = useState<Portfolio>([]);
-  useEffect(() => {
-    const raw = localStorage.getItem(PKEY);
-    if (raw) try { setItems(JSON.parse(raw)); return; } catch (e) { console.warn("Portfolio parse error:", e); }
-    setItems([]);
-  }, []);
-  const save = (next: Portfolio) => { setItems(next); localStorage.setItem(PKEY, JSON.stringify(next)); };
-  const add = (p: Portfolio[number]) => {
-    const existing = items.find((x) => x.symbol === p.symbol);
-    if (existing) {
-      const totalLots = existing.lots + p.lots;
-      const avg = (existing.lots * existing.avgPrice + p.lots * p.avgPrice) / totalLots;
-      save(items.map((x) => x.symbol === p.symbol ? { ...x, lots: totalLots, avgPrice: avg } : x));
-    } else save([...items, p]);
+  const { data: items, storage } = useLocalData(stores.portfolio);
+  return {
+    items,
+    storage,
+    add: stores.portfolio.add,
+    remove: stores.portfolio.remove,
+    save: stores.portfolio.save,
   };
-  const remove = (s: string) => save(items.filter((x) => x.symbol !== s));
-  return { items, add, remove, save };
 }
 
 export function useAlarms() {
-  const [alarms, setAlarms] = useState<Alarm[]>([]);
-  useEffect(() => {
-    const raw = localStorage.getItem(AKEY);
-    if (raw) try { setAlarms(JSON.parse(raw)); } catch (e) { console.warn("Alarms parse error:", e); }
-  }, []);
-  const save = (next: Alarm[]) => { setAlarms(next); localStorage.setItem(AKEY, JSON.stringify(next)); };
-  const add = (a: Omit<Alarm, "id" | "createdAt">) => {
-    const newAlarm: Alarm = { ...a, id: Date.now().toString(36), createdAt: new Date().toISOString() };
-    save([...alarms, newAlarm]);
+  const { data: alarms, storage } = useLocalData(stores.alarms);
+  return {
+    alarms,
+    storage,
+    add: stores.alarms.add,
+    remove: stores.alarms.remove,
+    toggle: stores.alarms.toggle,
+    check: stores.alarms.check,
   };
-  const remove = (id: string) => save(alarms.filter((a) => a.id !== id));
-  const toggle = (id: string) => save(alarms.map((a) => a.id === id ? { ...a, active: !a.active } : a));
-  const check = (symbol: string, currentPrice: number) => {
-    return alarms.filter((a) => a.symbol === symbol && a.active).map((a) => ({
-      ...a,
-      triggered: a.type === "above" ? currentPrice >= a.targetPrice : currentPrice <= a.targetPrice,
-    }));
-  };
-  return { alarms, add, remove, toggle, check };
 }
 
-type AlarmHistoryEntry = {
-  id: string;
-  symbol: string;
-  type: "above" | "below";
-  targetPrice: number;
-  triggeredPrice: number;
-  triggeredAt: string;
-};
-
-const AHKEY = "stockbear.alarmHistory";
-
 export function useAlarmHistory() {
-  const [entries, setEntries] = useState<AlarmHistoryEntry[]>([]);
-  useEffect(() => {
-    const raw = localStorage.getItem(AHKEY);
-    if (raw) try { setEntries(JSON.parse(raw)); } catch (e) { console.warn("Alarm history parse error:", e); }
-  }, []);
-  const save = (next: AlarmHistoryEntry[]) => { setEntries(next); localStorage.setItem(AHKEY, JSON.stringify(next)); };
-  const add = (entry: Omit<AlarmHistoryEntry, "id">) => {
-    const newEntry: AlarmHistoryEntry = { ...entry, id: Date.now().toString(36) };
-    save([newEntry, ...entries].slice(0, 100));
+  const { data: entries, storage } = useLocalData(stores.alarmHistory);
+  return {
+    entries,
+    storage,
+    add: stores.alarmHistory.add,
+    clear: stores.alarmHistory.clear,
   };
-  const clear = () => save([]);
-  return { entries, add, clear };
 }

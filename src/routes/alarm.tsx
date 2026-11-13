@@ -1,3 +1,4 @@
+import { LocalDataNotice } from "@/components/LocalDataNotice";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
@@ -20,8 +21,8 @@ export const Route = createFileRoute("/alarm")({
 });
 
 function AlarmPage() {
-  const { alarms, add, remove, toggle } = useAlarms();
-  const { entries: alarmHistory, add: addHistory, clear: clearHistory } = useAlarmHistory();
+  const { alarms, add, remove, toggle, storage: alarmStorage } = useAlarms();
+  const { entries: alarmHistory, add: addHistory, clear: clearHistory, storage: historyStorage } = useAlarmHistory();
   const [form, setForm] = useState({ symbol: "", type: "above" as "above" | "below", targetPrice: "" });
   const fetchSingle = useServerFn(fetchSingleStock);
   const [notifPermission, setNotifPermission] = useState<typeof Notification.permission>("default");
@@ -68,10 +69,11 @@ function AlarmPage() {
   });
 
   const lastTriggeredRef = useRef<Record<string, number>>({});
+  const alarmsReadable = alarmStorage.ready && alarmStorage.issue?.kind !== "invalid" && alarmStorage.issue?.kind !== "unavailable";
 
   // Alarm tetikleme kontrolü ve bildirim gönderimi (cooldown: 30 dk)
   useEffect(() => {
-    if (priceError || !livePrices || Object.keys(livePrices).length === 0) return;
+    if (!alarmsReadable || priceError || !livePrices || Object.keys(livePrices).length === 0) return;
     const now = Date.now();
     const COOLDOWN_MS = 30 * 60 * 1000;
     for (const alarm of alarms.filter((a) => a.active)) {
@@ -81,28 +83,25 @@ function AlarmPage() {
       if (triggered) {
         const lastTime = lastTriggeredRef.current[alarm.id] || 0;
         if (now - lastTime < COOLDOWN_MS) continue;
-        lastTriggeredRef.current[alarm.id] = now;
-        sendNotification(
-          `stockbear Alarm: ${alarm.symbol}`,
-          `${alarm.symbol} fiyatı ${price.toFixed(2)} ₺ — Hedef: ${alarm.type === "above" ? "Üzeri" : "Altı"} ${alarm.targetPrice.toFixed(2)} ₺`
-        );
-        addHistory({
-          symbol: alarm.symbol,
-          type: alarm.type,
-          targetPrice: alarm.targetPrice,
-          triggeredPrice: price,
-          triggeredAt: new Date().toISOString(),
+        const saved = addHistory({
+          symbol: alarm.symbol, type: alarm.type, targetPrice: alarm.targetPrice,
+          triggeredPrice: price, triggeredAt: new Date().toISOString(),
         });
+        if (!saved) continue;
+        lastTriggeredRef.current[alarm.id] = now;
+        try {
+          sendNotification(`stockbear Alarm: ${alarm.symbol}`, `${alarm.symbol} fiyatı ${price.toFixed(2)} — Hedef: ${alarm.type === "above" ? "Üzeri" : "Altı"} ${alarm.targetPrice.toFixed(2)}`);
+        } catch (error) { console.warn("Tarayıcı bildirimi gönderilemedi.", error); }
       }
     }
-  }, [livePrices, alarms, addHistory, priceError]);
+  }, [livePrices, alarms, addHistory, priceError, alarmsReadable]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const price = Number(form.targetPrice);
-    if (!form.symbol || !price) return;
-    add({ symbol: form.symbol.toUpperCase(), type: form.type, targetPrice: price, active: true });
-    setForm({ symbol: "", type: "above", targetPrice: "" });
+    if (add({ symbol: form.symbol, type: form.type, targetPrice: price, active: true })) {
+      setForm({ symbol: "", type: "above", targetPrice: "" });
+    }
   };
 
   const activeAlarms = alarms.filter((a) => a.active);
@@ -110,10 +109,12 @@ function AlarmPage() {
 
   return (
     <AppShell>
+      <LocalDataNotice status={alarmStorage} label="Alarmlar" />
+      <LocalDataNotice status={historyStorage} label="Alarm geçmişi" />
       {alarms.length > 0 && <MarketDataStatus isError={priceError} isLoading={priceLoading} hasData={Object.keys(livePrices).length > 0} unavailableSymbols={[...new Set(alarms.map(a => a.symbol))].filter(s => !livePrices[s])} onRetry={() => refreshPrices()} />}
       <PageHeader
         title="Fiyat Alarmları"
-        subtitle="Hisse fiyatlarını izleyin, hedef fiyatlara ulaştığında haberdar olun."
+        subtitle="Alarmlar yalnızca bu sayfa açıkken kontrol edilir; tarayıcı kapalıyken bildirim gönderilmez. Kayıtlar bu cihazda saklanır."
         action={
           typeof Notification !== "undefined" && notifPermission !== "granted" ? (
             <button onClick={requestNotification} className="bg-secondary border border-border rounded-lg px-4 py-2 text-sm inline-flex items-center gap-2 hover:border-primary/40">
@@ -240,7 +241,7 @@ function AlarmPage() {
       {alarms.length === 0 && (
         <div className="rounded-xl border border-border bg-card p-8 text-center">
           <Bell className="w-8 h-8 mx-auto mb-3 text-muted-foreground opacity-50" />
-          <p className="text-sm text-muted-foreground">Henüz alarm eklenmemiş. Yukarıdan bir hisse için alarm ekleyin.</p>
+          <p className="text-sm text-muted-foreground">{!alarmStorage.ready ? "Yerel kayıtlar yükleniyor…" : alarmStorage.issue ? "Alarm kayıtları okunamadı; yukarıdaki uyarıyı inceleyin." : "Henüz alarm eklenmemiş. Yukarıdan bir hisse için alarm ekleyin."}</p>
         </div>
       )}
 

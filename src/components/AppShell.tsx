@@ -4,11 +4,13 @@ import {
   Beaker, Newspaper, CalendarDays, Settings, Search, Bell, Sun, Moon, ArrowRight, Menu, X, BellRing,
   CandlestickChart, GitCompareArrows, FileText,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import logo from "@/assets/stockbear-logo.png";
 import aiChip from "@/assets/ai-chip.jpg";
 import { stocks } from "@/lib/market-data";
+import { usePreferences } from "@/lib/preferences";
+import { HeaderAccount } from "./HeaderAccount";
 
 const bottomNav = [
   { icon: Home, label: "Ana Sayfa", to: "/" },
@@ -42,18 +44,26 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isMobile = useIsMobile();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
-  const [dark, setDark] = useState(true);
+  const preferences = usePreferences();
+  const [systemDark, setSystemDark] = useState(true);
+  const dark = preferences.data.theme === "system" ? systemDark : preferences.data.theme === "dark";
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const mountedRef = useRef(true);
 
   useEffect(() => {
-    return () => { mountedRef.current = false; };
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const refresh = () => setSystemDark(media.matches);
+    refresh(); media.addEventListener("change", refresh);
+    return () => media.removeEventListener("change", refresh);
   }, []);
 
   useEffect(() => {
-    const saved = typeof window !== "undefined" ? localStorage.getItem("theme") : null;
-    if (saved === "light") { document.documentElement.classList.remove("dark"); setDark(false); }
-  }, []);
+    const root = document.documentElement;
+    root.classList.toggle("dark", dark);
+    root.dataset.theme = dark ? "dark" : "light";
+    root.dataset.density = preferences.data.density;
+    root.dataset.reduceMotion = String(preferences.data.reduceMotion);
+    root.style.fontSize = `${preferences.data.fontScale}%`;
+  }, [dark, preferences.data.density, preferences.data.fontScale, preferences.data.reduceMotion]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -63,10 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [mobileMenuOpen]);
 
   const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("theme", next ? "dark" : "light");
+    preferences.update({ theme: dark ? "light" : "dark" });
   };
 
   const results = q.length > 0
@@ -75,7 +82,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="flex items-center gap-4 px-4 md:px-6 py-3 border-b border-border sticky top-0 z-30 bg-background/95 backdrop-blur">
+      <header className="flex flex-wrap sm:flex-nowrap items-center gap-3 md:gap-4 px-4 md:px-6 py-3 border-b border-border sticky top-0 z-30 bg-background/95 backdrop-blur">
         <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="lg:hidden w-9 h-9 rounded-full hover:bg-secondary flex items-center justify-center text-muted-foreground" aria-label={mobileMenuOpen ? "Menüyü kapat" : "Menüyü aç"}>
           {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
@@ -83,14 +90,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           <img src={logo} alt="stockbear" width={40} height={40} className="w-10 h-10" />
           <span className="text-xl font-bold hidden sm:inline">stock<span className="text-primary">bear</span></span>
         </Link>
-        <div className="flex-1 max-w-xl relative">
+        <div className="order-last basis-full sm:order-none sm:basis-auto sm:flex-1 sm:max-w-xl min-w-0 relative" onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        }}>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <input
               value={q}
               onChange={(e) => { setQ(e.target.value); setOpen(true); }}
               onFocus={() => setOpen(true)}
-              onBlur={() => setTimeout(() => { if (mountedRef.current) setOpen(false); }, 150)}
               placeholder="Hisse ara..."
               aria-label="Hisse ara"
               className="w-full bg-secondary/60 border border-border rounded-lg pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-primary/40"
@@ -101,29 +109,27 @@ export function AppShell({ children }: { children: ReactNode }) {
               {results.map((s) => (
                 <button
                   key={s.symbol}
-                  onMouseDown={() => { navigate({ to: "/analiz", search: { symbol: s.symbol } }); setQ(""); setOpen(false); }}
+                  onClick={() => { navigate({ to: "/analiz", search: { symbol: s.symbol } }); setQ(""); setOpen(false); }}
                   className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-secondary text-left"
                 >
                   <div>
                     <div className="font-semibold text-sm">{s.symbol}</div>
                     <div className="text-xs text-muted-foreground">{s.name}</div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-sm">{s.price.toFixed(2)} TL</div>
-                    <div className={`text-xs ${s.change >= 0 ? "text-[color:var(--success)]" : "text-destructive"}`}>{s.change >= 0 ? "+" : ""}{s.change.toFixed(2)}%</div>
-                  </div>
+                  <span className="text-xs text-muted-foreground">Analizi aç</span>
                 </button>
               ))}
             </div>
           )}
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <button onClick={toggleTheme} className="w-9 h-9 rounded-full hover:bg-secondary flex items-center justify-center text-muted-foreground" aria-label={dark ? "Aydınlık moda geç" : "Karanlık moda geç"}>
+          <button onClick={toggleTheme} className="hidden sm:flex w-9 h-9 rounded-full hover:bg-secondary items-center justify-center text-muted-foreground" aria-label={dark ? "Aydınlık moda geç" : "Karanlık moda geç"}>
             {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
-          <Link to="/alarm" className="relative w-9 h-9 rounded-full hover:bg-secondary flex items-center justify-center text-muted-foreground" aria-label="Alarmlar">
+          <Link to="/alarm" className="hidden sm:flex relative w-9 h-9 rounded-full hover:bg-secondary items-center justify-center text-muted-foreground" aria-label="Alarmlar">
             <Bell className="w-4 h-4" />
           </Link>
+          <HeaderAccount />
         </div>
       </header>
 
@@ -157,7 +163,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
 
         {/* Mobil sidebar */}
-        <aside className={`fixed top-[57px] left-0 w-64 h-[calc(100vh-57px)] bg-background border-r border-border p-4 flex flex-col gap-1 z-50 overflow-y-auto transition-transform duration-200 lg:hidden ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full"}`} role="dialog" aria-modal={mobileMenuOpen ? "true" : undefined} aria-label="Mobil menü">
+        <aside className={`fixed top-0 left-0 w-64 h-dvh bg-background border-r border-border p-4 flex flex-col gap-1 z-50 overflow-y-auto transition-transform duration-200 lg:hidden ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full"}`} role="dialog" aria-hidden={!mobileMenuOpen} inert={!mobileMenuOpen} aria-modal={mobileMenuOpen ? "true" : undefined} aria-label="Mobil menü">
+          <button onClick={() => setMobileMenuOpen(false)} className="self-end rounded-lg p-2 hover:bg-secondary" aria-label="Mobil menüyü kapat"><X className="h-5 w-5" /></button>
           {nav.map((item) => {
             const active = pathname === item.to;
             return (
@@ -171,7 +178,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </aside>
 
-        <main id="main-content" className={`flex-1 min-w-0 overflow-x-hidden p-4 md:p-6 space-y-6 ${isMobile ? "pb-24" : ""}`} tabIndex={-1}>{children}</main>
+        <main id="main-content" className={`flex-1 min-w-0 overflow-x-hidden p-4 md:p-6 space-y-6 ${isMobile ? "pb-24" : ""}`} tabIndex={-1}>
+          <p className="text-xs text-muted-foreground rounded-lg border border-border p-3">Çevrimiçi beta · Veriler gecikebilir. Analizler deneyseldir ve yatırım tavsiyesi değildir. Portföy ve takip kayıtları bu tarayıcıda saklanır.</p>
+          {children}
+        </main>
       </div>
 
       {/* Mobil Alt Navigasyon */}

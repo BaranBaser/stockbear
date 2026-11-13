@@ -8,8 +8,8 @@ Yapay zeka destekli BIST hisse analiz platformu. Zaman damgalı Yahoo Finance ve
 - **Analiz**: TypeScript teknik analiz motoru ve harici Kronos servisi
 - **Styling**: Tailwind CSS v4
 - **Charts**: Recharts, lightweight-charts
-- **Auth**: Firebase Auth (isteğe bağlı)
-- **Deploy**: Docker + Render
+- **Auth**: Supabase Auth (e-posta/şifre, PKCE)
+- **Deploy**: Vercel; ayrıca Docker/Render paketi
 
 ## Kurulum
 
@@ -48,12 +48,19 @@ node_modules/.bin/tsc --noEmit
 
 | Değişken | Açıklama | Zorunlu |
 |----------|----------|---------|
-| `VITE_FIREBASE_API_KEY` | Firebase API anahtarı | Hayır (boşsa auth devre dışı) |
-| `VITE_FIREBASE_AUTH_DOMAIN` | Firebase auth domain | Hayır |
-| `VITE_FIREBASE_PROJECT_ID` | Firebase proje ID | Hayır |
-| `VITE_FIREBASE_STORAGE_BUCKET` | Firebase storage bucket | Hayır |
-| `VITE_FIREBASE_MESSAGING_SENDER_ID` | Firebase messaging ID | Hayır |
-| `VITE_FIREBASE_APP_ID` | Firebase app ID | Hayır |
+| `VITE_SUPABASE_URL` | Supabase proje URL'si | Hesap işlemleri için |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Yalnızca yayınlanabilir istemci anahtarı | Hesap işlemleri için |
+| `VITE_AUTH_EMAIL_READY` | Mail gönderimi ve dönüşler doğrulandıktan sonra `true` | Varsayılan `false` |
+
+`service_role`, Supabase secret key veya SMTP şifresini `VITE_` değişkenlerine
+koymayın. SMTP bilgileri yalnızca Supabase yönetim panelinde tutulur. E-posta
+gönderimi doğrulanana kadar kayıt ve şifre sıfırlama butonları kapalıdır;
+giriş ve mevcut oturum işlemleri ayrı çalışır. Kurulum: [AUTH_SETUP.md](AUTH_SETUP.md).
+
+Ayarlar; Hesap, Güvenlik, Görünüm, Bildirimler, Veri ve yedekler, Gelişmiş
+bölümlerine ayrılmıştır. Açık/koyu/sistem teması, yazı boyutu, kompakt görünüm ve
+hareket azaltma anında uygulanır. Yedekler oturum anahtarı içermez. “Hakkında”
+bölümü kullanıcı isteğiyle kaldırılmıştır.
 
 ## Mimari
 
@@ -80,7 +87,7 @@ stockbear/
 - **Grafik**: TradingView tarzı candlestick grafik
 - **Screener**: Filtreleme ile hisse tarama
 - **Rapor**: PNG/PDF olarak profesyonel analiz raporu
-- **PWA**: Yüklenebilir uygulama yapılandırması ve statik varlık önbelleği; fiyatlar ağ bağlantısı gerektirir. Çevrimdışı geçişin tarayıcı doğrulaması açık.
+- **Çevrimiçi beta**: İnternet bağlantısı gerekir. Doğrulanmamış PWA/çevrimdışı destek bu sürümde kapalıdır.
 
 ## Lisans
 
@@ -101,7 +108,31 @@ F/K ve piyasa değeri bu fiyat servisinden sağlanmadığı için örnek sayıla
 Fixture testleri canlı sağlayıcı kontrolünün yerini tutmaz.
 
 Yayın kapsamı ve kalan kontroller için [RELEASE_PLAN.md](RELEASE_PLAN.md).
-Analiz hesaplarının birim testleri geçmektedir; modelin gelecekteki başarısı için kalibrasyon yapılmamıştır. PWA çevrimdışı geçişinin tarayıcı doğrulaması henüz tamamlanmamıştır.
+Analiz hesaplarının birim testleri geçmektedir; modelin gelecekteki başarısı için kalibrasyon yapılmamıştır. PWA beta kapsamından çıkarılmıştır.
+
+Node.js 24 kullanın. Kilit dosyasındaki sürümlerle kurulum için `npm ci`, derlemeden
+sonra üretim sunucusunun temel HTTP kontrolleri için `npm run smoke` çalıştırın.
+GitHub Actions aynı kurulum, tip kontrolü, test, bağımlılık taraması, derleme ve
+HTTP kontrollerini çalıştıracak şekilde ayarlanmıştır; uzak çalışması henüz yapılmadı.
+Dağıtım ve geri dönüş adımları: [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Cihazdaki kayıtlar ve yedekleme
+
+Portföy, takip listesi, alarmlar ve alarm geçmişi bu tarayıcıda saklanır;
+hesaplar veya cihazlar arasında senkronize edilmez. Aynı sayfadaki bileşenler
+ortak kayıtları kullanır; diğer sekmelerdeki değişiklikler depolama olaylarıyla
+yenilenir. Aynı anda farklı sekmelerden yazmak işlem garantisi sağlamaz.
+
+Bozuk kayıtlar otomatik silinmez veya üzerlerine yazılmaz. Ekrandaki uyarıdan
+mevcut ham kaydı yedekleyebilir ve yeniden okumayı deneyebilirsiniz. Depolama
+dolu veya kapalıysa başarısız değişiklik kaydedilmiş gibi gösterilmez.
+Mevcut dizi biçimindeki kayıtlar desteklenmeye devam eder.
+
+Ayarlar → Veri & Önbellek bölümündeki **Önbelleği Temizle** kişisel kayıtları
+korur. **Kayıtları Sıfırla** onaydan sonra dört kayıt grubunu ve yerel önbelleği
+siler; takip listesi varsayılan üç hisseye döner. Tercihler ve başka uygulamaların
+verileri korunur. Önce **Dışa Aktar** ile yedek alın. Otomatik yedekten geri
+yükleme henüz yoktur. Alarmlar yalnızca alarm sayfası açıkken kontrol edilir.
 
 ## Analiz ve geçmiş test metodolojisi
 
@@ -113,4 +144,8 @@ Analiz hesaplarının birim testleri geçmektedir; modelin gelecekteki başarıs
 - Doğrulanmış başarı oranı olmadan Kelly pozisyon yüzdesi veya dönemleri uyuşmayan verilerden Sharpe oranı üretilmez.
 - AI tablosu ve analiz kartları fiyatın sağlayıcı para birimini taşır.
 
-PWA worker yalnızca istemci derlemesinde üretilir. SSR/Nitro derlemesinde tekrar üretim, statik dosya boyutu bilgisini bozabileceği için engellenmiştir. Çevrimdışı fiyat verisi sunulmaz.
+PWA kaydı ve manifest bağlantısı kaldırılmıştır. `/sw.js`, eski kayıtların
+güncelleme kontrolünde kendilerini kaldırmaları için yalnızca bir emeklilik worker'ı
+sunar; istekleri yakalamaz ve kullanıcı kayıtlarını silmez. Eski worker ile açık
+kalmış sekmelerin yeniden yüklenmesi gerekebilir. PWA daha sonra gerçek Chrome/Edge
+kurulum ve çevrimdışı testleri tamamlanarak ayrı bir sürümde açılabilir.

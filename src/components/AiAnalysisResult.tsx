@@ -69,9 +69,9 @@ function DecisionCard({ decision, signalScore, currentPrice, volatility, shareCo
       </div>
 
       <div className="rounded-xl p-6 border border-border bg-card flex flex-col items-center justify-center text-center shadow-md">
-        <div className="text-sm font-bold tracking-widest uppercase mb-2 text-muted-foreground">Şu Anki Toplam Değer</div>
+        <div className="text-sm font-bold tracking-widest uppercase mb-2 text-muted-foreground">Analiz Kapanışıyla Toplam Değer</div>
         <div className="text-4xl font-black">{(currentPrice * shareCount).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}</div>
-        <div className="text-sm text-muted-foreground mt-2">Birim Fiyat: {currentPrice.toFixed(2)} {currency} | Yıllık volatilite: %{volatility.toFixed(2)}</div>
+        <div className="text-sm text-muted-foreground mt-2">Son günlük mumun kapanışı: {currentPrice.toFixed(2)} {currency} | Yıllık volatilite: %{volatility.toFixed(2)}. Güncel fiyat farklı olabilir.</div>
       </div>
 
       <div className="rounded-xl p-6 border border-border bg-card flex flex-col items-center justify-center text-center shadow-md">
@@ -195,7 +195,7 @@ function HorizonCard({ prediction, currentPrice, shareCount, currency }: { curre
 function ProjectionChart({ predictions, currentPrice, shareCount }: { predictions: Prediction[]; currentPrice: number; shareCount: number }) {
   const chartData = [
     {
-      name: "Şu An",
+      name: "Analiz kapanışı",
       Ensemble: currentPrice * shareCount,
       AltBant: currentPrice * shareCount,
       ÜstBant: currentPrice * shareCount,

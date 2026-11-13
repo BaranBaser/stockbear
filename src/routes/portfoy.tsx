@@ -1,3 +1,4 @@
+import { LocalDataNotice } from "@/components/LocalDataNotice";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import type { MarketQuote } from "@/lib/market-feed";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -31,7 +32,7 @@ const PIE_COLORS = [
 const EMPTY_PRICES: Record<string, MarketQuote> = {};
 
 function PortfoyPage() {
-  const { items, add, remove } = usePortfolio();
+  const { items, add, remove, storage } = usePortfolio();
   const [form, setForm] = useState({ symbol: "", lots: "", avgPrice: "" });
   const fetchSingle = useServerFn(fetchSingleStock);
 
@@ -56,7 +57,7 @@ function PortfoyPage() {
     staleTime: 60_000, refetchInterval: 120_000, retry: false,
   });
   const livePrices = priceQuery.data?.quotes ?? EMPTY_PRICES;
-  const allPricesAvailable = items.every(i => livePrices[i.symbol]) && !priceQuery.isError && !priceQuery.data?.unavailableSymbols.length;
+  const allPricesAvailable = storage.ready && storage.issue?.kind !== "invalid" && storage.issue?.kind !== "unavailable" && items.every(i => livePrices[i.symbol]) && !priceQuery.isError && !priceQuery.data?.unavailableSymbols.length;
 
   const fetchHistory = useServerFn(fetchStockHistory);
   const { data: histories = {} } = useQuery({
@@ -152,13 +153,14 @@ function PortfoyPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const lots = Number(form.lots), avg = Number(form.avgPrice);
-    if (!form.symbol || !lots || !avg) return;
-    add({ symbol: form.symbol.toUpperCase(), lots, avgPrice: avg });
-    setForm({ symbol: "", lots: "", avgPrice: "" });
+    if (add({ symbol: form.symbol, lots, avgPrice: avg })) {
+      setForm({ symbol: "", lots: "", avgPrice: "" });
+    }
   };
 
   return (
     <AppShell>
+      <LocalDataNotice status={storage} label="Portföy" />
       <PageHeader
         title="Portföyüm"
         subtitle="Pozisyonlarınızı takip edin, kâr/zarar analizi yapın."
@@ -231,7 +233,7 @@ function PortfoyPage() {
                 <td className="text-right pr-3"><button onClick={() => remove(r.symbol)} className="text-muted-foreground hover:text-destructive" aria-label={`${r.symbol} pozisyonunu kaldır`}><Trash2 className="w-4 h-4" /></button></td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground text-sm">Portföyünüz boş. Yukarıdan pozisyon ekleyin.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground text-sm">{!storage.ready ? "Yerel kayıtlar yükleniyor…" : storage.issue ? "Kayıtlar okunamadı; yukarıdaki uyarıyı inceleyin." : "Portföyünüz boş. Yukarıdan pozisyon ekleyin."}</td></tr>}
           </tbody>
         </table>
         </div>

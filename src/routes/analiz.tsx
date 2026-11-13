@@ -1,3 +1,4 @@
+import { LocalDataNotice } from "@/components/LocalDataNotice";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -170,6 +171,7 @@ function AnalizPage() {
 
   return (
     <AppShell>
+      <LocalDataNotice status={watch.storage} label="Takip listesi" />
       <PageHeader
         title="Hisse Analiz"
         subtitle={`${stock.symbol} — ${stock.name}`}

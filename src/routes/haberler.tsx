@@ -61,7 +61,7 @@ function NewsPage() {
   }, [searchQuery]);
 
   const filtered = useMemo(() => {
-    let result = newsWithSentiment.filter((n) => {
+    const result = newsWithSentiment.filter((n) => {
       if (tag !== "Tümü" && n.tag !== tag) return false;
       if (sourceFilter !== "Tümü" && n.source !== sourceFilter) return false;
       if (sentimentFilter !== "all" && n.sentiment !== sentimentFilter) return false;
