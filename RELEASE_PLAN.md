@@ -25,9 +25,14 @@ Bu bölüm aşağıdaki tarihsel planın güncel devamıdır.
 - Devam önceliği: canlı şifre sıfırlama → doğrulama bağlantısı → yeni şifreyle
   giriş ve eski/süresi geçmiş link kontrolü. Ardından hesap bazlı veri saklama ve
   sunucu alarmları ayrı işler olarak tasarlanmalı.
-- GitHub için kullanıcı yalnızca iki kişinin eriştiği özel depo istedi. Mevcut
-  `BaranBaser/stockbear` kontrolde Public çıktı; bağlı hesapta admin yetkisi yok.
-  Özel hedef doğrulanmadan yeni değişiklikler bu depoya gönderilmemeli.
+- Güncel kaynak depo: `https://github.com/tvcrazylol-prog/stockbear` (Private).
+  Kullanıcı yalnızca kendisi ve BaranBaser için erişim istedi. `origin` bu yeni
+  depoya çevrildi. `main` ve `codex/reliable-market-data` son sürümü içerir;
+  yeni geliştirmeler için bu özel depoyu kullanın. Baran'ın collaborator davetini
+  kabul etmesi gerekir. Eski `BaranBaser/stockbear` Public olarak ayrı kalır;
+  son geliştirmeler oraya gönderilmedi. Yeni depo mevcut Lovable bağlantısına
+  otomatik bağlanmış sayılmaz. Vercel yayını CLI ile yapıldı; bu özel depodan
+  otomatik Git dağıtımı henüz bağlanmadı.
 
 Tarih: 6 Kasım 2026. İncelenen temel: `890434bf383e90036bf0e4262edcae3436d71c3e`.
 
