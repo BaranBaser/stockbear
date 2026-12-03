@@ -330,9 +330,6 @@ function NewsPage() {
         )}
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-4 text-center text-xs text-muted-foreground">
-        Haberler Yahoo Finance tarafından sağlanmaktadır.
-      </div>
     </AppShell>
   );
 }
