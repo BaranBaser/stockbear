@@ -9,6 +9,15 @@ const json = (value: unknown) =>
   new Response(JSON.stringify(value), {
     headers: { "Content-Type": "application/json" },
   });
+const emptyRss = () =>
+  new Response("<rss><channel><title>Ekonomi</title></channel></rss>");
+const rss = (title: string, url: string) =>
+  new Response(`
+  <rss version="2.0"><channel><title>Ekonomi</title><item>
+    <title>${title}</title><link>${url}</link>
+    <pubDate>Thu, 03 Dec 2026 20:59:00 +0300</pubDate>
+  </item></channel></rss>
+`);
 describe("real content versus unavailable or empty feeds", () => {
   it("never fabricates a headline or scheduled event after provider failures", async () => {
     const fail = vi.fn(async () => new Response("offline", { status: 503 }));
@@ -19,37 +28,60 @@ describe("real content versus unavailable or empty feeds", () => {
     expect(news.asOf).toBeNull();
     expect(calendar.status).toBe("error");
     expect(calendar.items).toEqual([]);
-    expect((await loadNews("", async () => json({ news: [] }))).status).toBe(
-      "empty",
-    );
+    expect((await loadNews("", async () => emptyRss())).status).toBe("empty");
     expect((await loadCalendar(async () => json([]))).status).toBe("empty");
   });
   it("labels partial news and only includes validated real headlines", async () => {
-    let calls = 0;
-    const feed = await loadNews("", async () =>
-      ++calls === 1
-        ? json({
-            news: [
-              {
-                title: "Actual headline",
-                publisher: "Provider",
-                link: "https://example.com/a",
-                providerPublishTime: 1780000000,
-              },
-            ],
-          })
+    const feed = await loadNews("", async (input) =>
+      String(input).includes("bloomberght.com")
+        ? rss(
+            "<![CDATA[Şirketler & piyasalar]]>",
+            "https://www.bloomberght.com/haber",
+          )
         : new Response("fail", { status: 500 }),
     );
     expect(feed.status).toBe("partial");
     expect(feed.items).toHaveLength(1);
-    expect(feed.items[0].source).toBe("Provider");
-    expect(feed.items[0].publishedAt).toBe(
-      new Date(1780000000000).toISOString(),
+    expect(feed.items[0]).toMatchObject({
+      source: "Bloomberg HT",
+      title: "Şirketler & piyasalar",
+      publishedAt: "2026-12-03T17:59:00.000Z",
+    });
+  });
+  it("deduplicates headlines and filters BIST news by ticker or company name", async () => {
+    const fetcher: typeof fetch = async (input) =>
+      String(input).includes("bloomberght.com")
+        ? rss(
+            "Türk Hava Yolları &amp; beklentiler",
+            "https://www.bloomberght.com/haber",
+          )
+        : rss(
+            "Türk Hava Yolları &amp; beklentiler",
+            "https://www.trthaber.com/haber",
+          );
+
+    expect((await loadNews("", fetcher)).items).toHaveLength(1);
+    expect((await loadNews("THYAO.IS", fetcher)).items[0]?.title).toBe(
+      "Türk Hava Yolları & beklentiler",
     );
+    const unmatched = await loadNews("GARAN", fetcher);
+    expect(unmatched.status).toBe("empty");
+    expect(unmatched.items).toEqual([]);
+  });
+  it("retains Yahoo Finance for global ticker news", async () => {
+    const feed = await loadNews("AAPL", async (input) => {
+      const url = new URL(String(input));
+      expect(url.hostname).toBe("query1.finance.yahoo.com");
+      expect(url.searchParams.get("q")).toBe("AAPL");
+      expect(url.searchParams.get("lang")).toBe("en-US");
+      return json({ news: [] });
+    });
+    expect(feed.status).toBe("empty");
+    expect(feed.source).toBe("Yahoo Finance");
   });
   it("rejects malformed provider shapes instead of rendering them as content", async () => {
     expect(
-      (await loadNews("THYAO", async () => json({ news: [{ title: "fake" }] })))
+      (await loadNews("AAPL", async () => json({ news: [{ title: "fake" }] })))
         .status,
     ).toBe("error");
     expect(

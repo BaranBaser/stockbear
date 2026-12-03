@@ -1,11 +1,12 @@
 // A deadline covers both response headers and body decoding, even if a fetch
 // implementation ignores AbortSignal. The native request is also cancelled.
-export async function fetchJson(
+async function fetchBody<T>(
   url: string,
-  init: RequestInit = {},
-  timeoutMs = 8000,
-  fetcher: typeof fetch = fetch,
-): Promise<unknown> {
+  init: RequestInit,
+  timeoutMs: number,
+  fetcher: typeof fetch,
+  decode: (response: Response) => Promise<T>,
+): Promise<T> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -19,7 +20,7 @@ export async function fetchJson(
           throw new Error(
             `Veri sağlayıcısı yanıt vermedi (${response.status}).`,
           );
-        return response.json() as Promise<unknown>;
+        return decode(response);
       })(),
       new Promise<never>((_, reject) => {
         timer = setTimeout(
@@ -34,6 +35,28 @@ export async function fetchJson(
   } finally {
     clearTimeout(timer);
   }
+}
+
+export function fetchJson(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 8000,
+  fetcher: typeof fetch = fetch,
+): Promise<unknown> {
+  return fetchBody(url, init, timeoutMs, fetcher, (response) =>
+    response.json(),
+  );
+}
+
+export function fetchText(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 8000,
+  fetcher: typeof fetch = fetch,
+): Promise<string> {
+  return fetchBody(url, init, timeoutMs, fetcher, (response) =>
+    response.text(),
+  );
 }
 
 export function createResourceLoader<T>(
