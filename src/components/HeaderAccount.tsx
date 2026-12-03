@@ -77,19 +77,19 @@ export function HeaderAccount() {
   return (
     <nav
       aria-label="Hesap işlemleri"
-      className="flex shrink-0 items-center gap-1.5 text-xs sm:text-sm"
+      className="flex shrink-0 items-center gap-1.5 text-xs"
     >
       <Link
         to="/ayarlar"
         search={{ section: "account", mode: "signin" }}
-        className="whitespace-nowrap rounded-lg px-2.5 py-2 font-medium hover:bg-secondary"
+        className="header-signin"
       >
         Giriş yap
       </Link>
       <Link
         to="/ayarlar"
         search={{ section: "account", mode: "signup" }}
-        className="whitespace-nowrap rounded-lg bg-primary px-3 py-2 font-semibold text-primary-foreground hover:bg-primary/90"
+        className="gold-button header-signup"
       >
         Kayıt ol
       </Link>

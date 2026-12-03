@@ -190,10 +190,10 @@ function GrafikPage() {
       const chart = createChart(chartContainerRef.current, {
         width: chartContainerRef.current.clientWidth,
         height: 500,
-        layout: { background: { color: "#1a1a2e" }, textColor: "#94a3b8" },
-        grid: { vertLines: { color: "#262637" }, horzLines: { color: "#262637" } },
+        layout: { background: { color: "transparent" }, textColor: "#7f8897" },
+        grid: { vertLines: { color: "rgba(127, 136, 151, 0.17)" }, horzLines: { color: "rgba(127, 136, 151, 0.17)" } },
         crosshair: { mode: 0 },
-        timeScale: { timeVisible: false, borderColor: "#262637" },
+        timeScale: { timeVisible: false, borderColor: "#7f8897" },
       });
 
       const candleSeries = chart.addSeries(CandlestickSeries, {

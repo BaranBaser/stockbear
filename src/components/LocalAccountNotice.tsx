@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/useAuth";
+import { Info } from "lucide-react";
 export function LocalAccountNotice() {
   const auth = useAuth();
   const [changed, setChanged] = useState(false);
@@ -18,12 +19,15 @@ export function LocalAccountNotice() {
   return (
     <p
       role={changed ? "alert" : "note"}
-      className="text-xs text-muted-foreground rounded-lg border border-border p-3"
+      className="app-notice"
     >
-      {changed && <strong className="text-foreground">Hesap değişti. </strong>}
-      Portföy, takip ve alarmlar bu tarayıcının ortak yerel verileridir. Hesap
-      değiştirince ayrılmaz; bu tarayıcıyı kullanan diğer hesaplar da görebilir.
-      Hesap girişi bulut yedeği veya veri izolasyonu sağlamaz.
+      <Info aria-hidden="true" />
+      <span>
+        {changed && <strong className="text-foreground">Hesap değişti. </strong>}
+        Portföy, takip ve alarmlar bu tarayıcının ortak yerel verileridir. Hesap
+        değiştirince ayrılmaz; bu tarayıcıyı kullanan diğer hesaplar da görebilir.
+        Hesap girişi bulut yedeği veya veri izolasyonu sağlamaz.
+      </span>
     </p>
   );
 }

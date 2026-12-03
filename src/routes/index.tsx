@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import heroImg from "@/assets/hero-bull-ai.jpg";
 import logo from "@/assets/stockbear-logo.png";
-import { AppShell } from "@/components/AppShell";
+import { AppShell, Sparkline } from "@/components/AppShell";
 import { SECTOR_MAP } from "@/lib/market-data";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchIndexes, fetchNews } from "@/lib/ai.functions";
@@ -153,118 +153,123 @@ function Dashboard() {
   return (
     <AppShell>
       {/* Hero section */}
-      <section
-        className="relative rounded-2xl border border-border bg-card overflow-hidden p-8 md:p-10"
-        style={{
-          background:
-            "linear-gradient(135deg, oklch(0.18 0.01 260), oklch(0.16 0.02 60 / 0.6))",
-        }}
-      >
-        <div className="grid md:grid-cols-2 gap-6 items-center">
-          <div>
-            <h1 className="text-4xl md:text-5xl font-bold leading-tight">
-              Hisse Analizi
-              <br />
-              <span className="text-primary">Gerçek Veri</span> ile
-            </h1>
-            <p className="text-muted-foreground mt-4">
-              Yahoo Finance üzerinden BIST verileri. {displayStocks.length}{" "}
-              hisse, teknik analiz, sektör analizi. Veriyi anlayın, fırsatı
-              yakalayın.
-            </p>
-            <div className="flex flex-wrap gap-3 mt-6">
-              <Link
-                to="/analiz"
-                className="inline-flex items-center gap-2 bg-primary text-primary-foreground font-medium rounded-lg px-5 py-3 hover:bg-primary/90"
-                style={{ boxShadow: "var(--shadow-gold)" }}
-              >
-                Hisse Analizine Başla <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                to="/ai"
-                className="inline-flex items-center gap-2 bg-secondary border border-border font-medium rounded-lg px-5 py-3 hover:bg-secondary/70"
-              >
-                Piyasa Analizine Bak{" "}
-                <Sparkles className="w-4 h-4 text-primary" />
-              </Link>
-            </div>
-          </div>
-          <div className="flex justify-center md:justify-end">
-            <img
-              src={heroImg}
-              alt="Borsa analizi"
-              width={1024}
-              height={1024}
-              className="w-full max-w-sm rounded-2xl"
-            />
+      <section className="dashboard-hero">
+        <div className="hero-art" aria-hidden="true">
+          <img
+            src={heroImg}
+            alt=""
+            width={1024}
+            height={1024}
+            fetchPriority="high"
+          />
+        </div>
+        <div className="hero-copy">
+          <h1>
+            Hisse Analizi
+            <br />
+            <span>Gerçek Veri</span> ile
+          </h1>
+          <p>
+            Yahoo Finance üzerinden BIST verileri. {displayStocks.length} hisse,
+            teknik analiz, sektör analizi. Veriyi anlayın, fırsatı yakalayın.
+          </p>
+          <div className="hero-actions">
+            <Link to="/analiz" className="gold-button">
+              Hisse Analizine Başla <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link to="/ai" className="hero-secondary">
+              Piyasa Analizine Bak <Sparkles className="w-4 h-4 text-primary" />
+            </Link>
           </div>
         </div>
       </section>
 
-      <MarketDataStatus
-        {...market}
-        hasData={bistData.length > 0}
-        onRetry={() => market.refetch()}
-        label="En eski hisse fiyat zamanı"
-      />
-      <MarketDataStatus
-        isLoading={loadingIdx}
-        isError={indexError}
-        hasData={indexes.length > 0}
-        asOf={indexes.map((i) => i.asOf).sort()[0]}
-        onRetry={() => refreshIndexes()}
-        label="En eski endeks zamanı"
-      />
-      {/* Endeksler */}
-      <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        {displayIndexes.map((idx) => {
-          const up = idx.changePercent >= 0;
-          return (
-            <div
-              key={idx.name}
-              className="rounded-xl border border-border bg-card p-4 hover:border-primary/40 transition-colors"
-            >
-              <div className="text-xs text-muted-foreground font-medium">
-                {idx.name}
-              </div>
-              {loadingIdx ? (
-                <div className="h-8 bg-secondary rounded animate-pulse mt-1" />
-              ) : (
-                <>
-                  <div className="text-xl font-bold mt-1">
-                    {formatVal(idx.name, idx.value)}
-                  </div>
-                  <div
-                    className={`text-xs font-medium mt-1 ${up ? "text-[color:var(--success)]" : "text-destructive"}`}
-                  >
-                    {up ? "+" : ""}
-                    {idx.changePercent.toFixed(2)}%
-                  </div>
-                </>
-              )}
-              <div className="mt-2 text-[10px] text-muted-foreground">
-                Yahoo Finance ·{" "}
-                {new Date(idx.asOf).toLocaleString("tr-TR", {
-                  timeZone: "Europe/Istanbul",
-                })}
-              </div>
-            </div>
-          );
-        })}
+      <section className="dashboard-status" aria-label="Piyasa veri durumu">
+        <MarketDataStatus
+          {...market}
+          hasData={bistData.length > 0}
+          onRetry={() => market.refetch()}
+          label="En eski hisse fiyat zamanı"
+          compact
+        />
+        <MarketDataStatus
+          isLoading={loadingIdx}
+          isError={indexError}
+          hasData={indexes.length > 0}
+          asOf={indexes.map((i) => i.asOf).sort()[0]}
+          onRetry={() => refreshIndexes()}
+          label="En eski endeks zamanı"
+          compact
+        />
       </section>
+      {/* Endeksler */}
+      {(loadingIdx || displayIndexes.length > 0) && (
+        <section className="market-strip" aria-label="Endeksler ve kurlar">
+          {loadingIdx &&
+            Array.from({ length: 6 }, (_, index) => (
+              <div key={index} className="market-tile" aria-hidden="true">
+                <div className="h-3 w-2/5 animate-pulse rounded bg-secondary" />
+                <div className="mt-2 h-6 w-3/5 animate-pulse rounded bg-secondary" />
+                <div className="mt-2 h-3 w-1/3 animate-pulse rounded bg-secondary" />
+              </div>
+            ))}
+          {displayIndexes.map((idx) => {
+            const up = idx.changePercent >= 0;
+            return (
+              <div key={idx.name} className="market-tile">
+                <div className="market-tile-name">{idx.name}</div>
+                <div className="market-tile-body">
+                  <div>
+                    <div className="market-tile-price">
+                      {formatVal(idx.name, idx.value)}
+                    </div>
+                    <div
+                      className={`market-tile-change ${up ? "text-success" : "text-destructive"}`}
+                    >
+                      <span aria-hidden="true">{up ? "▲" : "▼"}</span>{" "}
+                      {up ? "+" : ""}
+                      {idx.changePercent.toFixed(2)}%
+                    </div>
+                  </div>
+                  {idx.prevClose > 0 && (
+                    <div
+                      className="market-tile-chart"
+                      role="img"
+                      aria-label={`Önceki kapanış ${formatVal(idx.name, idx.prevClose)}, son fiyat ${formatVal(idx.name, idx.value)}`}
+                    >
+                      <Sparkline
+                        data={[idx.prevClose, idx.value]}
+                        color={up ? "var(--success)" : "var(--destructive)"}
+                        height={28}
+                        width={72}
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className="market-tile-source">
+                  Yahoo Finance ·{" "}
+                  {new Date(idx.asOf).toLocaleString("tr-TR", {
+                    timeZone: "Europe/Istanbul",
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       {/* Ana içerik */}
-      <section className="grid lg:grid-cols-3 gap-4">
+      <section className="dashboard-feed">
         {/* Popüler hisseler */}
-        <div className="lg:col-span-2 rounded-xl border border-border bg-card p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold">Popüler Hisseler</h3>
-            <Link to="/piyasa" className="text-xs text-primary">
-              Tümü ({displayStocks.length} hisse)
+        <div className="dashboard-panel">
+          <div className="dashboard-panel-heading">
+            <h2>Popüler Hisseler</h2>
+            <Link to="/piyasa" className="dashboard-panel-link">
+              Tümünü Göster <ArrowRight aria-hidden="true" />
             </Link>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="dashboard-table">
               <thead>
                 <tr className="text-xs text-muted-foreground text-left">
                   <th className="font-normal py-2">Hisse</th>
@@ -278,7 +283,7 @@ function Dashboard() {
                 {displayStocks.slice(0, 8).map((p) => (
                   <tr
                     key={p.symbol}
-                    className="border-t border-border hover:bg-secondary/40 cursor-pointer transition-colors"
+                    className="border-t border-border hover:bg-secondary/40 transition-colors"
                   >
                     <td className="py-2.5">
                       <Link
@@ -318,30 +323,33 @@ function Dashboard() {
               </tbody>
             </table>
           </div>
+          {displayStocks.length === 0 && (
+            <p className="dashboard-empty">
+              {market.isLoading
+                ? "Hisse fiyatları yükleniyor…"
+                : "Gösterilecek hisse fiyatı bulunamadı."}
+            </p>
+          )}
         </div>
 
         {/* Haberler */}
-        <div className="rounded-xl border border-border bg-card p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold">Son Haberler</h3>
-            <Link to="/haberler" className="text-xs text-primary">
+        <div className="dashboard-panel">
+          <div className="dashboard-panel-heading">
+            <h2>Son Haberler</h2>
+            <Link to="/haberler" className="dashboard-panel-link">
               Tümü
             </Link>
           </div>
-          <div className="space-y-3">
-            <ContentFeedStatus
-              feed={newsFeed}
-              isError={newsQuery.isError}
-              isLoading={newsQuery.isLoading}
-            />
+          <div>
             {news.slice(0, 5).map((n) => (
               <a
                 key={n.id}
                 href={n.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block rounded-lg bg-secondary/50 border border-border p-3 hover:border-primary/40 transition-colors"
+                className="dashboard-news-item"
               >
+                <p className="text-sm font-medium line-clamp-2">{n.title}</p>
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-[10px] bg-secondary px-1.5 py-0.5 rounded text-muted-foreground">
                     {n.tag}
@@ -350,14 +358,13 @@ function Dashboard() {
                     {n.time}
                   </span>
                 </div>
-                <p className="text-xs font-medium line-clamp-2">{n.title}</p>
                 <div className="text-[10px] text-muted-foreground mt-1">
                   {n.source}
                 </div>
               </a>
             ))}
             {news.length === 0 && (
-              <div className="text-xs text-muted-foreground text-center py-4">
+              <div className="dashboard-empty">
                 {newsQuery.isLoading
                   ? "Haberler yükleniyor…"
                   : newsQuery.isError
@@ -365,6 +372,11 @@ function Dashboard() {
                     : "Haber bulunamadı."}
               </div>
             )}
+            <ContentFeedStatus
+              feed={newsFeed}
+              isError={newsQuery.isError}
+              isLoading={newsQuery.isLoading}
+            />
           </div>
         </div>
       </section>
@@ -551,13 +563,7 @@ function Dashboard() {
       </section>
 
       {/* CTA */}
-      <section
-        className="rounded-xl border border-primary/30 p-5 flex flex-wrap items-center justify-between gap-4"
-        style={{
-          background:
-            "linear-gradient(90deg, oklch(0.22 0.05 82 / 0.5), oklch(0.18 0.01 260))",
-        }}
-      >
+      <section className="dashboard-cta rounded-xl border border-primary/30 p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="w-11 h-11 rounded-full bg-primary/20 flex items-center justify-center">
             <Crown className="w-5 h-5 text-primary" />

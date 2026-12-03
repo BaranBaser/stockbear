@@ -2,7 +2,7 @@ import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   Home, LineChart, BarChart3, Sparkles, Filter, Briefcase, Star,
   Beaker, Newspaper, CalendarDays, Settings, Search, Bell, Sun, Moon, ArrowRight, Menu, X, BellRing,
-  CandlestickChart, GitCompareArrows, FileText,
+  CandlestickChart, GitCompareArrows, FileText, Info,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -82,17 +82,19 @@ export function AppShell({ children }: { children: ReactNode }) {
     : [];
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="flex flex-wrap sm:flex-nowrap items-center gap-3 md:gap-4 px-4 md:px-6 py-3 border-b border-border sticky top-0 z-30 bg-background/95 backdrop-blur">
-        <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="lg:hidden w-9 h-9 rounded-full hover:bg-secondary flex items-center justify-center text-muted-foreground" aria-label={mobileMenuOpen ? "Menüyü kapat" : "Menüyü aç"}>
+    <div className="app-shell">
+      <header className="app-header">
+        <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="header-control lg:hidden" aria-expanded={mobileMenuOpen} aria-controls="mobile-menu" aria-label={mobileMenuOpen ? "Menüyü kapat" : "Menüyü aç"}>
           {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
-        <Link to="/" className="flex items-center gap-2">
-          <img src={logo} alt="stockbear" width={40} height={40} className="w-10 h-10" />
-          <span className="text-xl font-bold hidden sm:inline">stock<span className="text-primary">bear</span></span>
+        <Link to="/" className="app-brand" aria-label="Stockbear ana sayfa">
+          <img src={logo} alt="" width={32} height={32} />
+          <span>stock<span className="text-primary">bear</span></span>
         </Link>
-        <div className="order-last basis-full sm:order-none sm:basis-auto sm:flex-1 sm:max-w-xl min-w-0 relative" onBlur={(event) => {
+        <div className="header-search" onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        }} onKeyDown={(event) => {
+          if (event.key === "Escape") setOpen(false);
         }}>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -102,7 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onFocus={() => setOpen(true)}
               placeholder="Hisse ara..."
               aria-label="Hisse ara"
-              className="w-full bg-secondary/60 border border-border rounded-lg pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-primary/40"
+              className="header-search-input"
             />
           </div>
           {open && results.length > 0 && (
@@ -123,55 +125,51 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           )}
         </div>
-        <div className="ml-auto flex items-center gap-2">
-          <button onClick={toggleTheme} className="hidden sm:flex w-9 h-9 rounded-full hover:bg-secondary items-center justify-center text-muted-foreground" aria-label={dark ? "Aydınlık moda geç" : "Karanlık moda geç"}>
+        <div className="header-actions">
+          <button onClick={toggleTheme} className="header-control" aria-label={dark ? "Aydınlık moda geç" : "Karanlık moda geç"}>
             {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
-          <Link to="/alarm" className="hidden sm:flex relative w-9 h-9 rounded-full hover:bg-secondary items-center justify-center text-muted-foreground" aria-label="Alarmlar">
+          <Link to="/alarm" className="header-control max-sm:hidden" aria-label="Alarmlar">
             <Bell className="w-4 h-4" />
           </Link>
           <HeaderAccount />
         </div>
       </header>
 
-      <div className="flex overflow-hidden">
+      <div className="app-body">
         {/* Mobil menü overlay */}
         {mobileMenuOpen && (
           <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setMobileMenuOpen(false)} aria-hidden="true" />
         )}
 
         {/* Masaüstü sidebar */}
-        <aside className="w-60 shrink-0 border-r border-border p-4 min-h-[calc(100vh-65px)] hidden lg:flex flex-col gap-1 sticky top-[65px] self-start max-h-[calc(100vh-65px)] overflow-y-auto" aria-label="Ana menü">
+        <aside className="app-sidebar" aria-label="Ana menü">
           {nav.map((item) => {
             const active = pathname === item.to;
             return (
-              <Link key={item.to} to={item.to} aria-current={active ? "page" : undefined} className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
-                active ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-              }`}>
+              <Link key={item.to} to={item.to} aria-current={active ? "page" : undefined} className="sidebar-link">
                 <item.icon className="w-4 h-4" />
                 {item.label}
               </Link>
             );
           })}
-          <div className="mt-4 rounded-xl border border-border bg-card p-4">
+          <div className="sidebar-promo">
             <div className="text-sm font-semibold">Piyasa Verisi</div>
             <p className="text-xs text-muted-foreground mt-1">Yahoo Finance ile BIST hisselerinin güncel fiyatlarını takip edin.</p>
-            <img src={aiChip} alt="" width={512} height={256} loading="lazy" className="w-full h-20 object-cover rounded-lg my-3" />
-            <Link to="/ai" className="w-full flex items-center justify-center gap-2 bg-primary text-primary-foreground text-sm font-medium rounded-lg py-2 hover:bg-primary/90">
+            <img src={aiChip} alt="" width={512} height={512} loading="lazy" />
+            <Link to="/ai" className="gold-button w-full">
               Keşfet <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </aside>
 
         {/* Mobil sidebar */}
-        <aside className={`fixed top-0 left-0 w-64 h-dvh bg-background border-r border-border p-4 flex flex-col gap-1 z-50 overflow-y-auto transition-transform duration-200 lg:hidden ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full"}`} role="dialog" aria-hidden={!mobileMenuOpen} inert={!mobileMenuOpen} aria-modal={mobileMenuOpen ? "true" : undefined} aria-label="Mobil menü">
+        <aside id="mobile-menu" className={`fixed top-0 left-0 w-64 h-dvh bg-sidebar border-r border-border p-4 flex flex-col gap-1 z-50 overflow-y-auto transition-transform duration-200 lg:hidden ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full"}`} role="dialog" aria-hidden={!mobileMenuOpen} inert={!mobileMenuOpen} aria-modal={mobileMenuOpen ? "true" : undefined} aria-label="Mobil menü">
           <button onClick={() => setMobileMenuOpen(false)} className="self-end rounded-lg p-2 hover:bg-secondary" aria-label="Mobil menüyü kapat"><X className="h-5 w-5" /></button>
           {nav.map((item) => {
             const active = pathname === item.to;
             return (
-              <Link key={item.to} to={item.to} onClick={() => setMobileMenuOpen(false)} aria-current={active ? "page" : undefined} className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
-                active ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-              }`}>
+              <Link key={item.to} to={item.to} onClick={() => setMobileMenuOpen(false)} aria-current={active ? "page" : undefined} className="sidebar-link min-h-10">
                 <item.icon className="w-4 h-4" />
                 {item.label}
               </Link>
@@ -179,9 +177,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </aside>
 
-        <main id="main-content" className={`flex-1 min-w-0 overflow-x-hidden p-4 md:p-6 space-y-6 ${isMobile ? "pb-24" : ""}`} tabIndex={-1}>
-          <p className="text-xs text-muted-foreground rounded-lg border border-border p-3">Çevrimiçi beta · Veriler gecikebilir. Analizler deneyseldir ve yatırım tavsiyesi değildir. Portföy ve takip kayıtları bu tarayıcıda saklanır.</p>
-          <LocalAccountNotice />
+        <main id="main-content" className="app-main space-y-4" tabIndex={-1}>
+          <div className="app-notices">
+            <p className="app-notice" role="note">
+              <Info aria-hidden="true" />
+              <span>Çevrimiçi beta · Veriler gecikebilir. Analizler deneyseldir ve yatırım tavsiyesi değildir. Portföy ve takip kayıtları bu tarayıcıda saklanır.</span>
+            </p>
+            <LocalAccountNotice />
+          </div>
           {children}
         </main>
       </div>
@@ -197,7 +200,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   key={item.to}
                   to={item.to}
                   aria-current={active ? "page" : undefined}
-                  className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg text-[10px] font-medium transition-colors min-w-[56px] ${
+                  className={`flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-lg text-[10px] font-medium transition-colors min-w-0 flex-1 ${
                     active ? "text-primary" : "text-muted-foreground"
                   }`}
                 >
@@ -229,9 +232,9 @@ export function Sparkline({ data, color, height = 60, width = 200, fill = true }
 
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="page-heading">
       <div>
-        <h1 className="text-2xl md:text-3xl font-bold">{title}</h1>
+        <h1>{title}</h1>
         {subtitle && <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>}
       </div>
       {action}
