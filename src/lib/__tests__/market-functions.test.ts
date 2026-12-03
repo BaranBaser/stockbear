@@ -118,4 +118,23 @@ describe("market server functions", () => {
       fetchStockHistory({ data: { symbol: "THYAO" } }),
     ).rejects.toThrow();
   });
+
+  it("requests market card history with the provider's exact index, FX and commodity symbols", async () => {
+    const symbols = [
+      "XU100.IS",
+      "^GSPC",
+      "^IXIC",
+      "USDTRY=X",
+      "GC=F",
+      "EURTRY=X",
+    ];
+    await Promise.all(
+      symbols.map((symbol) =>
+        fetchStockHistory({ data: { symbol, range: "1mo" } }),
+      ),
+    );
+    expect(provider.mock.calls).toEqual(
+      symbols.map((symbol) => [symbol, "1mo"]),
+    );
+  });
 });

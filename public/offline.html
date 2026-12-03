@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#111114" />
     <title>Bağlantı yok — Stockbear</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon" />
     <style>
       * {
         box-sizing: border-box;
@@ -27,10 +28,12 @@
         background: #1b1b20;
       }
       .brand {
-        color: #efc34a;
-        font-weight: 700;
-        letter-spacing: 0.04em;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 800;
       }
+      .brand strong { color: #efc34a; }
       h1 {
         font-size: 28px;
         line-height: 1.2;
@@ -57,7 +60,7 @@
   </head>
   <body>
     <main>
-      <div class="brand">STOCKBEAR</div>
+      <div class="brand"><img src="/stockbear-logo.png" width="32" height="32" alt="" /><span>STOCK<strong>BEAR</strong></span></div>
       <h1>Bağlantı kurulamadı</h1>
       <p>
         İnternet bağlantınızı kontrol edin. Stockbear sunucusuna ulaşılamıyor.

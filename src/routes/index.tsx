@@ -11,10 +11,14 @@ import {
   TrendingDown,
   BarChart3,
   Activity,
+  Newspaper,
+  RefreshCw,
 } from "lucide-react";
 import heroImg from "@/assets/hero-bull-ai.jpg";
-import logo from "@/assets/stockbear-logo.png";
-import { AppShell, Sparkline } from "@/components/AppShell";
+import { AppShell } from "@/components/AppShell";
+import { StockbearBrand } from "@/components/StockbearBrand";
+import { MarketCardTrend } from "@/components/MarketCardTrend";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { SECTOR_MAP } from "@/lib/market-data";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchIndexes, fetchNews } from "@/lib/ai.functions";
@@ -34,6 +38,21 @@ type DisplayItem = {
   low52: number;
   sector: string;
 };
+
+const stockPrice = new Intl.NumberFormat("tr-TR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const stockVolume = new Intl.NumberFormat("tr-TR", {
+  notation: "compact",
+  maximumFractionDigits: 2,
+});
+const dailyChange = new Intl.NumberFormat("tr-TR", {
+  style: "percent",
+  signDisplay: "exceptZero",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -205,52 +224,40 @@ function Dashboard() {
       />
       {/* Endeksler */}
       {(loadingIdx || displayIndexes.length > 0) && (
-        <section className="market-strip" aria-label="Endeksler ve kurlar">
-          {loadingIdx &&
-            Array.from({ length: 6 }, (_, index) => (
-              <div key={index} className="market-tile" aria-hidden="true">
-                <div className="h-3 w-2/5 animate-pulse rounded bg-secondary" />
-                <div className="mt-2 h-6 w-3/5 animate-pulse rounded bg-secondary" />
-                <div className="mt-2 h-3 w-1/3 animate-pulse rounded bg-secondary" />
-              </div>
-            ))}
-          {displayIndexes.map((idx) => {
-            const up = idx.changePercent >= 0;
-            return (
-              <div key={idx.name} className="market-tile">
-                <div className="market-tile-name">{idx.name}</div>
-                <div className="market-tile-body">
-                  <div>
-                    <div className="market-tile-price">
-                      {formatVal(idx.name, idx.value)}
-                    </div>
-                    <div
-                      className={`market-tile-change ${up ? "text-success" : "text-destructive"}`}
-                    >
-                      <span aria-hidden="true">{up ? "▲" : "▼"}</span>{" "}
-                      {up ? "+" : ""}
-                      {idx.changePercent.toFixed(2)}%
-                    </div>
-                  </div>
-                  {idx.prevClose > 0 && (
-                    <div
-                      className="market-tile-chart"
-                      role="img"
-                      aria-label={`Önceki kapanış ${formatVal(idx.name, idx.prevClose)}, son fiyat ${formatVal(idx.name, idx.value)}`}
-                    >
-                      <Sparkline
-                        data={[idx.prevClose, idx.value]}
-                        color={up ? "var(--success)" : "var(--destructive)"}
-                        height={28}
-                        width={72}
-                      />
-                    </div>
-                  )}
+        <TooltipProvider delayDuration={250}>
+          <section className="market-strip" aria-label="Endeksler ve kurlar">
+            {loadingIdx &&
+              Array.from({ length: 6 }, (_, index) => (
+                <div key={index} className="market-tile" aria-hidden="true">
+                  <div className="h-3 w-2/5 animate-pulse rounded bg-secondary" />
+                  <div className="mt-2 h-6 w-3/5 animate-pulse rounded bg-secondary" />
+                  <div className="mt-2 h-3 w-1/3 animate-pulse rounded bg-secondary" />
                 </div>
-              </div>
-            );
-          })}
-        </section>
+              ))}
+            {displayIndexes.map((idx) => {
+              const up = idx.changePercent >= 0;
+              return (
+                <div key={idx.name} className="market-tile">
+                  <div className="market-tile-name">{idx.name}</div>
+                  <div className="market-tile-body">
+                    <div>
+                      <div className="market-tile-price">
+                        {formatVal(idx.name, idx.value)}
+                      </div>
+                      <div
+                        className={`market-tile-change ${up ? "text-success" : "text-destructive"}`}
+                      >
+                        <span aria-hidden="true">{up ? "▲" : "▼"}</span>{" "}
+                        {dailyChange.format(idx.changePercent / 100)}
+                      </div>
+                    </div>
+                    <MarketCardTrend symbol={idx.symbol} name={idx.name} />
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        </TooltipProvider>
       )}
 
       {/* Ana içerik */}
@@ -263,7 +270,12 @@ function Dashboard() {
               Tümünü Göster <ArrowRight aria-hidden="true" />
             </Link>
           </div>
-          <div className="overflow-x-auto">
+          <div
+            className="overflow-x-auto"
+            role="region"
+            aria-label="Popüler hisse tablosu"
+            tabIndex={0}
+          >
             <table className="dashboard-table">
               <thead>
                 <tr className="text-xs text-muted-foreground text-left">
@@ -278,13 +290,13 @@ function Dashboard() {
                 {displayStocks.slice(0, 8).map((p) => (
                   <tr
                     key={p.symbol}
-                    className="border-t border-border hover:bg-secondary/40 transition-colors"
+                    className="border-t border-border transition-colors"
                   >
                     <td className="py-2.5">
                       <Link
                         to="/analiz"
                         search={{ symbol: p.symbol }}
-                        className="font-semibold hover:text-primary"
+                        className="dashboard-ticker font-semibold hover:text-primary"
                       >
                         {p.symbol}
                       </Link>
@@ -293,25 +305,20 @@ function Dashboard() {
                       </div>
                     </td>
                     <td className="text-xs text-muted-foreground">
-                      {SECTOR_MAP[p.symbol] || "Diğer"}
+                      {p.sector}
                     </td>
                     <td className="text-right">
-                      {typeof p.price === "number"
-                        ? p.price.toFixed(2)
-                        : p.price}{" "}
-                      TL
+                      {stockPrice.format(p.price)} TL
                     </td>
                     <td
                       className={`text-right font-semibold ${p.changePercent >= 0 ? "text-[color:var(--success)]" : "text-destructive"}`}
                     >
-                      {p.changePercent >= 0 ? "+" : ""}
-                      {typeof p.changePercent === "number"
-                        ? p.changePercent.toFixed(2)
-                        : p.changePercent}
-                      %
+                      {dailyChange.format(p.changePercent / 100)}
                     </td>
                     <td className="text-right text-muted-foreground text-xs">
-                      {(p.volume / 1e9).toFixed(2)} Mlr lot
+                      <span title={`${p.volume.toLocaleString("tr-TR")} lot`}>
+                        {stockVolume.format(p.volume)} lot
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -328,7 +335,7 @@ function Dashboard() {
         </div>
 
         {/* Haberler */}
-        <div className="dashboard-panel">
+        <div className="dashboard-panel dashboard-news">
           <div className="dashboard-panel-heading">
             <h2>Son Haberler</h2>
             <Link to="/haberler" className="dashboard-panel-link">
@@ -345,33 +352,59 @@ function Dashboard() {
                 className="dashboard-news-item"
               >
                 <p className="text-sm font-medium line-clamp-2">{n.title}</p>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[10px] bg-secondary px-1.5 py-0.5 rounded text-muted-foreground">
-                    {n.tag}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">
-                    {n.time}
-                  </span>
-                </div>
-                <div className="text-[10px] text-muted-foreground mt-1">
-                  {n.source}
+                <div className="dashboard-news-meta">
+                  <span>{n.source}</span>
+                  <time dateTime={n.publishedAt}>{n.time}</time>
+                  <span className="dashboard-news-tag">{n.tag}</span>
                 </div>
               </a>
             ))}
-            {news.length === 0 && (
-              <div className="dashboard-empty">
-                {newsQuery.isLoading
-                  ? "Haberler yükleniyor…"
-                  : newsQuery.isError
-                    ? "Haber alınamadı."
-                    : "Haber bulunamadı."}
+            {newsQuery.isLoading ? (
+              <div
+                className="dashboard-news-skeleton"
+                role="status"
+                aria-label="Haberler yükleniyor"
+              >
+                {[0, 1, 2].map((row) => (
+                  <div key={row} aria-hidden="true">
+                    <span />
+                    <span />
+                  </div>
+                ))}
               </div>
+            ) : news.length === 0 ? (
+              <div className="dashboard-news-state">
+                <Newspaper aria-hidden="true" />
+                <p>
+                  {newsQuery.isError
+                    ? "Haberler alınamadı."
+                    : "Sağlayıcıdan haber gelmedi."}
+                </p>
+              </div>
+            ) : null}
+            {(newsQuery.isError ||
+              (news.length === 0 && !newsQuery.isLoading) ||
+              newsFeed?.status === "partial") && (
+              <button
+                type="button"
+                className="market-status-refresh"
+                onClick={() => void newsQuery.refetch()}
+                disabled={newsQuery.isFetching}
+              >
+                <RefreshCw
+                  className={
+                    newsQuery.isFetching
+                      ? "w-3.5 h-3.5 animate-spin"
+                      : "w-3.5 h-3.5"
+                  }
+                  aria-hidden="true"
+                />
+                Haberleri yenile
+              </button>
             )}
-            <ContentFeedStatus
-              feed={newsFeed}
-              isError={newsQuery.isError}
-              isLoading={newsQuery.isLoading}
-            />
+            {!newsQuery.isLoading && (
+              <ContentFeedStatus feed={newsFeed} isError={newsQuery.isError} />
+            )}
           </div>
         </div>
       </section>
@@ -581,18 +614,7 @@ function Dashboard() {
 
       {/* Footer */}
       <footer className="border-t border-border pt-6 flex flex-wrap items-center justify-between gap-4 text-sm">
-        <div className="flex items-center gap-2">
-          <img
-            src={logo}
-            alt="stockbear"
-            width={32}
-            height={32}
-            className="w-8 h-8"
-          />
-          <span className="font-bold">
-            stock<span className="text-primary">bear</span>
-          </span>
-        </div>
+        <StockbearBrand />
         <nav className="flex flex-wrap gap-6 text-muted-foreground">
           <a
             href="https://github.com/BaranBaser/stockbear"

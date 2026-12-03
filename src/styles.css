@@ -161,21 +161,31 @@ html[data-reduce-motion="true"] *::after {
   }
 
   .app-brand {
-    display: inline-flex;
     flex: none;
-    align-items: center;
-    gap: 0.4375rem;
-    margin-right: 1.25rem;
-    font-weight: 800;
-    font-size: 1.125rem;
-    letter-spacing: -0.045em;
+    margin-inline-end: 0.875rem;
   }
 
-  .app-brand img {
-    width: 2rem;
-    height: 2rem;
+  .stockbear-brand {
+    display: block;
+    width: 10.25rem;
+    max-width: 100%;
+    height: auto;
     object-fit: contain;
   }
+
+  html[data-theme="light"] .stockbear-brand {
+    padding: 0.1875rem 0.375rem;
+    border-radius: 0.3125rem;
+    background: #111317;
+  }
+
+  .report-brand {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.375rem 0.625rem;
+  }
+
   .header-search {
     position: relative;
     flex: 1;
@@ -283,7 +293,7 @@ html[data-reduce-motion="true"] *::after {
   .sidebar-link {
     display: flex;
     align-items: center;
-    gap: 0.625rem;
+    gap: 0.6875rem;
     min-height: 1.96875rem;
     margin-bottom: 0.0625rem;
     padding: 0.375rem 0.625rem;
@@ -384,8 +394,10 @@ html[data-reduce-motion="true"] *::after {
     align-items: end;
     justify-content: space-between;
     gap: 0.75rem;
-    padding-block: 0.375rem 0.875rem;
-    border-bottom: 1px solid var(--border);
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--card);
   }
 
   .page-heading h1 {
@@ -457,8 +469,8 @@ html[data-reduce-motion="true"] *::after {
 
   .hero-copy {
     position: relative;
-    padding: 1.625rem;
-    max-width: 71%;
+    padding: clamp(1.625rem, 3.2vw, 3.125rem);
+    max-width: 68%;
   }
   .hero-copy h1 {
     font-size: clamp(2.125rem, 3.2vw, 2.75rem);
@@ -474,6 +486,8 @@ html[data-reduce-motion="true"] *::after {
     margin-top: 0.75rem;
     color: #c6cbd3;
     font-size: 0.875rem;
+    max-width: 42ch;
+    line-height: 1.55;
   }
   .hero-actions {
     display: flex;
@@ -758,13 +772,39 @@ html[data-reduce-motion="true"] *::after {
     font-variant-numeric: tabular-nums;
   }
   .market-tile-chart {
+    display: block;
     flex: 1;
     min-width: 1.25rem;
     max-width: 4.625rem;
     padding-bottom: 0.1875rem;
   }
+
+  .market-trend-placeholder {
+    max-width: 4.625rem;
+    align-self: flex-end;
+    font-size: 0.625rem;
+    line-height: 1.25;
+    text-align: end;
+    color: var(--muted-foreground);
+  }
+
+  .market-trend-placeholder[role="status"] {
+    width: 3.75rem;
+    height: 1.125rem;
+    border-radius: 0.25rem;
+    background: var(--secondary);
+  }
+
+  .market-trend-tooltip {
+    border: 1px solid var(--border);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+
   .dashboard-feed {
     display: grid;
+    align-items: start;
     gap: 0.875rem;
   }
   .dashboard-panel {
@@ -809,6 +849,17 @@ html[data-reduce-motion="true"] *::after {
   .dashboard-table th {
     padding-block: 0.625rem;
   }
+
+  .dashboard-table :is(td, th):nth-child(n + 3) {
+    white-space: nowrap;
+  }
+  .dashboard-table tbody tr:is(:hover, :focus-within) {
+    background: var(--secondary);
+  }
+  .dashboard-ticker {
+    letter-spacing: 0.025em;
+  }
+
   .dashboard-news-item {
     display: block;
     padding-block: 0.625rem;
@@ -819,6 +870,57 @@ html[data-reduce-motion="true"] *::after {
   }
   .dashboard-news-item p {
     margin-bottom: 0.375rem;
+  }
+
+  .dashboard-news-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.625rem;
+    font-size: 0.6875rem;
+    color: var(--muted-foreground);
+  }
+
+  .dashboard-news-meta time {
+    font-variant-numeric: tabular-nums;
+  }
+  .dashboard-news-tag {
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    padding-inline: 0.25rem;
+  }
+
+  .dashboard-news-state {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-block: 0.5rem 0.875rem;
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+  }
+
+  .dashboard-news-state svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+  }
+  .dashboard-news-skeleton > div {
+    padding-block: 0.625rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .dashboard-news-skeleton span {
+    display: block;
+    width: 88%;
+    height: 0.625rem;
+    border-radius: 0.25rem;
+    background: var(--secondary);
+  }
+  .dashboard-news-skeleton span + span {
+    width: 45%;
+    margin-top: 0.4375rem;
+  }
+  .dashboard-news-skeleton {
+    animation: var(--animate-pulse);
   }
   .dashboard-empty {
     padding-block: 1rem;
@@ -863,12 +965,9 @@ html[data-reduce-motion="true"] *::after {
     }
     .app-brand {
       margin: 0;
-      gap: 0.1875rem;
-      font-size: 1rem;
     }
-    .app-brand img {
-      width: 1.625rem;
-      height: 1.625rem;
+    .app-brand .stockbear-brand {
+      width: 7rem;
     }
     .header-search {
       order: 1;
@@ -883,6 +982,9 @@ html[data-reduce-motion="true"] *::after {
     }
     .app-notice {
       padding: 0.625rem 0.75rem;
+    }
+    .page-heading {
+      padding: 0.875rem;
     }
     .dashboard-hero {
       min-height: 20rem;
@@ -930,8 +1032,8 @@ html[data-reduce-motion="true"] *::after {
   }
 
   @media (max-width: 22rem) {
-    .app-brand > span {
-      display: none;
+    .app-brand .stockbear-brand {
+      width: 5.5rem;
     }
     .market-tile-price {
       font-size: 1.125rem;

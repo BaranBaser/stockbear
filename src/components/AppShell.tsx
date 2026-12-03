@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
-import logo from "@/assets/stockbear-logo.png";
+import { StockbearBrand } from "./StockbearBrand";
 import aiChip from "@/assets/ai-chip.jpg";
 import { stocks } from "@/lib/market-data";
 import { usePreferences } from "@/lib/preferences";
@@ -88,8 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
         <Link to="/" className="app-brand" aria-label="Stockbear ana sayfa">
-          <img src={logo} alt="" width={32} height={32} />
-          <span>stock<span className="text-primary">bear</span></span>
+          <StockbearBrand />
         </Link>
         <div className="header-search" onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);

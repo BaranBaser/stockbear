@@ -20,6 +20,7 @@ import {
   passwordSchema,
 } from "@/lib/auth-client";
 import type { useAuth } from "@/lib/useAuth";
+import { StockbearBrand } from "@/components/StockbearBrand";
 import {
   SettingsCard,
   buttonClass,
@@ -217,6 +218,7 @@ export function AccountSettings({
           : "E-posta adresinle güvenli bir hesap oluştur veya mevcut hesabına giriş yap."
       }
     >
+      {!auth.user && <StockbearBrand />}
       {(error || auth.error) && (
         <p
           role="alert"

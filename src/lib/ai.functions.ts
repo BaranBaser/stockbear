@@ -114,9 +114,10 @@ export const fetchSingleStock = createServerFn({ method: "GET" })
 
 export const fetchStockHistory = createServerFn({ method: "GET" })
   .validator((input: unknown) => historyInput.parse(input ?? {}))
-  .handler(async ({ data }) =>
-    parseHistory(await yfFetch(formatYfSymbol(data.symbol), data.range)),
-  );
+  .handler(async ({ data }) => {
+    const index = INDEX_SYMBOLS.find(({ symbol }) => symbol === data.symbol);
+    return parseHistory(await yfFetch(index?.symbol ?? formatYfSymbol(data.symbol), data.range));
+  });
 
 import { loadNews, loadCalendar } from "./content-feed";
 import { createResourceLoader, fetchJson } from "./http";

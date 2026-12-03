@@ -6,6 +6,7 @@ import { FileImage, FileText, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { StockbearBrand } from "@/components/StockbearBrand";
 import { fetchStockHistory } from "@/lib/ai.functions";
 import {
   runAIEngine,
@@ -237,8 +238,9 @@ function RaporPage() {
           >
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-xs text-blue-400 font-semibold tracking-widest uppercase">
-                  stockbear Rapor
+                <div className="report-brand">
+                  <StockbearBrand />
+                  <span className="text-xs text-slate-400 font-semibold uppercase">Rapor</span>
                 </div>
                 <div className="text-3xl font-bold text-white mt-1">
                   {stockName} ({symbol})
