@@ -2,7 +2,7 @@ import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   Home, LineChart, BarChart3, Sparkles, Filter, Briefcase, Star,
   Beaker, Newspaper, CalendarDays, Settings, Search, Bell, Sun, Moon, ArrowRight, Menu, X, BellRing,
-  CandlestickChart, GitCompareArrows, FileText, Info,
+  CandlestickChart, GitCompareArrows, FileText,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -11,7 +11,6 @@ import aiChip from "@/assets/ai-chip.jpg";
 import { stocks } from "@/lib/market-data";
 import { usePreferences } from "@/lib/preferences";
 import { HeaderAccount } from "./HeaderAccount";
-import { LocalAccountNotice } from "./LocalAccountNotice";
 
 const bottomNav = [
   { icon: Home, label: "Ana Sayfa", to: "/" },
@@ -177,13 +176,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
 
         <main id="main-content" className="app-main space-y-4" tabIndex={-1}>
-          <div className="app-notices">
-            <p className="app-notice" role="note">
-              <Info aria-hidden="true" />
-              <span>Çevrimiçi beta · {pathname !== "/" && "Veriler gecikebilir. "}Analizler deneyseldir ve yatırım tavsiyesi değildir. Portföy ve takip kayıtları bu tarayıcıda saklanır.</span>
-            </p>
-            <LocalAccountNotice />
-          </div>
           {children}
         </main>
       </div>
