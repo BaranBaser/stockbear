@@ -155,7 +155,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
           <div className="sidebar-promo">
             <div className="text-sm font-semibold">Piyasa Verisi</div>
-            <p className="text-xs text-muted-foreground mt-1">Yahoo Finance ile BIST hisselerinin güncel fiyatlarını takip edin.</p>
+            <p className="text-xs text-muted-foreground mt-1">BIST hisselerinin güncel fiyatlarını takip edin.</p>
             <img src={aiChip} alt="" width={512} height={512} loading="lazy" />
             <Link to="/ai" className="gold-button w-full">
               Keşfet <ArrowRight className="w-3.5 h-3.5" />
@@ -181,7 +181,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="app-notices">
             <p className="app-notice" role="note">
               <Info aria-hidden="true" />
-              <span>Çevrimiçi beta · Veriler gecikebilir. Analizler deneyseldir ve yatırım tavsiyesi değildir. Portföy ve takip kayıtları bu tarayıcıda saklanır.</span>
+              <span>Çevrimiçi beta · {pathname !== "/" && "Veriler gecikebilir. "}Analizler deneyseldir ve yatırım tavsiyesi değildir. Portföy ve takip kayıtları bu tarayıcıda saklanır.</span>
             </p>
             <LocalAccountNotice />
           </div>

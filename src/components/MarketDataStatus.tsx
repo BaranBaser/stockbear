@@ -7,7 +7,6 @@ type Props = {
   unavailableSymbols?: string[];
   onRetry?: () => void;
   label?: string;
-  compact?: boolean;
 };
 
 export function MarketDataStatus({
@@ -19,16 +18,11 @@ export function MarketDataStatus({
   unavailableSymbols = [],
   onRetry,
   label = "Fiyat zamanı",
-  compact,
 }: Props) {
   return (
     <div
       role={isError || unavailableSymbols.length ? "alert" : "status"}
-      className={
-        compact
-          ? "text-xs text-muted-foreground"
-          : "rounded-lg border border-border bg-secondary/30 p-3 text-xs text-muted-foreground my-3"
-      }
+      className="rounded-lg border border-border bg-secondary/30 p-3 text-xs text-muted-foreground my-3"
     >
       <span>
         {isLoading ? (
@@ -47,7 +41,7 @@ export function MarketDataStatus({
         )}
       </span>
       {asOf && (
-        <div className={compact ? "market-status-time" : "mt-1"}>
+        <div className="mt-1">
           {label}:{" "}
           <time dateTime={asOf}>
             {new Date(asOf).toLocaleString("tr-TR", {

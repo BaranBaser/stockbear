@@ -351,8 +351,7 @@ html[data-reduce-motion="true"] *::after {
     gap: 0.625rem;
   }
 
-  .app-notice,
-  .dashboard-status {
+  .app-notice {
     border: 1px solid var(--border);
     border-radius: 0.75rem;
     background: var(--surface-sheen), var(--card);
@@ -504,30 +503,213 @@ html[data-reduce-motion="true"] *::after {
     background: #292a2e;
   }
 
-  .dashboard-status {
-    padding: 0.6875rem 1rem;
+  .market-status {
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--card);
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
   }
-  .dashboard-status > div {
+
+  .market-status-bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 0.625rem;
-    row-gap: 0.1875rem;
-    overflow-wrap: anywhere;
+    align-items: center;
+    gap: 0.625rem 1.125rem;
+    padding: 0.625rem 0.875rem;
   }
-  .dashboard-status > div + div {
+
+  .market-status-metric {
+    display: grid;
+    gap: 0.125rem;
+  }
+
+  .market-status-metric strong {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--foreground);
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .market-status-session {
+    border-inline-end: 1px solid var(--border);
+    padding-inline-end: 1.125rem;
+  }
+
+  .market-status-dot {
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 50%;
+    background: var(--muted-foreground);
+  }
+
+  .market-status-provider {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    flex: 1;
+    color: var(--foreground);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .market-status-info,
+  .market-status-refresh {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-height: 2rem;
+    border-radius: 0.4375rem;
+    cursor: pointer;
+  }
+
+  .market-status-info {
+    width: 2rem;
+    color: var(--muted-foreground);
+  }
+
+  .market-status-refresh {
+    gap: 0.375rem;
+    padding-inline: 0.625rem;
+    border: 1px solid var(--border);
+    color: var(--foreground);
+    font-weight: 650;
+  }
+
+  .market-status-refresh svg {
+    color: var(--primary);
+  }
+  .market-status-info:hover,
+  .market-status-refresh:hover:not(:disabled) {
+    background: var(--secondary);
+    color: var(--primary);
+  }
+  .market-status-refresh:disabled {
+    cursor: default;
+    opacity: 0.7;
+  }
+
+  .market-status svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex: none;
+  }
+
+  .market-status-popover {
+    width: min(22rem, calc(100vw - 2rem));
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+
+  .market-status-popover p + p {
     margin-top: 0.375rem;
   }
-  .dashboard-status button {
-    margin-left: 0;
-    color: var(--info);
+  .market-status-popover dl {
+    margin-top: 0.625rem;
+    padding-top: 0.625rem;
+    border-top: 1px solid var(--border);
   }
-  .dashboard-status .text-destructive.mt-1 {
-    flex-basis: 100%;
-    margin-top: 0;
+  .market-status-popover dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.375rem 0.75rem;
+    flex-wrap: wrap;
   }
-  .market-status-time {
+  .market-status-popover dd {
     color: var(--foreground);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .market-status-issues,
+  .market-status-missing {
+    border-top: 1px solid var(--border);
+  }
+
+  .market-status-issues {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.5rem 0.875rem;
+  }
+
+  .market-status-issues p,
+  .market-status-missing summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .market-status-issues svg,
+  .market-status-issues strong {
+    color: var(--destructive);
+  }
+
+  .market-status-missing summary {
+    min-height: 2.0625rem;
+    padding: 0.375rem 0.875rem;
+    flex-wrap: wrap;
+    list-style: none;
+    cursor: pointer;
+  }
+  .market-status-missing summary::-webkit-details-marker {
+    display: none;
+  }
+  .market-status-missing summary:hover {
+    background: var(--secondary);
+  }
+  .market-status-missing summary > svg:first-child {
+    color: var(--primary);
+  }
+  .market-status-missing strong {
+    color: var(--foreground);
+    font-weight: 650;
+  }
+  .market-status-missing-preview {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .market-status-chevron {
+    margin-inline-start: auto;
+  }
+  .market-status-missing[open] .market-status-chevron {
+    transform: rotate(180deg);
+  }
+  .market-status-missing[open] .market-status-missing-preview {
+    display: none;
+  }
+  .market-status-missing-detail {
+    padding: 0 0.875rem 0.625rem 2.25rem;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 47.999rem) {
+    .market-status-bar {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem 0.75rem;
+    }
+    .market-status-session {
+      border: 0;
+      padding: 0;
+    }
+    .market-status-provider {
+      grid-column: 2;
+      grid-row: 1;
+      justify-content: end;
+    }
+    .market-status-refresh {
+      grid-column: 1 / -1;
+      justify-self: stretch;
+      min-height: 2.5rem;
+    }
+    .market-status-missing-preview {
+      flex-basis: 100%;
+      padding-inline-start: 1.375rem;
+      order: 1;
+    }
   }
 
   .market-strip {
@@ -581,13 +763,6 @@ html[data-reduce-motion="true"] *::after {
     max-width: 4.625rem;
     padding-bottom: 0.1875rem;
   }
-  .market-tile-source {
-    margin-top: 0.25rem;
-    color: var(--muted-foreground);
-    font-size: 0.625rem;
-    line-height: 1.4;
-  }
-
   .dashboard-feed {
     display: grid;
     gap: 0.875rem;

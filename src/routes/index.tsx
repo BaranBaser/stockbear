@@ -1,5 +1,5 @@
 import { ContentFeedStatus } from "@/components/ContentFeedStatus";
-import { MarketDataStatus } from "@/components/MarketDataStatus";
+import { HomeMarketStatus } from "@/components/HomeMarketStatus";
 import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
@@ -66,7 +66,9 @@ function Dashboard() {
   const {
     data: indexes = [],
     isLoading: loadingIdx,
+    isFetching: fetchingIdx,
     isError: indexError,
+    dataUpdatedAt: indexUpdatedAt,
     refetch: refreshIndexes,
   } = useQuery({
     queryKey: ["indexes"],
@@ -170,8 +172,8 @@ function Dashboard() {
             <span>Gerçek Veri</span> ile
           </h1>
           <p>
-            Yahoo Finance üzerinden BIST verileri. {displayStocks.length} hisse,
-            teknik analiz, sektör analizi. Veriyi anlayın, fırsatı yakalayın.
+            BIST verileri, teknik analiz ve sektör analizi. Veriyi anlayın,
+            fırsatı yakalayın.
           </p>
           <div className="hero-actions">
             <Link to="/analiz" className="gold-button">
@@ -184,24 +186,23 @@ function Dashboard() {
         </div>
       </section>
 
-      <section className="dashboard-status" aria-label="Piyasa veri durumu">
-        <MarketDataStatus
-          {...market}
-          hasData={bistData.length > 0}
-          onRetry={() => market.refetch()}
-          label="En eski hisse fiyat zamanı"
-          compact
-        />
-        <MarketDataStatus
-          isLoading={loadingIdx}
-          isError={indexError}
-          hasData={indexes.length > 0}
-          asOf={indexes.map((i) => i.asOf).sort()[0]}
-          onRetry={() => refreshIndexes()}
-          label="En eski endeks zamanı"
-          compact
-        />
-      </section>
+      <HomeMarketStatus
+        provider={market.data?.source ?? indexes[0]?.source}
+        stocks={{ ...market, hasData: bistData.length > 0 }}
+        indexes={{
+          dataUpdatedAt: indexUpdatedAt,
+          hasData: indexes.length > 0,
+          isLoading: loadingIdx,
+          isError: indexError,
+        }}
+        oldestStockPrice={market.asOf}
+        indexPrices={indexes}
+        missingSymbols={market.unavailableSymbols}
+        isRefreshing={market.isFetching || fetchingIdx}
+        onRefresh={() => {
+          void Promise.all([market.refetch(), refreshIndexes()]);
+        }}
+      />
       {/* Endeksler */}
       {(loadingIdx || displayIndexes.length > 0) && (
         <section className="market-strip" aria-label="Endeksler ve kurlar">
@@ -245,12 +246,6 @@ function Dashboard() {
                       />
                     </div>
                   )}
-                </div>
-                <div className="market-tile-source">
-                  Yahoo Finance ·{" "}
-                  {new Date(idx.asOf).toLocaleString("tr-TR", {
-                    timeZone: "Europe/Istanbul",
-                  })}
                 </div>
               </div>
             );
@@ -608,7 +603,7 @@ function Dashboard() {
           </a>
         </nav>
         <div className="text-xs text-muted-foreground">
-          Veri: Yahoo Finance | {displayStocks.length}+ hisse
+          {displayStocks.length}+ hisse
         </div>
       </footer>
     </AppShell>
