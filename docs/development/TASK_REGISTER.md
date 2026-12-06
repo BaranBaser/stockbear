@@ -4,13 +4,13 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 
 | Görev | Konu | Durum |
 | --- | --- | --- |
-| SB-001 | Kullanıcı hesapları arasında veri izolasyonu | TODO |
+| SB-001 | Kullanıcı hesapları arasında veri izolasyonu | TESTED · 909d122 |
 | SB-002 | Supabase bulut senkronizasyonu ve RLS | TODO |
 | SB-003 | Kullanıcı veri açıklamalarının düzeltilmesi | TESTED · 1fcc4ab |
 | SB-004 | Hisse listeleri arasındaki tutarsızlık | TESTED · 054bb62 |
 | SB-005 | Enstrüman kimliğini sembolden ayırma | TODO |
 | SB-006 | Resmî BIST kataloğunu tamamlamak | BLOCKED · resmî döküm ve bağımsız referans |
-| SB-007 | Nasdaq ve uluslararası varlık desteği | IN_PROGRESS · PR #3 |
+| SB-007 | Nasdaq ve uluslararası varlık desteği | IN_PROGRESS · 33c415b ve PR #3 |
 | SB-008 | Portföy volatilitesinin yanlış hesaplanması | TESTED · f22386a |
 | SB-009 | RSI hesaplamasında sabit fiyat serisi hatası | TESTED · 0f54402 |
 | SB-010 | Teknik puanlama ve trend tespitindeki asimetri | TODO |
@@ -31,7 +31,7 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-025 | Global rate limiting ve kötüye kullanım koruması | TODO |
 | SB-026 | Screener veri kapsamı ve filtre hataları | TODO |
 | SB-027 | Karşılaştırma ekranındaki matematiksel tutarsızlık | TODO |
-| SB-028 | Rapor oluşturma sırasında yarış koşulu | TODO |
+| SB-028 | Rapor oluşturma sırasında yarış koşulu | TESTED · bde0be7 |
 | SB-029 | PDF raporunun sayfa dışına taşması | TODO |
 | SB-030 | Sentiment analizinin geliştirilmesi | TODO |
 | SB-031 | Yedekten geri yükleme sistemi | TODO |
