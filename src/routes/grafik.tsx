@@ -9,6 +9,7 @@ import { AppShell, PageHeader } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
 import { CatalogToolPage } from "@/components/CatalogToolPage";
 import { fetchStockHistory } from "@/lib/ai.functions";
+import { calcRSISeries } from "@/lib/ml.engine";
 import { stocks } from "@/lib/market-data";
 import { useLivePrice } from "@/lib/useLivePrice";
 import { z } from "zod";
@@ -165,22 +166,10 @@ function GrafikPage() {
 
   const rsiData = useMemo(() => {
     if (!indicators.rsi || closes.length < 15) return [];
-    const rsiValues: { time: number; value: number }[] = [];
-    for (let i = 14; i < closes.length; i++) {
-      let gains = 0;
-      let losses = 0;
-      for (let j = i - 13; j <= i; j++) {
-        const diff = closes[j] - closes[j - 1];
-        if (diff > 0) gains += diff;
-        else losses -= diff;
-      }
-      const rsi = losses === 0 ? 100 : 100 - 100 / (1 + gains / losses);
-      rsiValues.push({
-        time: Math.floor(new Date(history[i].date).getTime() / 1000),
-        value: rsi,
-      });
-    }
-    return rsiValues;
+    return calcRSISeries(closes).flatMap((value, i) => value === null ? [] : [{
+      time: Math.floor(new Date(history[i].date).getTime() / 1000),
+      value,
+    }]);
   }, [closes, history, indicators.rsi]);
 
   useEffect(() => {

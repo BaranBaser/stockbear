@@ -18,7 +18,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
 import { fetchStockHistory } from "@/lib/ai.functions";
-import { runSimpleTechnicalEngine } from "@/lib/ml.engine";
+import { calcADX, calcRSI, calcVolatility, runSimpleTechnicalEngine } from "@/lib/ml.engine";
 import { stocks } from "@/lib/market-data";
 import { useLivePrice } from "@/lib/useLivePrice";
 
@@ -214,10 +214,10 @@ function KarsilastirPage() {
   const radarData = useMemo(() => {
     const metrics = [
       "Getiri puanı (21 seans)",
-      "Volatilite",
-      "RSI",
+      "Volatilite puanı",
+      "RSI (14)",
       "Hacim",
-      "Trend Gücü",
+      "ADX (14)",
     ];
     return metrics.map((metric) => {
       const entry: Record<string, string | null> = { metric };
@@ -228,49 +228,17 @@ function KarsilastirPage() {
           return;
         }
         const closes = h.map((p: { close: number }) => p.close);
-        const monthlyReturn = sessionReturn(h, 21);
-        if (
-          ((metric === "Getiri puanı (21 seans)" || metric === "Trend Gücü") &&
-            monthlyReturn === null) ||
-          (metric === "RSI" && h.length < 15)
-        ) {
-          entry[s] = null;
-          return;
-        }
-        const vol =
-          Math.sqrt(
-            closes.reduce((acc: number, c: number, idx: number) => {
-              if (idx === 0) return 0;
-              const r = Math.log(c / closes[idx - 1]);
-              return acc + r * r;
-            }, 0) /
-              (closes.length - 1),
-          ) * 100;
-
-        let rsi = 50;
-        if (h.length >= 15) {
-          let gains = 0;
-          let losses = 0;
-          for (let j = h.length - 14; j < h.length; j++) {
-            const diff = closes[j] - closes[j - 1];
-            if (diff > 0) gains += diff;
-            else losses -= diff;
-          }
-          rsi = losses === 0 ? 100 : 100 - 100 / (1 + gains / losses);
-        }
-
         switch (metric) {
-          case "Getiri puanı (21 seans)":
-            entry[s] = Math.max(
-              0,
-              Math.min(100, (monthlyReturn ?? 0) + 50),
-            ).toFixed(0);
+          case "Getiri puanı (21 seans)": {
+            const value = sessionReturn(h, 21);
+            entry[s] = value === null ? null : Math.max(0, Math.min(100, value + 50)).toFixed(0);
             break;
-          case "Volatilite":
-            entry[s] = Math.min(100, vol * 5).toFixed(0);
+          }
+          case "Volatilite puanı":
+            entry[s] = h.length < 3 ? null : Math.min(100, calcVolatility(closes) * 2).toFixed(0);
             break;
-          case "RSI":
-            entry[s] = rsi.toFixed(0);
+          case "RSI (14)":
+            entry[s] = calcRSI(closes)?.toFixed(0) ?? null;
             break;
           case "Hacim": {
             const volumes = h.flatMap(({ volume }) => volume === null ? [] : [volume]);
@@ -286,10 +254,8 @@ function KarsilastirPage() {
             ).toFixed(0);
             break;
           }
-          case "Trend Gücü":
-            entry[s] = String(
-              Math.floor(Math.abs(monthlyReturn ?? 0) * 3 + 20),
-            );
+          case "ADX (14)":
+            entry[s] = h.length < 29 ? null : calcADX(closes, h.map(({ high }) => high), h.map(({ low }) => low)).toFixed(0);
             break;
         }
       });
@@ -386,8 +352,9 @@ function KarsilastirPage() {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Radar değerleri karşılaştırma için 0–100 puan ölçeğindedir; getiri
-        yüzdesi değildir. Eksik geçmiş hesaplanamıyor olarak gösterilir.
+        Getiri ve volatilite radar için 0–100 puana dönüştürülür. Volatilite
+        puanı yıllık yüzde değerin iki katıdır ve 100 ile sınırlanır. RSI ve
+        ADX kendi ölçeklerini korur. Eksik gözlem puan üretmez.
       </p>
       <div className="rounded-xl bg-card border border-border overflow-x-auto">
         <table className="w-full text-sm">
