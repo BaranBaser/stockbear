@@ -240,7 +240,7 @@ function PortfoyPage() {
 
   return (
     <AppShell>
-      <LocalDataNotice status={storage} label="Portföy" />
+      <LocalDataNotice status={storage} label="Portföy" showLocation />
       <PageHeader
         title="Portföyüm"
         subtitle="Pozisyonlarınızı takip edin, kâr/zarar analizi yapın."

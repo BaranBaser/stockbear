@@ -79,7 +79,7 @@ function TakipPage() {
 
   return (
     <AppShell>
-      <LocalDataNotice status={storage} label="Takip listesi" />
+      <LocalDataNotice status={storage} label="Takip listesi" showLocation />
       <PageHeader
         title="Takip Listem"
         subtitle="Favori hisselerinizi buradan izleyin. Listeniz bu tarayıcıda saklanır."

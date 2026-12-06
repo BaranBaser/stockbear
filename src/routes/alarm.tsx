@@ -154,7 +154,7 @@ function AlarmPage() {
 
   return (
     <AppShell>
-      <LocalDataNotice status={alarmStorage} label="Alarmlar" />
+      <LocalDataNotice status={alarmStorage} label="Alarmlar" showLocation />
       <LocalDataNotice status={historyStorage} label="Alarm geçmişi" />
       {alarms.length > 0 && (
         <MarketDataStatus

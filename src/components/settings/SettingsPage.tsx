@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
-import { LocalDataNotice } from "@/components/LocalDataNotice";
+import { LocalDataNotice, LocalStorageLocation } from "@/components/LocalDataNotice";
 import { clearAppCache, clearAppData } from "@/lib/local-data";
 import { exportLocalRecords, usePreferences } from "@/lib/preferences";
 import {
@@ -362,6 +362,7 @@ function DataSettings() {
             </div>
           ))}
         </div>
+        <LocalStorageLocation />
         <LocalDataNotice status={watch.storage} label="Takip listesi" />
         <LocalDataNotice status={portfolio.storage} label="Portföy" />
         <LocalDataNotice status={alarms.storage} label="Alarmlar" />
