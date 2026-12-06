@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
+import { CatalogAiPage } from "@/components/CatalogAiPage";
 import {
   fetchSingleAiAnalysis,
   fetchTechnicalSignals,
@@ -178,6 +179,9 @@ function BacktestSection({ symbol }: { symbol: string }) {
 }
 
 export const Route = createFileRoute("/ai")({
+  validateSearch: (search: Record<string, unknown>): { asset?: string } => ({
+    asset: typeof search.asset === "string" && search.asset.length <= 160 ? search.asset : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "AI Karar Motoru — stockbear" },
@@ -194,10 +198,19 @@ export const Route = createFileRoute("/ai")({
       },
     ],
   }),
-  component: AIEnginePage,
+  component: AIRoute,
 });
 
+function AIRoute() {
+  const { asset } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  return asset ? <CatalogAiPage key={asset} id={asset} onSelect={(selection) =>
+    void navigate({ search: { asset: selection.id } })
+  } /> : <AIEnginePage />;
+}
+
 function AIEnginePage() {
+  const navigate = Route.useNavigate();
   const [selectedSymbol, setSelectedSymbol] = useState("THYAO");
   const [shareCount, setShareCount] = useState(1);
   const [kronosDays, setKronosDays] = useState(14);
@@ -369,7 +382,10 @@ function AIEnginePage() {
             <label className="text-sm font-semibold mb-2 block text-muted-foreground">
               Analiz Edilecek Hisse / Fon Seçin:
             </label>
-            <SharePicker label="Analiz için hisse ara" onSelect={setSelectedSymbol} />
+            <SharePicker label="AI için yatırım aracı ara" onAsset={(asset) => {
+              if (asset.kind === "bist_pay") setSelectedSymbol(asset.symbol);
+              else void navigate({ search: { asset: asset.id } });
+            }} />
             <select
               className="w-full bg-secondary border border-border rounded-lg px-4 py-3 text-lg font-bold focus:outline-none focus:border-primary/60 transition-colors cursor-pointer"
               value={selectedSymbol}

@@ -5,7 +5,7 @@ import { CatalogHistory } from "./CatalogHistory";
 import { SharePicker } from "./SharePicker";
 import { useCatalogAsset } from "@/hooks/use-asset-search";
 import { useWatchlist } from "@/lib/storage";
-import type { Asset } from "@/lib/asset-catalog";
+import { supportsCatalogAI, type Asset } from "@/lib/asset-catalog";
 
 export function CatalogToolPage({ id, onSelect, mode }: {
   id: string;
@@ -22,6 +22,7 @@ export function CatalogToolPage({ id, onSelect, mode }: {
       <SharePicker label="Yatırım aracı seç" onAsset={onSelect} />
       {asset ? <>
         <div className="flex flex-wrap gap-2">
+          {supportsCatalogAI(asset) && <Link to="/ai" search={{ asset: id }} className="rounded-lg border border-border px-3 py-2 text-sm">AI analizini aç</Link>}
           {mode === "analysis"
             ? <Link className="rounded-lg border border-border px-3 py-2 text-sm" to="/grafik" search={{ asset: id, symbol: undefined }}>Grafiği aç</Link>
             : <Link className="rounded-lg border border-border px-3 py-2 text-sm" to="/analiz" search={{ asset: id }}>Analizi aç</Link>}

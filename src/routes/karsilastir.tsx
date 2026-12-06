@@ -17,12 +17,16 @@ import { Plus, X, RefreshCw } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
+import { CatalogComparison } from "@/components/CatalogComparison";
 import { fetchStockHistory } from "@/lib/ai.functions";
 import { calcADX, calcRSI, calcVolatility, runSimpleTechnicalEngine } from "@/lib/ml.engine";
 import { stocks } from "@/lib/market-data";
 import { useLivePrice } from "@/lib/useLivePrice";
 
 export const Route = createFileRoute("/karsilastir")({
+  validateSearch: (search: Record<string, unknown>): { assets?: string[] } => ({
+    assets: Array.isArray(search.assets) ? [...new Set(search.assets.filter((value): value is string => typeof value === "string" && value.length <= 160))].slice(0, 4) : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Karşılaştırmalı Analiz — stockbear" },
@@ -30,8 +34,15 @@ export const Route = createFileRoute("/karsilastir")({
       { property: "og:title", content: "Karşılaştırmalı Analiz — stockbear" },
     ],
   }),
-  component: KarsilastirPage,
+  component: ComparisonRoute,
 });
+
+function ComparisonRoute() {
+  const { assets } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  return assets ? <CatalogComparison ids={assets} onChange={(next) => void navigate({ search: { assets: next } })}
+    onExit={() => void navigate({ search: {} })} /> : <KarsilastirPage />;
+}
 
 const COLORS = ["#3b82f6", "#ef4444", "#22c55e", "#f59e0b"];
 
@@ -147,6 +158,7 @@ function StockRow({
 }
 
 function KarsilastirPage() {
+  const navigate = Route.useNavigate();
   const [symbols, setSymbols] = useState<string[]>(["THYAO", "ASELS", "GARAN"]);
   const [newSymbol, setNewSymbol] = useState("");
 
@@ -288,7 +300,12 @@ function KarsilastirPage() {
             )}
           </div>
         ))}
-        {symbols.length < 4 && <SharePicker label="Karşılaştırmaya hisse ekle" onSelect={(symbol) => setSymbols((current) => current.length < 4 && !current.includes(symbol) ? [...current, symbol] : current)} />}
+        {symbols.length < 4 && <SharePicker label="Karşılaştırmaya yatırım aracı ekle" onAsset={(asset) => {
+          if (asset.kind !== "bist_pay") void navigate({ search: { assets: [asset.id] } });
+          else setSymbols((current) => current.length < 4 && !current.includes(asset.symbol) ? [...current, asset.symbol] : current);
+        }} />}
+        <button type="button" className="rounded-lg border border-border px-3 py-2 text-sm"
+          onClick={() => void navigate({ search: { assets: [] } })}>Çoklu varlık karşılaştırması</button>
         {symbols.length < 4 && (
           <div className="flex gap-1">
             <input

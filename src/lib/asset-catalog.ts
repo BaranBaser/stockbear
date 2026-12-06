@@ -24,3 +24,8 @@ export type Asset = {
   aliases: string[];
   isin?: string;
 };
+
+export function supportsCatalogAI(asset: Asset) {
+  return asset.providerSymbol !== null &&
+    (asset.kind === "bist_pay" || asset.kind === "us_hisse" || asset.kind === "byf");
+}
