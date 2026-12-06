@@ -2,7 +2,7 @@ import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   Home, LineChart, BarChart3, Sparkles, Filter, Briefcase, Star,
   Beaker, Newspaper, CalendarDays, Settings, Search, Bell, Sun, Moon, ArrowRight, Menu, X, BellRing,
-  CandlestickChart, GitCompareArrows, FileText,
+  CandlestickChart, GitCompareArrows, FileText, RefreshCw,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -38,7 +38,13 @@ const nav = [
   { icon: Settings, label: "Ayarlar", to: "/ayarlar" },
 ] as const;
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  marketRefresh,
+}: {
+  children: ReactNode;
+  marketRefresh?: { isRefreshing: boolean; onRefresh: () => void };
+}) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -122,6 +128,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </div>
         <div className="header-actions">
+          {marketRefresh && (
+            <button
+              type="button"
+              onClick={marketRefresh.onRefresh}
+              disabled={marketRefresh.isRefreshing}
+              className="header-control market-refresh-control"
+              aria-label={marketRefresh.isRefreshing ? "Piyasa verisi yenileniyor" : "Piyasa verisini yenile"}
+              title={marketRefresh.isRefreshing ? "Yenileniyor…" : "Piyasa verisini yenile"}
+            >
+              <RefreshCw
+                className={marketRefresh.isRefreshing ? "animate-spin" : undefined}
+                aria-hidden="true"
+              />
+            </button>
+          )}
           <button onClick={toggleTheme} className="header-control" aria-label={dark ? "Aydınlık moda geç" : "Karanlık moda geç"}>
             {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
