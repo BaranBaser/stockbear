@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calcATR,
+  calcRSI,
   calcVolatility,
   runAIEngine,
   runSimpleTechnicalEngine,
@@ -19,6 +20,11 @@ const candles = (count = 80) =>
   });
 
 describe("analysis data quality", () => {
+  it("returns neutral RSI for flat prices and preserves one-way extremes", () => {
+    expect(calcRSI(Array(45).fill(100))).toBe(50);
+    expect(calcRSI(Array.from({ length: 45 }, (_, i) => 100 + i))).toBe(100);
+    expect(calcRSI(Array.from({ length: 45 }, (_, i) => 100 - i))).toBe(0);
+  });
   it("uses observed high/low values instead of synthetic price ranges", async () => {
     const history = candles();
     const result = await runAIEngine(history, "TEST");
