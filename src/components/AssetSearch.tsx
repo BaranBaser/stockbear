@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { assetLabels, type AssetKind } from "@/lib/asset-catalog";
 import { readCatalogAsset } from "@/lib/asset-catalog.functions";
 import { useAssetSearch, useOpenAsset } from "@/hooks/use-asset-search";
@@ -40,7 +41,7 @@ export function AssetSearchResults({ query, selected }: { query: string; selecte
           <h2 className="font-semibold">{asset.symbol} · {asset.name}</h2>
           <p className="text-sm">{assetLabels[asset.kind]} · {asset.market}{asset.currency && " · " + asset.currency}</p>
           {asset.subtype && <p className="text-sm">{asset.subtype}</p>}
-          <p className="text-xs text-muted-foreground">Fiyat ve geçmiş verisi bu katalog kaydında doğrulanmadı. Bu ekrandan portföy, fiyat alarmı ve teknik analiz işlemleri yapılamıyor.</p>
+          <Link to="/simulasyon" search={{ asset: asset.id }} className="inline-block rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary">Simülasyon’da aç</Link>
           <a href={asset.source} target="_blank" rel="noreferrer" className="text-sm text-primary underline">Katalog kaynağı</a>
           {asset.date && <span className="ml-2 text-xs text-muted-foreground">{asset.date}</span>}
         </article>

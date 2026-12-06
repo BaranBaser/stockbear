@@ -3,12 +3,13 @@ import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
-import { searchShares } from "@/lib/catalog";
+import { SharePicker } from "@/components/SharePicker";
+import { useNavigate } from "@tanstack/react-router";
 import { stocks, findStock, SECTOR_MAP } from "@/lib/market-data";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchSingleStock, fetchStockHistory, fetchSingleAiAnalysis, fetchKronosPrediction } from "@/lib/ai.functions";
 import { useQuery } from "@tanstack/react-query";
-import { TrendingUp, TrendingDown, Star, RefreshCw, BarChart3, Activity, Clock, Target, Zap, Search, Brain } from "lucide-react";
+import { TrendingUp, TrendingDown, Star, RefreshCw, BarChart3, Activity, Clock, Target, Zap, Brain } from "lucide-react";
 import { useWatchlist } from "@/lib/storage";
 import { z } from "zod";
 import { useMemo, useState } from "react";
@@ -32,8 +33,7 @@ function AnalizPage() {
 
   const fetchAi = useServerFn(fetchSingleAiAnalysis);
   const fetchKronos = useServerFn(fetchKronosPrediction);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showSearch, setShowSearch] = useState(false);
+  const navigate = useNavigate();
   const [showAiAnalysis, setShowAiAnalysis] = useState(false);
   const [shareCount, setShareCount] = useState(1);
   const [kronosDays, setKronosDays] = useState(14);
@@ -89,10 +89,6 @@ function AnalizPage() {
     return source.length ? [...source].sort((a, b) => b.volume - a.volume).slice(0, 15) : stocks.slice(0, 15);
   }, [liveData]);
 
-  const searchResults = useMemo(() => {
-    if (!searchQuery) return [];
-    return searchShares(searchQuery).slice(0, 10);
-  }, [searchQuery]);
 
   const stock = {
     symbol: selectedSymbol, name: liveStock?.name ?? staticStock?.name ?? selectedSymbol,
@@ -208,34 +204,8 @@ function AnalizPage() {
             </Link>
           ))}
         </div>
-        <div className="relative w-full lg:w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input
-            type="text"
-            aria-label="Hisse ara"
-            placeholder="Hisse ara (Bulanık Arama)..."
-            value={searchQuery}
-            onFocus={() => setShowSearch(true)}
-            onBlur={() => setTimeout(() => setShowSearch(false), 200)}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-secondary border border-border rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-primary/60"
-          />
-          {showSearch && searchResults.length > 0 && (
-            <div className="absolute top-full mt-2 left-0 right-0 bg-card border border-border rounded-lg shadow-lg overflow-hidden z-50 max-h-64 overflow-y-auto">
-              {searchResults.map((res) => (
-                <Link
-                  key={res.symbol}
-                  to="/analiz"
-                  search={{ symbol: res.symbol }}
-                  className="flex flex-col px-4 py-2 hover:bg-secondary cursor-pointer border-b border-border last:border-0"
-                  onClick={() => { setSearchQuery(""); setShowSearch(false); }}
-                >
-                  <span className="font-semibold text-sm">{res.symbol}</span>
-                  <span className="text-xs text-muted-foreground truncate">{res.name}</span>
-                </Link>
-              ))}
-            </div>
-          )}
+        <div className="w-full lg:w-96">
+          <SharePicker label="Analiz için yatırım aracı ara" onSelect={(symbol) => void navigate({ to: "/analiz", search: { symbol } })} />
         </div>
       </div>
 

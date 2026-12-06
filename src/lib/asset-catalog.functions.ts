@@ -20,3 +20,10 @@ export const readCatalogAsset = createServerFn({ method: "GET" })
     const { getAsset } = await import("./asset-catalog.server");
     return getAsset(data);
   });
+
+export const readAssetHistory = createServerFn({ method: "GET" })
+  .validator(z.object({ id: z.string().max(160), range: z.enum(["1mo", "3mo", "6mo", "1y", "2y", "5y"]) }))
+  .handler(async ({ data }) => {
+    const { loadAssetHistory } = await import("./asset-history.server");
+    return loadAssetHistory(data.id, data.range);
+  });

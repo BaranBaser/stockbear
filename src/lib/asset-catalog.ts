@@ -22,4 +22,5 @@ export type Asset = {
   status: "listed" | "unverified" | "reference";
   subtype: string | null;
   aliases: string[];
+  isin?: string;
 };

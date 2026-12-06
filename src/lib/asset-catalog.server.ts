@@ -1,6 +1,7 @@
 import { findShare, normalizeSearch, shares } from "./catalog";
 import nasdaq from "./asset-data/nasdaq.json";
 import { assetKinds, type Asset } from "./asset-catalog";
+import { normalizeBistSymbol } from "./instruments";
 
 const metalSource = "https://www.cmegroup.com/markets/metals/metals-product-guide";
 const fxSource = "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html";
@@ -9,15 +10,33 @@ const phaseOne: Asset[] = [
     id: "equity:XNAS:" + symbol, symbol, name, subtype,
     kind: subtype === "ETF" ? "byf" : "us_hisse",
     market: "NASDAQ", currency: "USD", date: nasdaq.date,
-    source: nasdaq.source, providerSymbol: null, status: "listed", aliases: [],
+    source: nasdaq.source, providerSymbol: /^[A-Z0-9]+$/.test(symbol) ? symbol : null, status: "listed", aliases: [],
   })),
+  {
+    id: "kripto:KRAKEN:BTCUSD", kind: "kripto", symbol: "BTC", name: "Bitcoin",
+    market: "Kraken", currency: "USD", date: "2026-12-06",
+    source: "https://www.kraken.com/prices?pair=BTCUSD", providerSymbol: "BTC-USD",
+    status: "listed", subtype: "Kripto spot", aliases: ["BTC/USD"],
+  },
+  {
+    id: "fon:TR:TRMTCDWWWWW8", kind: "fon", symbol: "TCD", name: "Tacirler Portföy Değişken Fon",
+    market: "Türkiye", currency: "TRY", date: "2026-12-06", isin: "TRMTCDWWWWW8",
+    source: "https://kap.org.tr/tr/fon-bilgileri/genel/tcd-tacirler-portfoy-degisken-fon",
+    providerSymbol: null, status: "listed", subtype: "Değişken fon", aliases: [],
+  },
+  {
+    id: "eurobond:LUX:US900123DD96", kind: "eurobond", symbol: "US900123DD96", name: "Türkiye %6,5 20/09/2033",
+    market: "Luxembourg Stock Exchange", currency: "USD", date: "2026-12-06", isin: "US900123DD96",
+    source: "https://www.luxse.com/security/US900123DD96/342752",
+    providerSymbol: null, status: "listed", subtype: "Devlet tahvili", aliases: [],
+  },
   ...[
     ["GC", "Altın", "COMEX", "altin"], ["SI", "Gümüş", "COMEX", "gumus gram gümüş"],
     ["PL", "Platin", "NYMEX", ""], ["PA", "Paladyum", "NYMEX", "palladium"],
   ].map(([symbol, name, market, alias]): Asset => ({
     id: "metal:" + market + ":" + symbol, kind: "metal", symbol,
     name: name + " vadeli işlemleri", market, currency: "USD", date: "2026-12-06",
-    source: metalSource, providerSymbol: null, status: "reference",
+    source: metalSource, providerSymbol: symbol + "=F", status: "reference",
     subtype: "Vadeli kontrat · USD / troy ons", aliases: [alias],
   })),
   ...[
@@ -46,8 +65,9 @@ const phaseOne: Asset[] = [
 const assets: Asset[] = [
   ...shares.map((share): Asset => ({
     id: "bist_pay:XIST:" + share.id, kind: "bist_pay", symbol: share.symbol,
-    name: share.name, market: "BIST", currency: share.currency,
-    source: "https://www.kap.org.tr/", date: null, providerSymbol: share.yahooSymbol,
+    name: share.name, market: "BIST", currency: share.currency ?? "TRY",
+    source: "https://www.kap.org.tr/", date: null,
+    providerSymbol: share.yahooSymbol ?? (normalizeBistSymbol(share.symbol) ? share.symbol + ".IS" : null),
     status: share.status === "unverified" ? "unverified" : "listed",
     subtype: share.shareClass, aliases: share.aliases.map(({ symbol }) => symbol),
   })),
@@ -57,7 +77,7 @@ const byId = new Map(assets.map((asset) => [asset.id, asset]));
 const index = assets.map((asset) => {
   const share = asset.kind === "bist_pay" ? findShare(asset.symbol) : undefined;
   return { asset, code: normalizeSearch(asset.symbol), terms: normalizeSearch(
-    [asset.name, ...asset.aliases, share?.status !== "unverified" ? share?.id : ""].join(" "),
+    [asset.name, asset.isin, ...asset.aliases, share?.status !== "unverified" ? share?.id : ""].join(" "),
   ) };
 });
 const counts = Object.fromEntries(assetKinds.map((kind) => [

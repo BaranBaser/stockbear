@@ -9,6 +9,7 @@ describe("yatırım aracı kataloğu", () => {
       id: "equity:XNAS:AAPL", market: "NASDAQ", currency: "USD",
     });
     expect(searchAssets("","bist_pay").total).toBe(614);
+    expect(searchAssets("THYAO", "bist_pay").rows[0]).toMatchObject({ providerSymbol: "THYAO.IS", currency: "TRY" });
     expect(searchAssets("").total).toBeGreaterThanOrEqual(5_000);
   });
 
@@ -19,8 +20,14 @@ describe("yatırım aracı kataloğu", () => {
     const ids = new Set(first.rows.map(({ id }) => id));
     expect(second.rows.every(({ id, kind }) => !ids.has(id) && kind === "us_hisse")).toBe(true);
     const silver = searchAssets("gümüş").rows[0];
-    expect(silver).toMatchObject({ symbol: "SI", currency: "USD", providerSymbol: null });
+    expect(silver).toMatchObject({ symbol: "SI", currency: "USD", providerSymbol: "SI=F" });
     expect(getAsset(silver.id)?.subtype).toMatch(/Vadeli.*ons/);
     expect(searchAssets("gram gümüş").rows[0]?.id).toBe(silver.id);
+  });
+
+  it("resmî fon ve eurobond ISIN'lerini ve BTC'yi arar", () => {
+    expect(searchAssets("TRMTCDWWWWW8", "fon").rows[0]?.symbol).toBe("TCD");
+    expect(searchAssets("US900123DD96", "eurobond").rows[0]?.currency).toBe("USD");
+    expect(searchAssets("bitcoin", "kripto").rows[0]?.symbol).toBe("BTC");
   });
 });

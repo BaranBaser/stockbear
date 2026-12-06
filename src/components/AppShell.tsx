@@ -174,7 +174,7 @@ export function AppShell({
           })}
           <div className="sidebar-promo">
             <div className="text-sm font-semibold">Piyasa Verisi</div>
-            <p className="text-xs text-muted-foreground mt-1">BIST hisselerinin güncel fiyatlarını takip edin.</p>
+            <p className="text-xs text-muted-foreground mt-1">Yatırım araçlarını ve piyasa verilerini keşfedin.</p>
             <img src={aiChip} alt="" width={512} height={512} loading="lazy" />
             <Link to="/ai" className="gold-button w-full">
               Keşfet <ArrowRight className="w-3.5 h-3.5" />
