@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   calcATR,
   calcRSI,
+  calcOBV,
+  calcVWAP,
   calcVolatility,
   runAIEngine,
   runSimpleTechnicalEngine,
@@ -20,6 +22,15 @@ const candles = (count = 80) =>
   });
 
 describe("analysis data quality", () => {
+  it("keeps price analysis available while reporting missing volume indicators", async () => {
+    const missingVolume = candles().map((c) => ({ ...c, volume: null }));
+    const result = await runAIEngine(missingVolume, "TEST");
+    expect(result.indicators.rsi).toBeTypeOf("number");
+    expect(result.indicators.obv).toBeNull();
+    expect(result.indicators.vwap).toBeNull();
+    expect(calcOBV([1, 2], [0, 0])).toBe(0);
+    expect(calcVWAP([1, 2], [0, 0], [1, 2], [1, 2])).toBeNull();
+  });
   it("returns neutral RSI for flat prices and preserves one-way extremes", () => {
     expect(calcRSI(Array(45).fill(100))).toBe(50);
     expect(calcRSI(Array.from({ length: 45 }, (_, i) => 100 + i))).toBe(100);

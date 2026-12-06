@@ -42,7 +42,7 @@ function StockRow({
 }: {
   symbol: string;
   index: number;
-  history: Array<{ close: number; high: number; low: number; volume: number }>;
+  history: Array<{ close: number; high: number; low: number; volume: number | null }>;
 }) {
   const quote = useLivePrice(symbol);
   const { price, changePercent, hasData } = quote;
@@ -273,16 +273,16 @@ function KarsilastirPage() {
             entry[s] = rsi.toFixed(0);
             break;
           case "Hacim": {
-            const volumes = h.map((p: { volume?: number }) => p.volume ?? 0);
-            const avgVolume =
-              volumes.length > 0
-                ? volumes.reduce((a: number, b: number) => a + b, 0) /
-                  volumes.length
-                : 0;
-            const maxVolume = Math.max(...volumes, 1);
+            const volumes = h.flatMap(({ volume }) => volume === null ? [] : [volume]);
+            if (volumes.length !== h.length) {
+              entry[s] = null;
+              break;
+            }
+            const avgVolume = volumes.reduce((a, b) => a + b, 0) / volumes.length;
+            const maxVolume = Math.max(...volumes);
             entry[s] = Math.min(
               100,
-              Math.round((avgVolume / maxVolume) * 100),
+              maxVolume === 0 ? 0 : Math.round((avgVolume / maxVolume) * 100),
             ).toFixed(0);
             break;
           }

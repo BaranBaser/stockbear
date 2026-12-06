@@ -68,7 +68,7 @@ function WatchlistCard({ symbol, onToggle }: { symbol: string; onToggle: () => v
         /> : <p className="text-xs text-muted-foreground">{historyError ? "Geçmiş verisi alınamadı." : "Grafik verisi bekleniyor."}</p>}
       </div>
       <div className="flex justify-between text-xs text-muted-foreground mt-3 pt-3 border-t border-border">
-        <span>Hacim: {hasData ? `${(finalVolume / 1e6).toFixed(1)} Mn lot` : "—"}</span>
+        <span>Hacim: {hasData && finalVolume !== null ? `${(finalVolume / 1e6).toFixed(1)} Mn lot` : "—"}</span>
         <span>F/K: Veri sağlanmıyor</span>
       </div>
     </div>

@@ -89,8 +89,9 @@ function DecisionCard({ decision, signalScore, currentPrice, volatility, shareCo
 }
 
 function IndicatorGauge({ label, value, min, max, unit, warnLow, warnHigh }: {
-  label: string; value: number; min: number; max: number; unit?: string; warnLow?: number; warnHigh?: number;
+  label: string; value: number | null; min: number; max: number; unit?: string; warnLow?: number; warnHigh?: number;
 }) {
+  if (value === null) return <div className="rounded-lg bg-secondary/40 p-3 text-xs">{label} · Veri yok</div>;
   const pct = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
   const isWarnLow = warnLow !== undefined && value < warnLow;
   const isWarnHigh = warnHigh !== undefined && value > warnHigh;
@@ -305,7 +306,7 @@ export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kron
         <div className="mt-3 grid grid-cols-2 gap-3">
           <div className="bg-secondary/40 rounded-lg p-3 border border-border/50 flex justify-between items-center">
             <span className="text-[10px] font-bold text-muted-foreground uppercase">VWAP</span>
-            <span className="text-xs font-black">{analysis.indicators.vwap.toFixed(2)} {currency}</span>
+            <span className="text-xs font-black">{analysis.indicators.vwap === null ? "—" : `${analysis.indicators.vwap.toFixed(2)} ${currency}`}</span>
           </div>
           <div className="bg-secondary/40 rounded-lg p-3 border border-border/50 flex justify-between items-center">
             <span className="text-[10px] font-bold text-muted-foreground uppercase">Trend</span>

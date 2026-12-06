@@ -40,7 +40,7 @@ type YahooChart = z.infer<typeof chartSchema>;
 const positive = z.number().finite().positive();
 const nonnegative = z.number().finite().nonnegative();
 const optionalNumber = (value: unknown) =>
-  nonnegative.safeParse(value).success ? (value as number) : 0;
+  nonnegative.safeParse(value).success ? (value as number) : null;
 const isoTime = (value: unknown) =>
   new Date(positive.parse(value) * 1000).toISOString();
 
@@ -69,6 +69,8 @@ export function parseQuote(value: unknown, expectedSymbol?: string) {
     volume: optionalNumber(meta.regularMarketVolume),
     high52: optionalNumber(meta.fiftyTwoWeekHigh),
     low52: optionalNumber(meta.fiftyTwoWeekLow),
+    marketCap: optionalNumber(meta.marketCap),
+    pe: typeof meta.trailingPE === "number" && Number.isFinite(meta.trailingPE) ? meta.trailingPE : null,
     source: "Yahoo Finance" as const,
     asOf: isoTime(meta.regularMarketTime),
     fetchedAt: new Date().toISOString(),
@@ -90,7 +92,7 @@ export type HistoryPoint = {
   high: number;
   low: number;
   close: number;
-  volume: number;
+  volume: number | null;
 };
 
 export function parseHistory(value: unknown): HistoryPoint[] {

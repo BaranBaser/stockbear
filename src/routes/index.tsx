@@ -1,3 +1,4 @@
+import { compareOptionalNumber, formatOptionalNumber } from "@/lib/optional-financial-value";
 import { ContentFeedStatus } from "@/components/ContentFeedStatus";
 import { HomeMarketStatus } from "@/components/HomeMarketStatus";
 import { useBistData } from "@/lib/useBistData";
@@ -31,11 +32,7 @@ type DisplayItem = {
   price: number;
   change: number;
   changePercent: number;
-  volume: number;
-  high: number;
-  low: number;
-  high52: number;
-  low52: number;
+  volume: number | null;
   sector: string;
 };
 
@@ -167,7 +164,7 @@ function Dashboard() {
     [displayStocks],
   );
   const highVolume = useMemo(
-    () => [...displayStocks].sort((a, b) => b.volume - a.volume).slice(0, 5),
+    () => displayStocks.filter((stock) => stock.volume !== null).sort((a, b) => compareOptionalNumber(a.volume, b.volume, false)).slice(0, 5),
     [displayStocks],
   );
 
@@ -306,8 +303,8 @@ function Dashboard() {
                       {dailyChange.format(p.changePercent / 100)}
                     </td>
                     <td className="text-right text-muted-foreground text-xs">
-                      <span title={`${p.volume.toLocaleString("tr-TR")} lot`}>
-                        {stockVolume.format(p.volume)} lot
+                      <span title={formatOptionalNumber(p.volume, (n) => `${n.toLocaleString("tr-TR")} lot`)}>
+                        {formatOptionalNumber(p.volume, (n) => `${stockVolume.format(n)} lot`)}
                       </span>
                     </td>
                   </tr>
@@ -573,7 +570,7 @@ function Dashboard() {
                 </span>
               </div>
               <div className="text-[10px] text-muted-foreground mt-1">
-                Hacim: {(s.volume / 1e9).toFixed(2)} Mlr lot
+                Hacim: {formatOptionalNumber(s.volume, (n) => `${(n / 1e9).toFixed(2)} Mlr lot`)}
               </div>
             </Link>
           ))}

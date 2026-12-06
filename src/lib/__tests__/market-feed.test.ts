@@ -9,6 +9,7 @@ import {
   historyInput,
   batchInput,
 } from "../market-feed";
+import { compareOptionalNumber } from "../optional-financial-value";
 
 const chart = (symbol = "THYAO.IS") => ({
   meta: {
@@ -86,6 +87,24 @@ describe("market feed", () => {
     expect(quote.volume).toBe(0);
     expect(quote.asOf).toBe(new Date(1780000000 * 1000).toISOString());
     expect(quote.source).toBe("Yahoo Finance");
+  });
+
+  it("distinguishes missing quote and candle volume from a reported zero", () => {
+    const missing = chart();
+    const quote = parseQuote({ ...missing, meta: { ...missing.meta, regularMarketVolume: null } });
+    expect(quote.volume).toBeNull();
+    expect(quote.high52).toBeNull();
+    expect(quote.low52).toBeNull();
+    expect(quote.marketCap).toBeNull();
+    expect(quote.pe).toBeNull();
+    const candle = missing.indicators.quote[0];
+    expect(parseHistory({ ...missing, indicators: { quote: [{ ...candle, volume: [0, null] }] } })
+      .map(({ volume }) => volume)).toEqual([0, null]);
+  });
+
+  it("sorts reported zero ahead of missing volume in either direction", () => {
+    expect([null, 9, 0].sort((a, b) => compareOptionalNumber(a, b, true))).toEqual([0, 9, null]);
+    expect([null, 9, 0].sort((a, b) => compareOptionalNumber(a, b, false))).toEqual([9, 0, null]);
   });
 
   it("rejects mismatched symbols, invalid prices and missing timestamps", () => {

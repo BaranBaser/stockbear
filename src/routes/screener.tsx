@@ -1,3 +1,4 @@
+import { compareOptionalNumber, formatOptionalNumber } from "@/lib/optional-financial-value";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -61,7 +62,7 @@ function ScreenerPage() {
   const liveData = market.stocks;
   const { isLoading, refetch, isFetching, isError } = market;
 
-  const displayData = liveData.map(d => ({ ...d, pe: 0, marketCap: 0 }));
+  const displayData = liveData;
 
   const sectors = ["Tümü", ...Array.from(new Set(displayData.map((s) => s.sector)))];
 
@@ -69,29 +70,29 @@ function ScreenerPage() {
     let arr = [...displayData];
 
     // Preset filtreleri
-    if (preset === "düşükFk") arr = arr.filter((s) => s.pe > 0 && s.pe < 8);
-    if (preset === "yüksekHacim") arr = arr.filter((s) => s.volume > 1e9);
+    if (preset === "düşükFk") arr = arr.filter((s) => s.pe !== null && s.pe > 0 && s.pe < 8);
+    if (preset === "yüksekHacim") arr = arr.filter((s) => s.volume !== null && s.volume > 1e9);
     if (preset === "yükselen") arr = arr.filter((s) => s.changePercent > 0);
-    if (preset === "52Hdüşük") arr = arr.filter((s) => s.low52 > 0 && s.price < s.low52 * 1.15);
+    if (preset === "52Hdüşük") arr = arr.filter((s) => s.low52 !== null && s.low52 > 0 && s.price < s.low52 * 1.15);
 
     // Manuel filtreler
     if (sector !== "Tümü") arr = arr.filter((s) => s.sector === sector);
     arr = arr.filter((s) => s.changePercent >= minChange && s.changePercent <= maxChange);
     // This provider does not supply P/E data.
-    arr = arr.filter((s) => s.volume >= minVolume * 1e6);
+    if (minVolume > 0) arr = arr.filter((s) => s.volume !== null && s.volume >= minVolume * 1e6);
     arr = arr.filter((s) => s.price >= minPrice && s.price <= maxPrice);
     if (onlyGainers) arr = arr.filter((s) => s.changePercent > 0);
     if (onlyLosers) arr = arr.filter((s) => s.changePercent < 0);
-    if (near52Low) arr = arr.filter((s) => s.low52 > 0 && s.price < s.low52 * 1.15);
-    if (near52High) arr = arr.filter((s) => s.high52 > 0 && s.price > s.high52 * 0.85);
+    if (near52Low) arr = arr.filter((s) => s.low52 !== null && s.low52 > 0 && s.price < s.low52 * 1.15);
+    if (near52High) arr = arr.filter((s) => s.high52 !== null && s.high52 > 0 && s.price > s.high52 * 0.85);
 
     // Sıralama
     arr.sort((a, b) => {
       switch (sortBy) {
         case "changePercent": return b.changePercent - a.changePercent;
-        case "volume": return b.volume - a.volume;
+        case "volume": return compareOptionalNumber(a.volume, b.volume, false);
         case "price": return b.price - a.price;
-        case "pe": return a.pe - b.pe;
+        case "pe": return compareOptionalNumber(a.pe, b.pe, true);
         default: return 0;
       }
     });
@@ -313,9 +314,9 @@ function ScreenerPage() {
                         {s.changePercent >= 0 ? "+" : ""}{typeof s.changePercent === "number" ? s.changePercent.toFixed(2) : s.changePercent}%
                       </span>
                     </td>
-                    <td className="text-right text-muted-foreground text-xs">{(s.volume / 1e6).toFixed(0)} Mn</td>
-                    <td className="text-right text-xs">{s.pe > 0 ? s.pe.toFixed(1) : "-"}</td>
-                    <td className="text-right text-xs text-muted-foreground">{s.low52} - {s.high52}</td>
+                    <td className="text-right text-muted-foreground text-xs">{formatOptionalNumber(s.volume, (n) => `${(n / 1e6).toFixed(0)} Mn`)}</td>
+                    <td className="text-right text-xs">{s.pe !== null && s.pe > 0 ? s.pe.toFixed(1) : "-"}</td>
+                    <td className="text-right text-xs text-muted-foreground">{s.low52 ?? "—"} - {s.high52 ?? "—"}</td>
                   </tr>
                 ))}
                 {filtered.length === 0 && !isLoading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground text-sm">Eşleşen hisse bulunamadı.</td></tr>}

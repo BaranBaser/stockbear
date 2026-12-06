@@ -1,10 +1,10 @@
 // ml.engine.ts
 // Kapsamlı Algoritmik ve Matematiksel Karar Motoru (LLM veya dış API kullanılmaz)
 
-export type AnalysisCandle = { close: number; high: number; low: number; volume: number };
+export type AnalysisCandle = { close: number; high: number; low: number; volume: number | null };
 export function validateAnalysisCandles(history: AnalysisCandle[]) {
   if (history.length < 50) throw new Error("Analiz için en az 50 geçerli günlük mum gerekir.");
-  if (history.some(c => ![c.close, c.high, c.low, c.volume].every(Number.isFinite) || c.close <= 0 || c.low <= 0 || c.low > c.close || c.high < c.close || c.volume < 0)) throw new Error("Geçersiz OHLCV verisi.");
+  if (history.some(c => ![c.close, c.high, c.low].every(Number.isFinite) || c.close <= 0 || c.low <= 0 || c.low > c.close || c.high < c.close || (c.volume !== null && (!Number.isFinite(c.volume) || c.volume < 0)))) throw new Error("Geçersiz OHLCV verisi.");
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -56,8 +56,8 @@ export interface EngineResult {
     stochastic: { k: number; d: number };
     adx: number;
     cci: number;
-    obv: number;
-    vwap: number;
+    obv: number | null;
+    vwap: number | null;
     atr: number;
   };
   regime: "TRENDING_UP" | "TRENDING_DOWN" | "RANGING" | "HIGH_VOLATILITY";
@@ -292,12 +292,14 @@ export function calcCCI(
 }
 
 /** On-Balance Volume */
-export function calcOBV(closes: number[], volumes: number[]): number {
-  if (closes.length < 2) return 0;
+export function calcOBV(closes: number[], volumes: (number | null)[]): number | null {
+  if (closes.length < 2 || volumes.length !== closes.length || volumes.slice(1).some((volume) => volume === null)) return null;
   let obv = 0;
   for (let i = 1; i < closes.length; i++) {
-    if (closes[i] > closes[i - 1]) obv += volumes[i];
-    else if (closes[i] < closes[i - 1]) obv -= volumes[i];
+    const volume = volumes[i];
+    if (volume === null) return null;
+    if (closes[i] > closes[i - 1]) obv += volume;
+    else if (closes[i] < closes[i - 1]) obv -= volume;
   }
   return obv;
 }
@@ -305,19 +307,21 @@ export function calcOBV(closes: number[], volumes: number[]): number {
 /** Volume Weighted Average Price */
 export function calcVWAP(
   closes: number[],
-  volumes: number[],
+  volumes: (number | null)[],
   highs: number[],
   lows: number[],
-): number {
-  if (closes.length === 0) return 0;
+): number | null {
+  if (!closes.length || volumes.length !== closes.length) return null;
   let cumPV = 0;
   let cumV = 0;
   for (let i = 0; i < closes.length; i++) {
     const tp = (highs[i] + lows[i] + closes[i]) / 3;
-    cumPV += tp * volumes[i];
-    cumV += volumes[i];
+    const volume = volumes[i];
+    if (volume === null) return null;
+    cumPV += tp * volume;
+    cumV += volume;
   }
-  return cumV > 0 ? cumPV / cumV : closes[closes.length - 1];
+  return cumV > 0 ? cumPV / cumV : null;
 }
 
 // ─── Support / Resistance (swing-point detection) ────────────────────────────
@@ -600,7 +604,7 @@ export async function runAIEngine(
   }
 
   const closes = slicedHistory.map((h) => h.close);
-  const volumes = slicedHistory.map((h) => h.volume || 0);
+  const volumes = slicedHistory.map((h) => h.volume);
   const currentPrice = closes[closes.length - 1];
 
   const highs = slicedHistory.map(c => c.high);
@@ -672,8 +676,8 @@ export async function runAIEngine(
   if (cci > 100) score -= 5;
 
   // Volume confirmation
-  if (obv > 0 && trend === "YÜKSELEN") score += 5;
-  if (obv < 0 && trend === "DÜŞEN") score -= 5;
+  if (obv !== null && obv > 0 && trend === "YÜKSELEN") score += 5;
+  if (obv !== null && obv < 0 && trend === "DÜŞEN") score -= 5;
 
   if (regime === "RANGING" && score >= 60) score -= 5;
 

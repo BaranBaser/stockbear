@@ -1,3 +1,4 @@
+import { compareOptionalNumber, formatOptionalNumber } from "@/lib/optional-financial-value";
 import { LocalDataNotice } from "@/components/LocalDataNotice";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
@@ -95,24 +96,24 @@ function AnalizPage() {
 
   const popularStocks = useMemo(() => {
     const source = liveData;
-    return source.length ? [...source].sort((a, b) => b.volume - a.volume).slice(0, 15) : stocks.slice(0, 15);
+    return source.length ? [...source].sort((a, b) => compareOptionalNumber(a.volume, b.volume, false)).slice(0, 15) : stocks.slice(0, 15);
   }, [liveData]);
 
 
   const stock = {
     symbol: selectedSymbol, name: liveStock?.name ?? staticStock?.name ?? selectedSymbol,
     sector: SECTOR_MAP[selectedSymbol] || staticStock?.sector || "Diğer", price: liveStock?.price ?? 0,
-    change: liveStock?.changePercent ?? 0, volume: liveStock?.volume ?? 0,
-    high52: liveStock?.high52 ?? 0, low52: liveStock?.low52 ?? 0, pe: 0, marketCap: 0,
+    change: liveStock?.changePercent ?? 0, volume: liveStock?.volume ?? null,
+    high52: liveStock?.high52 ?? null, low52: liveStock?.low52 ?? null, pe: liveStock?.pe ?? null,
   };
 
   // Gerçek teknik hesaplamalar
   const technicals = useMemo(() => {
     if (history.length < 50) return null;
     const closes = history.map((h) => h.close).filter(Boolean) as number[];
-    const highs = history.map((h) => h.high ?? h.close * 1.01).filter(Boolean) as number[];
-    const lows = history.map((h) => h.low ?? h.close * 0.99).filter(Boolean) as number[];
-    const volumes = history.map((h) => h.volume ?? 0) as number[];
+    const highs = history.map((h) => h.high);
+    const lows = history.map((h) => h.low);
+    const volumes = history.map((h) => h.volume);
     if (closes.length < 5) return null;
 
     const rsi = calcRSI(closes);
@@ -301,10 +302,10 @@ function AnalizPage() {
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-border">
               {[
-                { l: "Hacim", v: `${(stock.volume / 1e6).toFixed(2)} Mn lot` },
+                { l: "Hacim", v: formatOptionalNumber(stock.volume, (n) => `${(n / 1e6).toFixed(2)} Mn lot`) },
                 { l: "Piyasa Değeri", v: "Veri sağlanmıyor" },
                 { l: "F/K Oranı", v: "Veri sağlanmıyor" },
-                { l: "52H Aralığı", v: `${stock.low52} - ${stock.high52}` },
+                { l: "52H Aralığı", v: `${stock.low52 ?? "—"} - ${stock.high52 ?? "—"}` },
               ].map((k) => (
                 <div key={k.l}><div className="text-xs text-muted-foreground">{k.l}</div><div className="text-sm font-semibold mt-1">{k.v}</div></div>
               ))}
@@ -413,10 +414,10 @@ function AnalizPage() {
                 { l: "Günün Açılışı", v: history.length > 0 && history.at(-1)?.open != null ? `${history.at(-1)!.open.toFixed(2)} TL` : "-" },
                 { l: "Gün İçi En Yüksek", v: history.length > 0 ? `${history.at(-1)!.high.toFixed(2)} TL` : "-" },
                 { l: "Gün İçi En Düşük", v: history.length > 0 ? `${history.at(-1)!.low.toFixed(2)} TL` : "-" },
-                { l: "52 Hafta Yüksek", v: `${stock.high52} TL` },
-                { l: "52 Hafta Düşük", v: `${stock.low52} TL` },
-                { l: "52H Orta Nokta", v: `${((stock.high52 + stock.low52) / 2).toFixed(2)} TL` },
-                { l: "Fiyat / 52H Yüksek", v: stock.high52 > 0 ? `${((stock.price / stock.high52) * 100).toFixed(1)}%` : "—" },
+                { l: "52 Hafta Yüksek", v: formatOptionalNumber(stock.high52, (n) => `${n} TL`) },
+                { l: "52 Hafta Düşük", v: formatOptionalNumber(stock.low52, (n) => `${n} TL`) },
+                { l: "52H Orta Nokta", v: stock.high52 === null || stock.low52 === null ? "—" : `${((stock.high52 + stock.low52) / 2).toFixed(2)} TL` },
+                { l: "Fiyat / 52H Yüksek", v: stock.high52 !== null && stock.high52 > 0 ? `${((stock.price / stock.high52) * 100).toFixed(1)}%` : "—" },
               ].map((item) => (
                 <div key={item.l} className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">{item.l}</span>
@@ -435,8 +436,8 @@ function AnalizPage() {
             <div className="space-y-2">
               {[
                 { l: "Sektör", v: SECTOR_MAP[stock.symbol] || stock.sector },
-                { l: "F/K Oranı", v: stock.pe > 0 ? `${stock.pe.toFixed(1)}` : "-" },
-                { l: "Değerlendirme", v: stock.pe > 0 && stock.pe < 10 ? "Değerli" : stock.pe >= 10 && stock.pe < 20 ? "Normal" : stock.pe >= 20 ? "Pahalı" : "-" },
+                { l: "F/K Oranı", v: formatOptionalNumber(stock.pe, (n) => n.toFixed(1)) },
+                { l: "Değerlendirme", v: stock.pe === null ? "—" : stock.pe > 0 && stock.pe < 10 ? "Değerli" : stock.pe >= 10 && stock.pe < 20 ? "Normal" : stock.pe >= 20 ? "Pahalı" : "-" },
               ].map((item) => (
                 <div key={item.l} className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">{item.l}</span>

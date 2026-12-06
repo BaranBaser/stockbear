@@ -1,3 +1,4 @@
+import { compareOptionalNumber, formatOptionalNumber } from "@/lib/optional-financial-value";
 import { catalogDate, catalogNotice, searchShares } from "@/lib/catalog";
 import { AssetSearchResults } from "@/components/AssetSearch";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
@@ -37,7 +38,7 @@ function PiyasaPage() {
   const liveData = market.stocks;
   const { isLoading, refetch, isFetching, isError } = market;
 
-  const displayData = liveData.map(d => ({ ...d, pe: 0, marketCap: 0 }));
+  const displayData = liveData;
 
   const catalogMatches = useMemo(() => search.trim() ? searchShares(search) : [], [search]);
   const missingQuotes = catalogMatches.filter(({ symbol }) => !liveData.some((quote) => quote.symbol === symbol));
@@ -60,12 +61,12 @@ function PiyasaPage() {
     // Tab filtresi
     if (tab === "gainers") arr = arr.filter((s) => s.changePercent > 0);
     if (tab === "losers") arr = arr.filter((s) => s.changePercent < 0);
-    if (tab === "volume") arr = [...arr].sort((a, b) => b.volume - a.volume);
+    if (tab === "volume" && !sortKey) arr.sort((a, b) => compareOptionalNumber(a.volume, b.volume, false));
 
     // Sıralama
     if (sortKey) {
       arr.sort((a, b) => {
-        let av: number | string, bv: number | string;
+        let av: number | string | null, bv: number | string | null;
         switch (sortKey) {
           case "symbol": av = a.symbol; bv = b.symbol; return sortAsc ? av.localeCompare(bv as string) : (bv as string).localeCompare(av as string);
           case "sector": av = a.sector; bv = b.sector; return sortAsc ? av.localeCompare(bv as string) : (bv as string).localeCompare(av as string);
@@ -76,7 +77,7 @@ function PiyasaPage() {
           case "low52": av = a.low52; bv = b.low52; break;
           default: return 0;
         }
-        return sortAsc ? (av as number) - (bv as number) : (bv as number) - (av as number);
+        return compareOptionalNumber(av as number | null, bv as number | null, sortAsc);
       });
     }
 
@@ -100,7 +101,8 @@ function PiyasaPage() {
 
   const gainers = displayData.filter((s) => s.changePercent > 0).length;
   const losers = displayData.filter((s) => s.changePercent < 0).length;
-  const totalVol = displayData.reduce((a, b) => a + b.volume, 0);
+  const knownVolumes = displayData.flatMap((entry) => entry.volume === null ? [] : [entry.volume]);
+  const totalVol = knownVolumes.length ? knownVolumes.reduce((a, b) => a + b, 0) : null;
   const avgChange = displayData.length > 0 ? displayData.reduce((a, b) => a + b.changePercent, 0) / displayData.length : 0;
 
   return (
@@ -123,7 +125,7 @@ function PiyasaPage() {
           { label: "Toplam Hisse", value: displayData.length.toString(), sub: "BIST" },
           { label: "Yükselen", value: gainers.toString(), sub: "adet", up: true },
           { label: "Düşen", value: losers.toString(), sub: "adet", up: false },
-          { label: "Toplam Hacim", value: `${(totalVol / 1e9).toFixed(1)} Mlr lot`, sub: "günlük" },
+          { label: "Toplam Hacim", value: formatOptionalNumber(totalVol, (n) => `${(n / 1e9).toFixed(1)} Mlr lot`), sub: `${knownVolumes.length}/${displayData.length} hacim kaydı` },
           { label: "Ort. Değişim", value: `${avgChange >= 0 ? "+" : ""}${avgChange.toFixed(2)}%`, sub: "ortalama", up: avgChange >= 0 },
         ].map((k) => (
           <div key={k.label} className="relative overflow-hidden rounded-xl border border-border bg-card p-4">
@@ -170,7 +172,10 @@ function PiyasaPage() {
                 ].map((t) => (
                   <button
                     key={t.k}
-                    onClick={() => setTab(t.k as typeof tab)}
+                    onClick={() => {
+                      setTab(t.k as typeof tab);
+                      if (t.k === "volume") { setSortKey("volume"); setSortAsc(false); }
+                    }}
                     className={`px-3 py-2 rounded-lg text-sm text-left transition-colors ${tab === t.k ? "bg-primary text-primary-foreground font-medium" : "hover:bg-secondary text-muted-foreground"}`}
                   >
                     {t.l}
@@ -268,9 +273,9 @@ function PiyasaPage() {
                       {s.changePercent >= 0 ? "+" : ""}{typeof s.changePercent === "number" ? s.changePercent.toFixed(2) : s.changePercent}%
                     </span>
                   </td>
-                  <td className="text-right text-muted-foreground text-xs">{(s.volume / 1e6).toFixed(0)} Mn</td>
-                  <td className="text-right text-muted-foreground text-xs">{s.low52 || "—"}</td>
-                  <td className="text-right text-muted-foreground text-xs">{s.high52 || "—"}</td>
+                  <td className="text-right text-muted-foreground text-xs">{formatOptionalNumber(s.volume, (n) => `${(n / 1e6).toFixed(0)} Mn`)}</td>
+                  <td className="text-right text-muted-foreground text-xs">{s.low52 ?? "—"}</td>
+                  <td className="text-right text-muted-foreground text-xs">{s.high52 ?? "—"}</td>
                   <td className="text-right pr-3">
                     <div className="w-20 inline-block">
                       <Link to="/grafik" search={{ symbol: s.symbol }} className="text-xs text-primary underline">Grafiği aç</Link>

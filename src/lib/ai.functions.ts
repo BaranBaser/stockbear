@@ -28,8 +28,8 @@ type IndexData = {
   change: number;
   changePercent: number;
   prevClose: number;
-  high: number;
-  low: number;
+  high: number | null;
+  low: number | null;
 };
 
 const INDEX_SYMBOLS: { name: string; symbol: string }[] = [
@@ -65,7 +65,7 @@ export const fetchIndexes = createServerFn({ method: "GET" })
           prevClose: meta.prevClose,
           high: meta.high,
           low: meta.low,
-        } as IndexData;
+        } satisfies IndexData;
       }),
     );
     const indexes = results
