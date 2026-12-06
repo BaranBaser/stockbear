@@ -2,7 +2,8 @@ import { LocalDataNotice } from "@/components/LocalDataNotice";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
-import { stocks, findStock } from "@/lib/market-data";
+import { searchShares } from "@/lib/catalog";
+import { findStock } from "@/lib/market-data";
 import { useWatchlist } from "@/lib/storage";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchStockHistory } from "@/lib/ai.functions";
@@ -77,10 +78,7 @@ function TakipPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const notAdded = useMemo(() => {
-    const filtered = stocks.filter((s) => !list.includes(s.symbol));
-    if (!searchQuery.trim()) return filtered;
-    const q = searchQuery.toUpperCase();
-    return filtered.filter((s) => s.symbol.includes(q) || s.name.toUpperCase().includes(q));
+    return searchShares(searchQuery).filter((s) => !list.includes(s.symbol));
   }, [list, searchQuery]);
 
   return (

@@ -3,6 +3,7 @@ import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
+import { searchShares } from "@/lib/catalog";
 import { stocks, findStock, SECTOR_MAP } from "@/lib/market-data";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchSingleStock, fetchStockHistory, fetchSingleAiAnalysis, fetchKronosPrediction } from "@/lib/ai.functions";
@@ -90,8 +91,7 @@ function AnalizPage() {
 
   const searchResults = useMemo(() => {
     if (!searchQuery) return [];
-    const q = searchQuery.toLowerCase();
-    return stocks.filter(s => s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q)).slice(0, 10);
+    return searchShares(searchQuery).slice(0, 10);
   }, [searchQuery]);
 
   const stock = {

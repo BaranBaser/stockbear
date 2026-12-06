@@ -1,3 +1,4 @@
+import { catalogDate, catalogNotice, searchShares } from "@/lib/catalog";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -33,6 +34,8 @@ function PiyasaPage() {
 
   const displayData = liveData.map(d => ({ ...d, pe: 0, marketCap: 0 }));
 
+  const catalogMatches = search.trim() ? searchShares(search) : [];
+  const missingQuotes = catalogMatches.filter(({ symbol }) => !liveData.some((quote) => quote.symbol === symbol));
   const sectors = ["Tümü", ...Array.from(new Set(displayData.map((s) => s.sector)))];
 
   const filtered = useMemo(() => {
@@ -40,10 +43,8 @@ function PiyasaPage() {
 
     // Arama filtresi
     if (search) {
-      const q = search.toUpperCase();
-      arr = arr.filter((s) =>
-        s.symbol.includes(q) || s.name.toUpperCase().includes(q)
-      );
+      const codes = new Set(catalogMatches.map(({ symbol }) => symbol));
+      arr = arr.filter((stock) => codes.has(stock.symbol));
     }
 
     // Sektör filtresi
@@ -75,7 +76,7 @@ function PiyasaPage() {
     }
 
     return arr;
-  }, [tab, search, sectorFilter, sortKey, sortAsc, displayData]);
+  }, [tab, search, sectorFilter, sortKey, sortAsc, displayData, catalogMatches]);
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -185,6 +186,19 @@ function PiyasaPage() {
         </Popover>
       </div>
 
+      {!catalogDate && <p className="text-sm text-muted-foreground">{catalogNotice}</p>}
+      {missingQuotes.length > 0 && (
+        <ul className="max-h-60 overflow-auto rounded-lg border border-border divide-y divide-border">
+          {missingQuotes.map(({ symbol, name }) => (
+            <li key={symbol} className="px-3 py-2 text-sm">
+              <Link to="/analiz" search={{ symbol }} className="font-semibold hover:text-primary">
+                {symbol}{name !== symbol && ` · ${name}`}
+              </Link>
+              <span className="ml-2 text-muted-foreground">Fiyat alınamadı</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {/* Tablo */}
       {isLoading && (
         <div className="rounded-xl border border-border bg-card p-8 text-center">

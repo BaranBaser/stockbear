@@ -1,4 +1,6 @@
 // Symbol/name/sector metadata only. Live prices must come from market-feed.
+import { findShare } from "./catalog";
+
 export type Stock = { symbol: string; name: string; sector: string };
 
 export const SECTOR_MAP: Record<string, string> = {
@@ -165,7 +167,7 @@ export const stocks: Stock[] = [
   },
   {
     symbol: "TSKB",
-    name: "Türk Ekonomi Bankası",
+    name: "Türkiye Sınai Kalkınma Bankası A.Ş.",
     sector: "Bankacılık",
   },
   {
@@ -320,7 +322,7 @@ export const stocks: Stock[] = [
   },
   {
     symbol: "KOZAA",
-    name: "Koza Altın",
+    name: "KOZAA",
     sector: "Madencilik",
   },
   {
@@ -450,10 +452,14 @@ export const stocks: Stock[] = [
   },
   {
     symbol: "TRMET",
-    name: "Tümosan Metal",
+    name: "TR Anadolu Metal Madencilik İşletmeleri A.Ş.",
     sector: "Sanayi",
   },
 ];
 
-export const findStock = (symbol: string) =>
-  stocks.find((s) => s.symbol === symbol.toUpperCase());
+export function findStock(symbol: string): Stock | undefined {
+  const known = stocks.find((stock) => stock.symbol === symbol.toUpperCase());
+  const share = findShare(symbol);
+  if (!share) return known;
+  return { symbol: share.symbol, name: share.name === share.symbol ? (known?.name ?? share.name) : share.name, sector: known?.sector ?? SECTOR_MAP[share.symbol] ?? "Diğer" };
+}
