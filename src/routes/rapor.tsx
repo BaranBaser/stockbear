@@ -1,7 +1,8 @@
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState, useRef, useMemo, useEffect } from "react";
+import { useState, useRef, useMemo } from "react";
+import { createReportCapture } from "@/lib/report-capture";
 import { FileImage, FileText, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -12,7 +13,6 @@ import { fetchStockHistory } from "@/lib/ai.functions";
 import {
   runAIEngine,
   findSupportResistance,
-  type EngineResult,
 } from "@/lib/ml.engine";
 import { stocks, SECTOR_MAP } from "@/lib/market-data";
 import { useLivePrice } from "@/lib/useLivePrice";
@@ -35,6 +35,7 @@ export const Route = createFileRoute("/rapor")({
 function RaporPage() {
   const [symbol, setSymbol] = useState("THYAO");
   const reportRef = useRef<HTMLDivElement>(null);
+  const [capture] = useState(() => createReportCapture(() => reportRef.current));
   const [generating, setGenerating] = useState(false);
 
   const quote = useLivePrice(symbol);
@@ -45,6 +46,7 @@ function RaporPage() {
     data: history = [],
     isLoading: historyLoading,
     isError: historyError,
+    dataUpdatedAt: historyRevision,
   } = useQuery({
     queryKey: ["stock-history", symbol, "6mo"],
     queryFn: () => fetchHistory({ data: { symbol, range: "6mo" } }),
@@ -53,27 +55,17 @@ function RaporPage() {
     throwOnError: false,
   });
 
-  const [analysis, setAnalysis] = useState<EngineResult | null>(null);
-
-  const isLoading = priceLoading || historyLoading;
-
-  useEffect(() => {
-    if (history.length < 50) {
-      setAnalysis(null);
-      return;
-    }
-    let cancelled = false;
-    runAIEngine(history, symbol, 252, quote.data?.currency)
-      .then((r) => {
-        if (!cancelled) setAnalysis(r);
-      })
-      .catch(() => {
-        if (!cancelled) setAnalysis(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [history, symbol, quote.data?.currency]);
+  const canAnalyze = hasData && !quote.isError && !historyError && history.length >= 50;
+  const analysisQuery = useQuery({
+    queryKey: ["report-analysis", symbol, historyRevision, quote.data?.currency],
+    queryFn: () => runAIEngine(history, symbol, 252, quote.data?.currency),
+    enabled: canAnalyze,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const analysis = canAnalyze ? analysisQuery.data : undefined;
+  const isLoading = priceLoading || historyLoading || (canAnalyze && analysisQuery.isPending);
+  const revision = JSON.stringify([symbol, historyRevision, quote.dataUpdatedAt, quote.data?.currency]);
 
   const stockName = useMemo(
     () => stocks.find((s) => s.symbol === symbol)?.name || symbol,
@@ -96,6 +88,7 @@ function RaporPage() {
 
   const generatePNG = async () => {
     if (
+      capture.isBusy() ||
       !reportRef.current ||
       !hasData ||
       quote.isError ||
@@ -105,11 +98,11 @@ function RaporPage() {
       return;
     setGenerating(true);
     try {
-      const { default: html2canvas } = await import("html2canvas");
-      const canvas = await html2canvas(reportRef.current, {
-        backgroundColor: "#0f172a",
-        scale: 2,
+      const canvas = await capture.run(async (source) => {
+        const { default: html2canvas } = await import("html2canvas");
+        return html2canvas(source, { backgroundColor: "#0f172a", scale: 2 });
       });
+      if (!canvas) return;
       const link = document.createElement("a");
       link.download = `stockbear-${symbol}-${new Date().toISOString().split("T")[0]}.png`;
       link.href = canvas.toDataURL("image/png");
@@ -117,12 +110,14 @@ function RaporPage() {
     } catch (err) {
       console.error(err);
       toast.error("PNG oluşturulurken hata oluştu.");
+    } finally {
+      setGenerating(false);
     }
-    setGenerating(false);
   };
 
   const generatePDF = async () => {
     if (
+      capture.isBusy() ||
       !reportRef.current ||
       !hasData ||
       quote.isError ||
@@ -132,13 +127,13 @@ function RaporPage() {
       return;
     setGenerating(true);
     try {
-      const { default: html2canvas } = await import("html2canvas");
-      const canvas = await html2canvas(reportRef.current, {
-        backgroundColor: "#0f172a",
-        scale: 2,
+      const result = await capture.run(async (source) => {
+        const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+        return { canvas: await html2canvas(source, { backgroundColor: "#0f172a", scale: 2 }), jsPDF };
       });
+      if (!result) return;
+      const { canvas, jsPDF } = result;
       const imgData = canvas.toDataURL("image/png");
-      const { jsPDF } = await import("jspdf");
       const pdf = new jsPDF("p", "mm", "a4");
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
@@ -149,8 +144,9 @@ function RaporPage() {
     } catch (err) {
       console.error(err);
       toast.error("PDF oluşturulurken hata oluştu.");
+    } finally {
+      setGenerating(false);
     }
-    setGenerating(false);
   };
 
   return (
@@ -178,6 +174,7 @@ function RaporPage() {
           onClick={generatePNG}
           disabled={
             generating ||
+            !analysis ||
             isLoading ||
             !hasData ||
             quote.isError ||
@@ -197,6 +194,7 @@ function RaporPage() {
           onClick={generatePDF}
           disabled={
             generating ||
+            !analysis ||
             isLoading ||
             !hasData ||
             quote.isError ||
@@ -229,6 +227,7 @@ function RaporPage() {
         </div>
       ) : (
         <div
+          key={revision}
           ref={reportRef}
           className="rounded-xl overflow-hidden"
           style={{ background: "#0f172a" }}
