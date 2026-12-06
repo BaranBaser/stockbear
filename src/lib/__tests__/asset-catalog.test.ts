@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { getAsset, searchAssets } from "../asset-catalog.server";
+import { shares } from "../catalog";
+import { BIST_SYMBOLS, normalizeBistSymbol } from "../instruments";
 
 describe("yatırım aracı kataloğu", () => {
+  it("eski BIST giriş noktalarını arama kataloğuyla aynı evrenden besler", () => {
+    expect(BIST_SYMBOLS).toEqual(shares.map(({ symbol }) => symbol));
+    expect(normalizeBistSymbol("netgl.is")).toBe("NETGL");
+    expect(normalizeBistSymbol("AAPL")).toBeNull();
+  });
   it("BIST'i koruyup gerçek Nasdaq kayıtlarını aynı aramaya ekler", () => {
     expect(searchAssets("turkiye sinai").rows[0]?.symbol).toBe("TSKB");
     expect(searchAssets("QNBFB").rows[0]?.symbol).toBe("QNBTR");
