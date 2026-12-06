@@ -5,6 +5,7 @@ import { MarketDataStatus } from "@/components/MarketDataStatus";
 import type { MarketQuote } from "@/lib/market-feed";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { SharePicker } from "@/components/SharePicker";
 import { usePortfolio } from "@/lib/storage";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchSingleStock, fetchStockHistory } from "@/lib/ai.functions";
@@ -345,6 +346,7 @@ function PortfoyPage() {
           <label htmlFor="pfSymbol" className="text-xs text-muted-foreground">
             Hisse (Örn: THYAO)
           </label>
+          <SharePicker label="Portföy için hisse ara" onSelect={(symbol) => setForm((current) => ({ ...current, symbol }))} />
           <input
             id="pfSymbol"
             value={form.symbol}

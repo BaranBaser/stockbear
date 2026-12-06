@@ -1,4 +1,4 @@
-import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Home, LineChart, BarChart3, Sparkles, Filter, Briefcase, Star,
   Beaker, Newspaper, CalendarDays, Settings, Search, Bell, Sun, Moon, ArrowRight, Menu, X, BellRing,
@@ -8,7 +8,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { StockbearBrand } from "./StockbearBrand";
 import aiChip from "@/assets/ai-chip.jpg";
-import { searchShares } from "@/lib/catalog";
+import { assetLabels } from "@/lib/asset-catalog";
+import { useAssetSearch, useOpenAsset } from "@/hooks/use-asset-search";
 import { usePreferences } from "@/lib/preferences";
 import { HeaderAccount } from "./HeaderAccount";
 
@@ -46,7 +47,7 @@ export function AppShell({
   marketRefresh?: { isRefreshing: boolean; onRefresh: () => void };
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const navigate = useNavigate();
+  const openAsset = useOpenAsset();
   const isMobile = useIsMobile();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -82,7 +83,7 @@ export function AppShell({
     preferences.update({ theme: dark ? "light" : "dark" });
   };
 
-  const results = q.length > 0 ? searchShares(q).slice(0, 6) : [];
+  const results = useAssetSearch(q, undefined, 0, 6, open && Boolean(q.trim())).data?.rows ?? [];
 
   return (
     <div className="app-shell">
@@ -104,8 +105,9 @@ export function AppShell({
               value={q}
               onChange={(e) => { setQ(e.target.value); setOpen(true); }}
               onFocus={() => setOpen(true)}
-              placeholder="Hisse ara..."
-              aria-label="Hisse ara"
+              placeholder="Yatırım aracı ara..."
+              aria-label="Yatırım aracı ara"
+              maxLength={120}
               className="header-search-input"
             />
           </div>
@@ -113,15 +115,15 @@ export function AppShell({
             <div className="absolute top-full mt-2 left-0 right-0 bg-popover border border-border rounded-lg shadow-lg overflow-hidden z-40">
               {results.map((s) => (
                 <button
-                  key={s.symbol}
-                  onClick={() => { navigate({ to: "/analiz", search: { symbol: s.symbol } }); setQ(""); setOpen(false); }}
+                  key={s.id}
+                  onClick={() => { openAsset(s); setQ(""); setOpen(false); }}
                   className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-secondary text-left"
                 >
                   <div>
                     <div className="font-semibold text-sm">{s.symbol}</div>
                     <div className="text-xs text-muted-foreground">{s.name}</div>
                   </div>
-                  <span className="text-xs text-muted-foreground">Analizi aç</span>
+                  <span className="text-xs text-muted-foreground">{assetLabels[s.kind]} · {s.market}</span>
                 </button>
               ))}
             </div>

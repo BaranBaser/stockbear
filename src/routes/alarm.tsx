@@ -4,6 +4,7 @@ import { LocalDataNotice } from "@/components/LocalDataNotice";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { SharePicker } from "@/components/SharePicker";
 import { useAlarms, useAlarmHistory } from "@/lib/storage";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchSingleStock } from "@/lib/ai.functions";
@@ -198,6 +199,7 @@ function AlarmPage() {
           >
             Hisse
           </label>
+          <SharePicker label="Alarm için hisse ara" onSelect={(symbol) => setForm((current) => ({ ...current, symbol }))} />
           <input
             id="alarmSymbol"
             value={form.symbol}

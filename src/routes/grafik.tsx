@@ -6,6 +6,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { Search, TrendingUp, TrendingDown } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { SharePicker } from "@/components/SharePicker";
 import { fetchStockHistory } from "@/lib/ai.functions";
 import { stocks } from "@/lib/market-data";
 import { useLivePrice } from "@/lib/useLivePrice";
@@ -289,6 +290,7 @@ function GrafikPage() {
         subtitle={`${stockName} (${symbol}) - Candlestick & İndikatörler`}
       />
 
+      <SharePicker label="Katalogdan hisse seç" onSelect={(symbol) => void navigate({ to: "/grafik", search: { symbol } })} />
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />

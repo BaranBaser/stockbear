@@ -2,6 +2,7 @@ import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { SharePicker } from "@/components/SharePicker";
 import { Filter, RefreshCw, TrendingUp, TrendingDown, BarChart3, Target, Activity } from "lucide-react";
 import { useMemo, useState } from "react";
 import { z } from "zod";
@@ -137,6 +138,7 @@ function ScreenerPage() {
 
   return (
     <AppShell>
+      <SharePicker label="Tarama için hisse ara" onSelect={(symbol) => void navigate({ to: "/analiz", search: { symbol } })} />
       <PageHeader
         title="Hisse Screener"
         subtitle={`${displayData.length} hisse içinden kriterlerinize göre filtreleyin.`}

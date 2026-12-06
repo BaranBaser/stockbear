@@ -6,6 +6,7 @@ import { FileImage, FileText, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { SharePicker } from "@/components/SharePicker";
 import { StockbearBrand } from "@/components/StockbearBrand";
 import { fetchStockHistory } from "@/lib/ai.functions";
 import {
@@ -160,6 +161,7 @@ function RaporPage() {
         subtitle="Profesyonel analiz raporları oluşturun ve indirin"
       />
 
+      <SharePicker label="Rapor için hisse seç" onSelect={setSymbol} />
       <div className="flex flex-wrap gap-3 items-center">
         <div className="flex gap-1 bg-secondary/60 rounded-lg p-1">
           {["THYAO", "ASELS", "GARAN", "AKBNK", "KCHOL"].map((s) => (

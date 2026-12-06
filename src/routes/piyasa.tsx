@@ -1,4 +1,5 @@
 import { catalogDate, catalogNotice, searchShares } from "@/lib/catalog";
+import { AssetSearchResults } from "@/components/AssetSearch";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -9,6 +10,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useMemo, useState } from "react";
 
 export const Route = createFileRoute("/piyasa")({
+  validateSearch: (search: Record<string, unknown>): { asset?: string } => ({
+    asset: typeof search.asset === "string" && search.asset.length <= 160 ? search.asset : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Piyasa Verileri - stockbear" },
@@ -21,6 +25,7 @@ export const Route = createFileRoute("/piyasa")({
 type SortKey = "symbol" | "sector" | "price" | "changePercent" | "volume" | "high52" | "low52";
 
 function PiyasaPage() {
+  const { asset } = Route.useSearch();
   const [tab, setTab] = useState<"all" | "gainers" | "losers" | "volume">("all");
   const [search, setSearch] = useState("");
   const [sectorFilter, setSectorFilter] = useState("Tümü");
@@ -34,7 +39,7 @@ function PiyasaPage() {
 
   const displayData = liveData.map(d => ({ ...d, pe: 0, marketCap: 0 }));
 
-  const catalogMatches = search.trim() ? searchShares(search) : [];
+  const catalogMatches = useMemo(() => search.trim() ? searchShares(search) : [], [search]);
   const missingQuotes = catalogMatches.filter(({ symbol }) => !liveData.some((quote) => quote.symbol === symbol));
   const sectors = ["Tümü", ...Array.from(new Set(displayData.map((s) => s.sector)))];
 
@@ -137,10 +142,11 @@ function PiyasaPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
             type="text"
-            placeholder="Hisse ara... (THY, ASELS, Garanti)"
+            placeholder="Yatırım aracı ara (TSKB, AAPL, gümüş)"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Hisse ara"
+            aria-label="Piyasa kataloğunda ara"
+            maxLength={120}
             className="w-full bg-secondary border border-border rounded-lg pl-10 pr-4 py-2.5 text-sm focus:border-primary/60 focus:outline-none"
           />
         </div>
@@ -199,6 +205,7 @@ function PiyasaPage() {
           ))}
         </ul>
       )}
+      <AssetSearchResults query={search} selected={asset} />
       {/* Tablo */}
       {isLoading && (
         <div className="rounded-xl border border-border bg-card p-8 text-center">

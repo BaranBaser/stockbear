@@ -50,6 +50,9 @@ bunfig.toml
 bun.lock
 scripts/*
 !scripts/catalog.mjs
+!scripts/import-nasdaq.mjs
+src/lib/asset-data/*.tmp
+src/lib/asset-data/*.previous.json
 src/lib/catalog-active.json.history/
 src/lib/catalog-active.json.lock
 components.json

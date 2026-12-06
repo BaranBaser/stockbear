@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { SharePicker } from "@/components/SharePicker";
 import {
   fetchSingleAiAnalysis,
   fetchTechnicalSignals,
@@ -368,6 +369,7 @@ function AIEnginePage() {
             <label className="text-sm font-semibold mb-2 block text-muted-foreground">
               Analiz Edilecek Hisse / Fon Seçin:
             </label>
+            <SharePicker label="Analiz için hisse ara" onSelect={setSelectedSymbol} />
             <select
               className="w-full bg-secondary border border-border rounded-lg px-4 py-3 text-lg font-bold focus:outline-none focus:border-primary/60 transition-colors cursor-pointer"
               value={selectedSymbol}

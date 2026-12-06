@@ -16,6 +16,7 @@ import {
 import { Plus, X, RefreshCw } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { SharePicker } from "@/components/SharePicker";
 import { fetchStockHistory } from "@/lib/ai.functions";
 import { runSimpleTechnicalEngine } from "@/lib/ml.engine";
 import { stocks } from "@/lib/market-data";
@@ -321,6 +322,7 @@ function KarsilastirPage() {
             )}
           </div>
         ))}
+        {symbols.length < 4 && <SharePicker label="Karşılaştırmaya hisse ekle" onSelect={(symbol) => setSymbols((current) => current.length < 4 && !current.includes(symbol) ? [...current, symbol] : current)} />}
         {symbols.length < 4 && (
           <div className="flex gap-1">
             <input
