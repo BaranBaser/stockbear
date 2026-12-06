@@ -10,5 +10,5 @@ dist
 .env.*
 !.env.example
 *.log
-.release*
 ml-api
+kronos-api

@@ -1,19 +1,16 @@
-FROM node:24-slim AS builder
+FROM node:20-slim AS builder
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci
+RUN npm install
 COPY . .
-ARG VITE_SUPABASE_URL
-ARG VITE_SUPABASE_PUBLISHABLE_KEY
-ARG VITE_AUTH_EMAIL_READY=false
-RUN npm run build
+RUN NODE_OPTIONS='--max-old-space-size=400' npm run build
 
-FROM node:24-slim
+FROM node:20-slim
 ENV NODE_ENV=production
-ENV HOST=0.0.0.0 PORT=10000
 WORKDIR /app
 COPY --from=builder /app/.output ./.output
+COPY package*.json ./
+RUN npm install --omit=dev
 
 EXPOSE 10000
-USER node
 CMD ["node", ".output/server/index.mjs"]
