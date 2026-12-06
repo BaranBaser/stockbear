@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { StockbearBrand } from "./StockbearBrand";
 import aiChip from "@/assets/ai-chip.jpg";
-import { stocks } from "@/lib/market-data";
+import { searchShares } from "@/lib/catalog";
 import { usePreferences } from "@/lib/preferences";
 import { HeaderAccount } from "./HeaderAccount";
 
@@ -76,9 +76,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     preferences.update({ theme: dark ? "light" : "dark" });
   };
 
-  const results = q.length > 0
-    ? stocks.filter((s) => s.symbol.toLowerCase().includes(q.toLowerCase()) || s.name.toLowerCase().includes(q.toLowerCase())).slice(0, 6)
-    : [];
+  const results = q.length > 0 ? searchShares(q).slice(0, 6) : [];
 
   return (
     <div className="app-shell">

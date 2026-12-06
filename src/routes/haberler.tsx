@@ -6,7 +6,7 @@ import { fetchNews } from "@/lib/ai.functions";
 import { useQuery } from "@tanstack/react-query";
 import { Newspaper, ExternalLink, RefreshCw, Search, X } from "lucide-react";
 import { useState, useMemo } from "react";
-import { stocks } from "@/lib/market-data";
+import { searchShares } from "@/lib/catalog";
 import { analyzeNewsSentiment, analyzeSentiment } from "@/lib/sentiment";
 
 export const Route = createFileRoute("/haberler")({
@@ -67,14 +67,7 @@ function NewsPage() {
 
   const searchResults = useMemo(() => {
     if (!searchQuery) return [];
-    const q = searchQuery.toLowerCase();
-    return stocks
-      .filter(
-        (s) =>
-          s.symbol.toLowerCase().includes(q) ||
-          s.name.toLowerCase().includes(q),
-      )
-      .slice(0, 10);
+    return searchShares(searchQuery).slice(0, 10);
   }, [searchQuery]);
 
   const filtered = useMemo(() => {

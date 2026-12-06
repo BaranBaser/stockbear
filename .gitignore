@@ -48,7 +48,10 @@ __pycache__/
 commit_msg.txt
 bunfig.toml
 bun.lock
-scripts/
+scripts/*
+!scripts/catalog.mjs
+src/lib/catalog-active.json.history/
+src/lib/catalog-active.json.lock
 components.json
 .prettierrc
 .prettierignore
