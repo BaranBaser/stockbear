@@ -7,13 +7,15 @@ import { Search, TrendingUp, TrendingDown } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
+import { CatalogToolPage } from "@/components/CatalogToolPage";
 import { fetchStockHistory } from "@/lib/ai.functions";
 import { stocks } from "@/lib/market-data";
 import { useLivePrice } from "@/lib/useLivePrice";
 import { z } from "zod";
 
 const searchSchema = z.object({
-  symbol: z.string().default("THYAO"),
+  symbol: z.string().optional(),
+  asset: z.string().max(160).optional(),
 });
 
 export const Route = createFileRoute("/grafik")({
@@ -25,8 +27,16 @@ export const Route = createFileRoute("/grafik")({
       { property: "og:title", content: "Teknik Grafik — stockbear" },
     ],
   }),
-  component: GrafikPage,
+  component: GrafikRoute,
 });
+
+function GrafikRoute() {
+  const { asset } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  return asset ? <CatalogToolPage id={asset} mode="chart" onSelect={(selected) =>
+    void navigate({ search: selected.kind === "bist_pay" ? { symbol: selected.symbol } : { asset: selected.id } })
+  } /> : <GrafikPage />;
+}
 
 function computeSMA(closes: number[], period: number): (number | undefined)[] {
   const result: (number | undefined)[] = [];
@@ -60,7 +70,7 @@ function computeEMA(closes: number[], period: number): (number | undefined)[] {
 }
 
 function GrafikPage() {
-  const { symbol } = Route.useSearch();
+  const { symbol = "THYAO" } = Route.useSearch();
   const navigate = useNavigate();
   const [range, setRange] = useState<"1mo" | "3mo" | "6mo" | "1y" | "2y">("6mo");
   const [indicators, setIndicators] = useState({
@@ -290,7 +300,9 @@ function GrafikPage() {
         subtitle={`${stockName} (${symbol}) - Candlestick & İndikatörler`}
       />
 
-      <SharePicker label="Katalogdan hisse seç" onSelect={(symbol) => void navigate({ to: "/grafik", search: { symbol } })} />
+      <SharePicker label="Grafik için yatırım aracı ara" onAsset={(asset) => void navigate({
+        to: "/grafik", search: asset.kind === "bist_pay" ? { symbol: asset.symbol } : { asset: asset.id },
+      })} />
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />

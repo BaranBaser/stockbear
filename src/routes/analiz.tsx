@@ -4,6 +4,7 @@ import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
+import { CatalogToolPage } from "@/components/CatalogToolPage";
 import { useNavigate } from "@tanstack/react-router";
 import { stocks, findStock, SECTOR_MAP } from "@/lib/market-data";
 import { useServerFn } from "@tanstack/react-start";
@@ -17,9 +18,17 @@ import { calcRSI, calcSMA, calcEMA, calcBollinger, calcMACD, findSupportResistan
 import { AiAnalysisResult } from "@/components/AiAnalysisResult";
 
 export const Route = createFileRoute("/analiz")({
-  validateSearch: z.object({ symbol: z.string().optional() }),
-  component: AnalizPage,
+  validateSearch: z.object({ symbol: z.string().optional(), asset: z.string().max(160).optional() }),
+  component: AnalizRoute,
 });
+
+function AnalizRoute() {
+  const { asset } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  return asset ? <CatalogToolPage id={asset} mode="analysis" onSelect={(selected) =>
+    void navigate({ search: selected.kind === "bist_pay" ? { symbol: selected.symbol } : { asset: selected.id } })
+  } /> : <AnalizPage />;
+}
 
 function AnalizPage() {
   const { symbol } = Route.useSearch();
@@ -205,7 +214,9 @@ function AnalizPage() {
           ))}
         </div>
         <div className="w-full lg:w-96">
-          <SharePicker label="Analiz için yatırım aracı ara" onSelect={(symbol) => void navigate({ to: "/analiz", search: { symbol } })} />
+          <SharePicker label="Analiz için yatırım aracı ara" onAsset={(asset) => void navigate({
+            to: "/analiz", search: asset.kind === "bist_pay" ? { symbol: asset.symbol } : { asset: asset.id },
+          })} />
         </div>
       </div>
 

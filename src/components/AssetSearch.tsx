@@ -21,7 +21,7 @@ export function AssetSearchResults({ query, selected }: { query: string; selecte
   const asset = detail.data;
   const data = result.data;
   return (
-    <section aria-label="Yatırım aracı kataloğu" className="min-w-0 rounded-xl border border-border bg-card p-4 space-y-3">
+    <section id="varlik-katalogu" aria-label="Yatırım aracı kataloğu" className="min-w-0 rounded-xl border border-border bg-card p-4 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="asset-kind" className="text-sm">Varlık türü</label>
         <select id="asset-kind" value={kind ?? ""} onChange={(event) => {

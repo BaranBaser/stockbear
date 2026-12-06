@@ -22,6 +22,10 @@ const symbol = z
   .trim()
   .toUpperCase()
   .regex(/^[A-Z0-9^][A-Z0-9.^=-]{0,24}$/);
+const watchKey = z.union([
+  symbol,
+  z.string().max(160).regex(/^[a-z][a-z_]*:[a-zA-Z0-9._:/^=-]+$/),
+]);
 const positive = z.number().finite().positive();
 const position = z
   .object({ symbol, lots: positive, avgPrice: positive })
@@ -223,7 +227,7 @@ export function createLocalDataStores(
   const key = (group: LocalDataGroup) => scope ? scopedDataKey(group, scope) : DATA_KEYS[group];
   const watchlist = createStore(
     key("watchlist"),
-    z.array(symbol).transform((values) => [...new Set(values)]),
+    z.array(watchKey).transform((values) => [...new Set(values)]),
     [] as string[],
     ["THYAO", "ASELS", "AKBNK"],
     access,
@@ -267,7 +271,7 @@ export function createLocalDataStores(
       ...watchlist,
       toggle: (value: string) =>
         watchlist.update((previous) => {
-          const code = symbol.parse(value);
+          const code = watchKey.parse(value);
           return previous.includes(code)
             ? previous.filter((item) => item !== code)
             : [...previous, code];

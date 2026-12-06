@@ -100,7 +100,7 @@ export function useWatchlist() {
     storage,
     toggle: stores.watchlist.toggle,
     save: stores.watchlist.save,
-    has: (symbol: string) => list.includes(symbol.trim().toUpperCase()),
+    has: (symbol: string) => list.includes(symbol.includes(":") ? symbol : symbol.trim().toUpperCase()),
   };
 }
 

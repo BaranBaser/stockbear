@@ -1,6 +1,6 @@
 import { findShare, normalizeSearch, shares } from "./catalog";
 import nasdaq from "./asset-data/nasdaq.json";
-import { assetKinds, type Asset } from "./asset-catalog";
+import { assetKinds, assetLabels, type Asset } from "./asset-catalog";
 import { normalizeBistSymbol } from "./instruments";
 
 const metalSource = "https://www.cmegroup.com/markets/metals/metals-product-guide";
@@ -77,7 +77,10 @@ const byId = new Map(assets.map((asset) => [asset.id, asset]));
 const index = assets.map((asset) => {
   const share = asset.kind === "bist_pay" ? findShare(asset.symbol) : undefined;
   return { asset, code: normalizeSearch(asset.symbol), terms: normalizeSearch(
-    [asset.name, asset.isin, ...asset.aliases, share?.status !== "unverified" ? share?.id : ""].join(" "),
+    [asset.name, asset.isin, asset.market, assetLabels[asset.kind], asset.subtype,
+      asset.market === "NASDAQ" ? "ABD ABD hisseleri Amerika Birleşik Devletleri" : "",
+      asset.kind === "bist_pay" ? "Türkiye" : "",
+      ...asset.aliases, share?.status !== "unverified" ? share?.id : ""].join(" "),
   ) };
 });
 const counts = Object.fromEntries(assetKinds.map((kind) => [

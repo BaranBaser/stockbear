@@ -198,8 +198,7 @@ function Dashboard() {
             <span>Gerçek Veri</span> ile
           </h1>
           <p>
-            BIST verileri, teknik analiz ve sektör analizi. Veriyi anlayın,
-            fırsatı yakalayın.
+            BIST ve Nasdaq hisselerini, fonları, döviz ve diğer yatırım araçlarını keşfedin.
           </p>
           <div className="hero-actions">
             <Link to="/analiz" className="gold-button">
@@ -208,6 +207,7 @@ function Dashboard() {
             <Link to="/ai" className="hero-secondary">
               Piyasa Analizine Bak <Sparkles className="w-4 h-4 text-primary" />
             </Link>
+            <Link to="/piyasa" hash="varlik-katalogu" className="hero-secondary">Yatırım araçlarını keşfet</Link>
           </div>
         </div>
       </section>

@@ -3,6 +3,8 @@ import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
+import { useCatalogAsset } from "@/hooks/use-asset-search";
+import { assetLabels } from "@/lib/asset-catalog";
 import { findStock } from "@/lib/market-data";
 import { useWatchlist } from "@/lib/storage";
 import { useServerFn } from "@tanstack/react-start";
@@ -73,6 +75,22 @@ function WatchlistCard({ symbol, onToggle }: { symbol: string; onToggle: () => v
   );
 }
 
+function CatalogWatchCard({ id, remove }: { id: string; remove: () => void }) {
+  const { data: asset, isPending } = useCatalogAsset(id);
+  return <article className="min-w-0 rounded-xl border border-border bg-card p-4">
+    <div className="flex items-start justify-between gap-2">
+      <div className="min-w-0 break-words">
+        {asset ? <>
+          <Link to="/analiz" search={{ asset: id }} className="font-bold hover:text-primary">{asset.symbol} · {asset.name}</Link>
+          <p className="mt-1 text-xs text-muted-foreground">{[assetLabels[asset.kind], asset.market, asset.currency].filter(Boolean).join(" · ")}</p>
+          <Link to="/grafik" search={{ asset: id }} className="mt-2 inline-block text-xs text-primary underline">Grafiği aç</Link>
+        </> : <p role="status">{isPending ? "Katalog kaydı yükleniyor…" : `${id} · Eşleşme incelenmeli`}</p>}
+      </div>
+      <button type="button" aria-label={`${asset?.symbol ?? id} takipten çıkar`} onClick={remove} className="shrink-0 rounded-md p-1 hover:bg-secondary"><X size={16} /></button>
+    </div>
+  </article>;
+}
+
 function TakipPage() {
   const { list, toggle, storage } = useWatchlist();
   const [showAdd, setShowAdd] = useState(false);
@@ -82,25 +100,27 @@ function TakipPage() {
       <LocalDataNotice status={storage} label="Takip listesi" showLocation />
       <PageHeader
         title="Takip Listem"
-        subtitle="Favori hisselerinizi buradan izleyin. Listeniz bu tarayıcıda saklanır."
-        action={<button onClick={() => setShowAdd(!showAdd)} className="bg-primary text-primary-foreground rounded-lg px-4 py-2 text-sm font-medium inline-flex items-center gap-2 hover:bg-primary/90"><Plus className="w-4 h-4" /> Hisse Ekle</button>}
+        subtitle="Favori yatırım araçlarınızı takip edin."
+        action={<button onClick={() => setShowAdd(!showAdd)} className="bg-primary text-primary-foreground rounded-lg px-4 py-2 text-sm font-medium inline-flex items-center gap-2 hover:bg-primary/90"><Plus className="w-4 h-4" /> Yatırım aracı ekle</button>}
       />
 
       {showAdd && (
         <div className="rounded-xl border border-border bg-card p-4">
-          <div className="text-sm font-semibold mb-3">Hisse Ekle</div>
-          <SharePicker label="Takip listesine yatırım aracı ekle" onSelect={(symbol) => { if (!list.includes(symbol)) toggle(symbol); }} />
+          <SharePicker label="Takip listesine yatırım aracı ekle" onAsset={(asset) => {
+            const key = asset.kind === "bist_pay" ? asset.symbol : asset.id;
+            if (!list.includes(key)) toggle(key);
+          }} />
         </div>
       )}
 
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {list.map((sym) => (
-          <WatchlistCard key={sym} symbol={sym} onToggle={() => toggle(sym)} />
-        ))}
+        {list.map((sym) => sym.includes(":")
+          ? <CatalogWatchCard key={sym} id={sym} remove={() => toggle(sym)} />
+          : <WatchlistCard key={sym} symbol={sym} onToggle={() => toggle(sym)} />)}
         {list.length === 0 && (
           <div className="col-span-full text-center py-16 text-muted-foreground">
             <Star className="w-8 h-8 mx-auto mb-3 opacity-50" />
-            <p className="text-sm">{!storage.ready ? "Yerel kayıtlar yükleniyor…" : storage.issue ? "Kayıtlar okunamadı; yukarıdaki uyarıyı inceleyin." : "Takip listeniz boş. Yukarıdan hisse ekleyin."}</p>
+            <p className="text-sm">{!storage.ready ? "Yerel kayıtlar yükleniyor…" : storage.issue ? "Kayıtlar okunamadı; yukarıdaki uyarıyı inceleyin." : "Takip listeniz boş. Yukarıdan bir yatırım aracı ekleyin."}</p>
           </div>
         )}
       </div>

@@ -3,7 +3,17 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import type { Asset, AssetKind } from "@/lib/asset-catalog";
-import { searchAssetCatalog } from "@/lib/asset-catalog.functions";
+import { readCatalogAsset, searchAssetCatalog } from "@/lib/asset-catalog.functions";
+
+export function useCatalogAsset(id?: string) {
+  const read = useServerFn(readCatalogAsset);
+  return useQuery({
+    queryKey: ["catalog-asset", id],
+    queryFn: () => read({ data: id! }),
+    enabled: Boolean(id),
+    staleTime: 60_000,
+  });
+}
 
 export function useAssetSearch(query: string, kind?: AssetKind, page = 0, size = 24, enabled = true) {
   const search = useServerFn(searchAssetCatalog);
@@ -26,7 +36,7 @@ export function useOpenAsset() {
     if (asset.kind === "bist_pay") {
       void navigate({ to: "/analiz", search: { symbol: asset.symbol } });
     } else {
-      void navigate({ to: "/piyasa", search: { asset: asset.id } });
+      void navigate({ to: "/analiz", search: { asset: asset.id } });
     }
   };
 }
