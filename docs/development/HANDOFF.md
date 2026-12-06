@@ -1,5 +1,5 @@
 # Devam noktası
 
-Yerel uygulama başı `bde0be7`, dal `codex/multi-asset-catalog`. İzolasyon, ürün keşfi ve rapor yakalama testleri hazır. İki canlı Supabase hesabı, gerçek dışa aktarım yarışı ve diğer varlık araçları açık.
+Dal `codex/multi-asset-catalog`. V3 AI ve karşılaştırma entegrasyonu `ce59219`. SB-014, SB-010 ve SB-027 için ortak hesap ve veri düzeltmeleri test edildi.
 
-Sıradaki kod işi SB-014. `src/lib/market-feed.ts` içindeki eksik sayı alanlarını tespit edip Yahoo yanıt şemasında bulunmayan değerleri null taşı. Hacim sıralaması ve gösterimini çağıran ekranlarla birlikte test et. Sonra SB-010 ve SB-027 hesaplamalarını ele al. Görev durumları TASK_REGISTER.md ve doğrulama ayrıntıları TEST_EVIDENCE.md içindedir.
+Sıradaki kod işi SB-026: `src/routes/screener.tsx` içinde BIST taramasını, çoklu varlık aday evrenini ve doğrulanmış fiyat kapsamasını ayrı say. Varlık türünü seçince yalnızca gerçekten hesaplanabilir ölçümleri sun. İki canlı Supabase hesabı ve Git yazma oturumu açık. Görev ve kanıt ayrıntıları TASK_REGISTER.md ile TEST_EVIDENCE.md dosyalarında.

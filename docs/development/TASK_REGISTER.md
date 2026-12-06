@@ -10,14 +10,14 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-004 | Hisse listeleri arasındaki tutarsızlık | TESTED · 054bb62 |
 | SB-005 | Enstrüman kimliğini sembolden ayırma | TODO |
 | SB-006 | Resmî BIST kataloğunu tamamlamak | BLOCKED · resmî döküm ve bağımsız referans |
-| SB-007 | Nasdaq ve uluslararası varlık desteği | IN_PROGRESS · 33c415b ve PR #3 |
+| SB-007 | Nasdaq ve uluslararası varlık desteği | IN_PROGRESS · 33c415b, ce59219 ve PR #3 |
 | SB-008 | Portföy volatilitesinin yanlış hesaplanması | TESTED · f22386a |
 | SB-009 | RSI hesaplamasında sabit fiyat serisi hatası | TESTED · 0f54402 |
-| SB-010 | Teknik puanlama ve trend tespitindeki asimetri | TODO |
+| SB-010 | Teknik puanlama ve trend tespitindeki asimetri | TESTED · 9f9051c |
 | SB-011 | AI model değerlendirme örnekleminin yetersizliği | TODO |
 | SB-012 | Tahmin aralıklarının istatistiksel kalibrasyonu | TODO |
 | SB-013 | Kronos entegrasyonunun güvenilirliğinin artırılması | TODO |
-| SB-014 | Eksik verilerin sıfır olarak saklanması | TODO |
+| SB-014 | Eksik verilerin sıfır olarak saklanması | TESTED · 8bb4505 |
 | SB-015 | Tek fiyat sağlayıcısı bağımlılığı | TODO |
 | SB-016 | Temettü, bölünme ve kurumsal aksiyonlar | TODO |
 | SB-017 | Gerçek işlem defteri geliştirilmesi | TODO |
@@ -30,8 +30,8 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-024 | Paylaşılan dağıtık cache | TODO |
 | SB-025 | Global rate limiting ve kötüye kullanım koruması | TODO |
 | SB-026 | Screener veri kapsamı ve filtre hataları | TODO |
-| SB-027 | Karşılaştırma ekranındaki matematiksel tutarsızlık | TODO |
-| SB-028 | Rapor oluşturma sırasında yarış koşulu | TESTED · bde0be7 |
+| SB-027 | Karşılaştırma ekranındaki matematiksel tutarsızlık | TESTED · a2dc936 |
+| SB-028 | Rapor oluşturma sırasında yarış koşulu | VERIFIED · bde0be7, fe45d0b |
 | SB-029 | PDF raporunun sayfa dışına taşması | TODO |
 | SB-030 | Sentiment analizinin geliştirilmesi | TODO |
 | SB-031 | Yedekten geri yükleme sistemi | TODO |
@@ -39,7 +39,7 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-033 | Gerçek piyasa verisiyle Paper Trading | TODO |
 | SB-034 | Authentication E2E testleri | TODO |
 | SB-035 | HTTP güvenlik politikaları | TODO |
-| SB-036 | Geçmiş kimlik bilgisi bulgusunun kapatılması | IN_PROGRESS · sınırlı tarama |
+| SB-036 | Geçmiş kimlik bilgisi bulgusunun kapatılması | IN_PROGRESS · f65e558, token rotasyonu açık |
 | SB-037 | Eski bağımlılıkların güncellenmesi | TODO |
 | SB-038 | Test coverage, browser testleri ve finansal doğrulama | TODO |
 | SB-039 | PWA ve offline çalışma | TODO |

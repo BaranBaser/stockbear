@@ -1,5 +1,9 @@
 # Yerel test kanıtı · 7 Aralık 2026
 
+V3 `ce59219`. Temiz kurulum, tip kontrolü, lint, 24 dosyada 160 test, audit (orta eşik başarılı; 7 düşük bulgu), build ve 15 sayfa / 48 statik dosya smoke kontrolü geçti. İlk SB-014 testi, eksik hacmin 0 olarak gelmesi nedeniyle beklendiği gibi başarısız oldu; düzeltme sonrasında geçti. Testler gerçek sıfır/eksik hacim ayrımı, iki yönlü sıralama, OBV/VWAP, yatay trend, RSI ve ortak tarihli normalize karşılaştırmayı kapsıyor. CI secret denetimi temiz ağaçta geçti ve izole geçici Git testinde yapay kimlik bilgisi desenini değer yazdırmadan reddetti.
+
+`fe45d0b` rapor renk ve PNG düzeltmesiyle tip kontrolü, lint, 24 dosyada 160 test, build ve smoke tekrar geçti.
+
 V2, `bde0be7`. Node 24.23.0 ve npm 11.21.3. npm ci, tip kontrolü, lint, 23 dosyada 154 test, build ve 15 sayfa / 46 statik dosya smoke kontrolü geçti. Audit orta eşikte geçti, yedi düşük seviye bulgu bildirdi. Başlangıçta 21 dosyada 151 test geçti.
 
 SB-001 odak kontrolü 4 dosyada 24 test. Auth olayları testte taklit edildi. Aynı hesap için storage event, hesap geçişi, sayfa bağlamının yeniden kurulması, geciken sorgu ve eski kaydın korunduğu kontrollü kopya doğrulandı.

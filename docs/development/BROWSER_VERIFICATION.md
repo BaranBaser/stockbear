@@ -1,5 +1,9 @@
 # Yerel tarayıcı kanıtı · 7 Aralık 2026
 
+V3 `ce59219`. AI aracının kendi seçicisiyle AAPL açıldı. Yenilemeden sonra kimlik korundu ve Analizi başlat ile Yahoo Finance üzerinden 4 Aralık 2026 tarihli son kapanışı içeren 252 mumla ensemble sonucu üretildi. Çoklu karşılaştırma AAPL, NVDA, THYAO ve QQQ için yenilemeden sonra 62 ortak işlem günü gösterdi. QQQ kaldırılarak BTC seçildi ve gerçek kapanışla ortak dönem performansı oluştu. Ana sayfa → AAPL → Analiz → Grafik → Takip, yenilemeyle yeniden geçti.
+
+SB-028, `fe45d0b`. THYAO PNG oluşturma başlatılıp ASELS seçildi; 6,5 saniyelik gözlemde eski indirme olmadı ve ASELS raporu açıldı. Ayrı başarılı ASELS PNG indirmesi 1090 × 2620 piksel. OCR, dosyanın içindeki başlığı “Aselsan (ASELS)” olarak okudu. PDF sayfalama bu kanıtın kapsamına girmez.
+
 `33c415b` uygulama ağacıyla ana sayfa → AAPL → Analiz → Grafik akışı 1280 px ve 390 px genişlikte doğrulandı. Nasdaq kimliği `equity:XNAS:AAPL`, para birimi USD, seri Yahoo Finance günlük kapanışlarından geldi. Masaüstünde takibe eklendi. Grafik yenilemesi ve mobil Takip Listesi yenilemesi aynı kaydı gösterdi. Analiz ve Teknik Grafik'e doğrudan girilip her aracın kendi seçicisinde AAPL denendi.
 
 Teknik Grafik seçicisinden NVDA, QQQ, Bitcoin ve altın için gerçek kapanışlar gözlendi. USD/TRY ve TCD tanımlandı, bağlı doğrulanmış geçmiş kaynağı bulunmadığı gösterildi. Bu oturumda bütün varlıklar, bütün ekranlar ve iki canlı Supabase hesabı tarayıcıda denenmedi.
