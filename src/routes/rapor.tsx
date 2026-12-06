@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState, useRef, useMemo } from "react";
 import { createReportCapture } from "@/lib/report-capture";
+import { rasterizeReport } from "@/lib/report-raster";
 import { FileImage, FileText, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -98,15 +99,21 @@ function RaporPage() {
       return;
     setGenerating(true);
     try {
-      const canvas = await capture.run(async (source) => {
-        const { default: html2canvas } = await import("html2canvas");
-        return html2canvas(source, { backgroundColor: "#0f172a", scale: 2 });
+      const png = await capture.run(async (source) => {
+        const canvas = await rasterizeReport(source);
+        return new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("PNG hazırlanamadı.")), "image/png");
+        });
       });
-      if (!canvas) return;
+      if (!png) return;
       const link = document.createElement("a");
       link.download = `stockbear-${symbol}-${new Date().toISOString().split("T")[0]}.png`;
-      link.href = canvas.toDataURL("image/png");
+      const url = URL.createObjectURL(png);
+      link.href = url;
+      document.body.append(link);
       link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
       console.error(err);
       toast.error("PNG oluşturulurken hata oluştu.");
@@ -128,8 +135,8 @@ function RaporPage() {
     setGenerating(true);
     try {
       const result = await capture.run(async (source) => {
-        const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
-        return { canvas: await html2canvas(source, { backgroundColor: "#0f172a", scale: 2 }), jsPDF };
+        const [canvas, { jsPDF }] = await Promise.all([rasterizeReport(source), import("jspdf")]);
+        return { canvas, jsPDF };
       });
       if (!result) return;
       const { canvas, jsPDF } = result;
