@@ -172,7 +172,14 @@ function Dashboard() {
   );
 
   return (
-    <AppShell>
+    <AppShell
+      marketRefresh={{
+        isRefreshing: market.isFetching || fetchingIdx,
+        onRefresh: () => {
+          void Promise.all([market.refetch(), refreshIndexes()]);
+        },
+      }}
+    >
       {/* Hero section */}
       <section className="dashboard-hero">
         <div className="hero-art" aria-hidden="true">
@@ -205,23 +212,6 @@ function Dashboard() {
         </div>
       </section>
 
-      <HomeMarketStatus
-        provider={market.data?.source ?? indexes[0]?.source}
-        stocks={{ ...market, hasData: bistData.length > 0 }}
-        indexes={{
-          dataUpdatedAt: indexUpdatedAt,
-          hasData: indexes.length > 0,
-          isLoading: loadingIdx,
-          isError: indexError,
-        }}
-        oldestStockPrice={market.asOf}
-        indexPrices={indexes}
-        missingSymbols={market.unavailableSymbols}
-        isRefreshing={market.isFetching || fetchingIdx}
-        onRefresh={() => {
-          void Promise.all([market.refetch(), refreshIndexes()]);
-        }}
-      />
       {/* Endeksler */}
       {(loadingIdx || displayIndexes.length > 0) && (
         <TooltipProvider delayDuration={250}>
@@ -628,6 +618,21 @@ function Dashboard() {
           {displayStocks.length}+ hisse
         </div>
       </footer>
+
+      <HomeMarketStatus
+        provider={market.data?.source ?? indexes[0]?.source}
+        stocks={{ ...market, hasData: bistData.length > 0 }}
+        indexes={{
+          dataUpdatedAt: indexUpdatedAt,
+          hasData: indexes.length > 0,
+          isLoading: loadingIdx,
+          isError: indexError,
+        }}
+        oldestStockPrice={market.asOf}
+        indexPrices={indexes}
+        missingSymbols={market.unavailableSymbols}
+        isRefreshing={market.isFetching || fetchingIdx}
+      />
     </AppShell>
   );
 }

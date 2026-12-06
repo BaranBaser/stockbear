@@ -1,12 +1,6 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, it } from "vitest";
 import { HomeMarketStatus } from "@/components/HomeMarketStatus";
 
 afterEach(cleanup);
@@ -24,8 +18,7 @@ const previous = {
   isError: false,
 };
 
-it("shows initial loading and disables the shared refresh while a feed is running", () => {
-  const onRefresh = vi.fn();
+it("shows initial loading while a feed is running", () => {
   render(
     <HomeMarketStatus
       stocks={pending}
@@ -33,20 +26,12 @@ it("shows initial loading and disables the shared refresh while a feed is runnin
       indexPrices={[]}
       missingSymbols={[]}
       isRefreshing
-      onRefresh={onRefresh}
     />,
   );
   expect(screen.getByText("Yükleniyor…")).toBeTruthy();
-  const refresh = screen.getByRole<HTMLButtonElement>("button", {
-    name: "Yenileniyor…",
-  });
-  expect(refresh.disabled).toBe(true);
-  fireEvent.click(refresh);
-  expect(onRefresh).not.toHaveBeenCalled();
 });
 
 it("keeps the previous successful update visible and reports feeds that failed", () => {
-  const onRefresh = vi.fn();
   render(
     <HomeMarketStatus
       stocks={{ ...previous, isError: true }}
@@ -54,7 +39,6 @@ it("keeps the previous successful update visible and reports feeds that failed",
       indexPrices={[]}
       missingSymbols={["ISATR", "ISKUR"]}
       isRefreshing={false}
-      onRefresh={onRefresh}
     />,
   );
   const alert = within(screen.getByRole("alert"));
@@ -66,6 +50,4 @@ it("keeps the previous successful update visible and reports feeds that failed",
   expect(screen.getByText(/18:00:00/).getAttribute("datetime")).toBe(
     "2026-12-03T15:00:00.000Z",
   );
-  fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
-  expect(onRefresh).toHaveBeenCalledOnce();
 });

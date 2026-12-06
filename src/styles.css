@@ -575,6 +575,20 @@ html[data-reduce-motion="true"] *::after {
     opacity: 0.7;
   }
 
+  .market-refresh-control {
+    color: var(--muted-foreground);
+  }
+
+  .market-refresh-control:hover:not(:disabled) {
+    color: var(--primary);
+    background: var(--secondary);
+  }
+
+  .market-refresh-control:disabled {
+    cursor: default;
+    opacity: 0.65;
+  }
+
   .market-status svg {
     width: 0.875rem;
     height: 0.875rem;
@@ -681,11 +695,6 @@ html[data-reduce-motion="true"] *::after {
       grid-column: 2;
       grid-row: 1;
       justify-content: end;
-    }
-    .market-status-refresh {
-      grid-column: 1 / -1;
-      justify-self: stretch;
-      min-height: 2.5rem;
     }
     .market-status-missing-preview {
       flex-basis: 100%;

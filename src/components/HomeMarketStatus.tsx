@@ -3,7 +3,6 @@ import {
   ChevronDown,
   CircleAlert,
   Info,
-  RefreshCw,
 } from "lucide-react";
 import {
   Popover,
@@ -26,7 +25,6 @@ type Props = {
   indexPrices: { name: string; asOf: string }[];
   missingSymbols: string[];
   isRefreshing: boolean;
-  onRefresh: () => void;
 };
 
 const istanbulTime = new Intl.DateTimeFormat("tr-TR", {
@@ -65,7 +63,6 @@ export function HomeMarketStatus({
   indexPrices,
   missingSymbols,
   isRefreshing,
-  onRefresh,
 }: Props) {
   const issues = [
     { label: "Hisse verileri", feed: stocks },
@@ -134,18 +131,6 @@ export function HomeMarketStatus({
           </Popover>
         </div>
         <FeedUpdate label="Endeks ve kurlar · Son güncelleme" feed={indexes} />
-        <button
-          type="button"
-          className="market-status-refresh"
-          onClick={onRefresh}
-          disabled={isRefreshing}
-        >
-          <RefreshCw
-            className={isRefreshing ? "animate-spin" : undefined}
-            aria-hidden="true"
-          />
-          <span>{isRefreshing ? "Yenileniyor…" : "Yenile"}</span>
-        </button>
       </div>
       <span className="sr-only" role="status">
         {isRefreshing ? "Piyasa verisi yenileniyor." : ""}
