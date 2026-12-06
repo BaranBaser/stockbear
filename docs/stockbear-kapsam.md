@@ -1,6 +1,6 @@
 # StockBear kapsam defteri
 
-Oturum: 6 Aralık 2026. Hedef çalışma ağacı ilk commitsiz `master`; takip edilen dosya ve tanımlı uzak depo yok. Karşılaştırma için yerel kaynak kopya `890434b` ve dosyaların kopyalanmış hali kullanıldı. Kaynak kopyaya yazılmadı. Kapsam G01–G05, G06'nın arama koşulu ve bu alanlara ilişkin G19–G20 kontrolleri.
+Oturum: 6 Aralık 2026. Hedef depo `BaranBaser/stockbear`, güncel `origin/main` ortak atası `c9c9b304`. Eski `codex/catalog-verification` dalı main'deki güncel auth, backtest, CI ve dağıtım davranışlarını geri aldığı için kullanılmadı. Çalışma dalı `codex/catalog-on-main`; bu dalda yalnız katalog bağlantısı ve gerekli kapsam dosyaları taşındı. Kapsam G01–G05, G06'nın arama koşulu ve bu alanlara ilişkin G19–G20 kontrolleri.
 
 | ID | Gereksinim | Başlangıç bulgusu | Değişiklik/dosya | Test veya ölçüm | Kontrol 1 | Kontrol 2 | Son durum | Kalan engel |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
