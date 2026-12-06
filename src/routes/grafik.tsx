@@ -1,13 +1,12 @@
-import type { IChartApi, UTCTimestamp } from "lightweight-charts";
-import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState, useRef, useEffect, useMemo } from "react";
-import { Search, TrendingUp, TrendingDown } from "lucide-react";
+import { TrendingUp, TrendingDown } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { fetchStockHistory } from "@/lib/ai.functions";
-import { stocks } from "@/lib/market-data";
+import { SharePicker } from "@/components/SharePicker";
+import { findShare } from "@/lib/catalog";
 import { useLivePrice } from "@/lib/useLivePrice";
 import { z } from "zod";
 
@@ -69,25 +68,30 @@ function GrafikPage() {
     bollinger: false,
     rsi: false,
   });
-  const [searchInput, setSearchInput] = useState(symbol);
   const chartContainerRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<IChartApi | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const chartRef = useRef<any>(null);
 
   const fetchHistory = useServerFn(fetchStockHistory);
 
-  const { data: history = [], isLoading, isError: historyError, refetch: refreshHistory } = useQuery({
+  const { data: history = [], isLoading } = useQuery({
     queryKey: ["stock-history", symbol, range],
-    queryFn: () => fetchHistory({ data: { symbol, range } }),
-    retry: false,
+    queryFn: async () => {
+      try {
+        const r = await fetchHistory({ data: { symbol, range } });
+        return r ?? [];
+      } catch (e) { console.warn("fetchStockHistory error:", e);
+        return [];
+      }
+    },
     staleTime: 300_000,
     throwOnError: false,
   });
 
-  const quote = useLivePrice(symbol);
-  const { price, changePercent, isLoading: priceLoading, hasData } = quote;
+  const { price, changePercent, isLoading: priceLoading } = useLivePrice(symbol);
 
   const stockName = useMemo(
-    () => stocks.find((s) => s.symbol === symbol)?.name || symbol,
+    () => findShare(symbol)?.name || symbol,
     [symbol],
   );
 
@@ -190,10 +194,10 @@ function GrafikPage() {
       const chart = createChart(chartContainerRef.current, {
         width: chartContainerRef.current.clientWidth,
         height: 500,
-        layout: { background: { color: "transparent" }, textColor: "#7f8897" },
-        grid: { vertLines: { color: "rgba(127, 136, 151, 0.17)" }, horzLines: { color: "rgba(127, 136, 151, 0.17)" } },
+        layout: { background: { color: "#1a1a2e" }, textColor: "#94a3b8" },
+        grid: { vertLines: { color: "#262637" }, horzLines: { color: "#262637" } },
         crosshair: { mode: 0 },
-        timeScale: { timeVisible: false, borderColor: "#7f8897" },
+        timeScale: { timeVisible: false, borderColor: "#262637" },
       });
 
       const candleSeries = chart.addSeries(CandlestickSeries, {
@@ -205,7 +209,7 @@ function GrafikPage() {
         wickDownColor: "#ef4444",
       });
 
-      candleSeries.setData(candleData.map(point => ({ ...point, time: point.time as UTCTimestamp })));
+      candleSeries.setData(candleData as any);
 
       if (sma20Data.length > 0) {
         const s = chart.addSeries(LineSeries, {
@@ -214,7 +218,7 @@ function GrafikPage() {
           priceLineVisible: false,
           lastValueVisible: false,
         });
-        s.setData(sma20Data.map(point => ({ ...point, time: point.time as UTCTimestamp })));
+        s.setData(sma20Data as any);
       }
       if (sma50Data.length > 0) {
         const s = chart.addSeries(LineSeries, {
@@ -223,7 +227,7 @@ function GrafikPage() {
           priceLineVisible: false,
           lastValueVisible: false,
         });
-        s.setData(sma50Data.map(point => ({ ...point, time: point.time as UTCTimestamp })));
+        s.setData(sma50Data as any);
       }
       if (ema12Data.length > 0) {
         const s = chart.addSeries(LineSeries, {
@@ -232,7 +236,7 @@ function GrafikPage() {
           priceLineVisible: false,
           lastValueVisible: false,
         });
-        s.setData(ema12Data.map(point => ({ ...point, time: point.time as UTCTimestamp })));
+        s.setData(ema12Data as any);
       }
       if (bollingerData && bollingerData.upper.length > 0) {
         const upperSeries = chart.addSeries(LineSeries, {
@@ -249,8 +253,8 @@ function GrafikPage() {
           priceLineVisible: false,
           lastValueVisible: false,
         });
-        upperSeries.setData(bollingerData.upper.map(point => ({ ...point, time: point.time as UTCTimestamp })));
-        lowerSeries.setData(bollingerData.lower.map(point => ({ ...point, time: point.time as UTCTimestamp })));
+        upperSeries.setData(bollingerData.upper as any);
+        lowerSeries.setData(bollingerData.lower as any);
       }
 
       chart.timeScale().fitContent();
@@ -282,8 +286,6 @@ function GrafikPage() {
 
   return (
     <AppShell>
-      <MarketDataStatus {...quote} onRetry={() => quote.refetch()} />
-      <MarketDataStatus isLoading={isLoading} isError={historyError} hasData={history.length > 0} asOf={history.at(-1)?.date} onRetry={() => refreshHistory()} label="Son mum zamanı" />
       <PageHeader
         title="Teknik Grafik"
         subtitle={`${stockName} (${symbol}) - Candlestick & İndikatörler`}
@@ -291,19 +293,7 @@ function GrafikPage() {
 
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value.toUpperCase())}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && searchInput) {
-                navigate({ to: "/grafik", search: { symbol: searchInput } });
-              }
-            }}
-            placeholder="Hisse kodu girin..."
-            aria-label="Hisse kodu girin"
-            className="w-full bg-secondary/60 border border-border rounded-lg pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-primary/40"
-          />
+          <SharePicker label="Grafik için pay ara" onSelect={(code) => { void navigate({ to: "/grafik", search: { symbol: code } }); }} />
         </div>
 
         <div className="flex gap-1 flex-wrap">
@@ -311,7 +301,6 @@ function GrafikPage() {
             <button
               key={s}
               onClick={() => {
-                setSearchInput(s);
                 navigate({ to: "/grafik", search: { symbol: s } });
               }}
               className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${
@@ -330,7 +319,7 @@ function GrafikPage() {
         <div>
           <div className="text-sm text-muted-foreground">{stockName}</div>
           <div className="text-3xl font-bold">
-            {priceLoading ? "…" : hasData ? `${price.toFixed(2)} TL` : "Fiyat alınamadı"}
+            {priceLoading ? "..." : price.toFixed(2)} TL
           </div>
         </div>
         <div
@@ -346,7 +335,7 @@ function GrafikPage() {
             <TrendingDown className="w-5 h-5" />
           )}
           {changePercent >= 0 ? "+" : ""}
-          {hasData ? `${changePercent.toFixed(2)}%` : "—"}
+          {changePercent.toFixed(2)}%
         </div>
       </div>
 

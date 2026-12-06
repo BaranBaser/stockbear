@@ -2,13 +2,23 @@ services:
   - type: web
     name: stockbear
     env: docker
-    healthCheckPath: /health
+    healthCheckPath: /
     envVars:
       - key: NODE_ENV
         value: production
-      - key: VITE_SUPABASE_URL
+      - key: PYTHON_API_URL
+        value: http://localhost:8000
+      - key: CORS_ORIGINS
+        value: http://localhost:10000
+      - key: VITE_FIREBASE_API_KEY
         sync: false
-      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+      - key: VITE_FIREBASE_AUTH_DOMAIN
         sync: false
-      - key: VITE_AUTH_EMAIL_READY
-        value: "false"
+      - key: VITE_FIREBASE_PROJECT_ID
+        sync: false
+      - key: VITE_FIREBASE_STORAGE_BUCKET
+        sync: false
+      - key: VITE_FIREBASE_MESSAGING_SENDER_ID
+        sync: false
+      - key: VITE_FIREBASE_APP_ID
+        sync: false

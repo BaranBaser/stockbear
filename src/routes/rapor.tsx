@@ -1,30 +1,24 @@
-import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState, useRef, useMemo, useEffect } from "react";
+import html2canvas from "html2canvas";
+import { jsPDF } from "jspdf";
 import { FileImage, FileText, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "@/components/AppShell";
-import { StockbearBrand } from "@/components/StockbearBrand";
 import { fetchStockHistory } from "@/lib/ai.functions";
-import {
-  runAIEngine,
-  findSupportResistance,
-  type EngineResult,
-} from "@/lib/ml.engine";
-import { stocks, SECTOR_MAP } from "@/lib/market-data";
+import { runAIEngine, findSupportResistance, type EngineResult } from "@/lib/ml.engine";
+import { SECTOR_MAP } from "@/lib/market-data";
+import { SharePicker } from "@/components/SharePicker";
+import { findShare } from "@/lib/catalog";
 import { useLivePrice } from "@/lib/useLivePrice";
 
 export const Route = createFileRoute("/rapor")({
   head: () => ({
     meta: [
       { title: "Rapor Üretici — stockbear" },
-      {
-        name: "description",
-        content:
-          "Hisse analiz raporları oluşturun, PNG veya PDF olarak indirin.",
-      },
+      { name: "description", content: "Hisse analiz raporları oluşturun, PNG veya PDF olarak indirin." },
       { property: "og:title", content: "Rapor Üretici — stockbear" },
     ],
   }),
@@ -36,18 +30,19 @@ function RaporPage() {
   const reportRef = useRef<HTMLDivElement>(null);
   const [generating, setGenerating] = useState(false);
 
-  const quote = useLivePrice(symbol);
-  const { price, changePercent, isLoading: priceLoading, hasData } = quote;
+  const { price, changePercent, isLoading: priceLoading } = useLivePrice(symbol);
   const fetchHistory = useServerFn(fetchStockHistory);
 
-  const {
-    data: history = [],
-    isLoading: historyLoading,
-    isError: historyError,
-  } = useQuery({
+  const { data: history = [], isLoading: historyLoading } = useQuery({
     queryKey: ["stock-history", symbol, "6mo"],
-    queryFn: () => fetchHistory({ data: { symbol, range: "6mo" } }),
-    retry: false,
+    queryFn: async () => {
+      try {
+        const r = await fetchHistory({ data: { symbol, range: "6mo" } });
+        return r ?? [];
+      } catch (e) { console.warn("fetchRaporHistory error:", e);
+        return [];
+      }
+    },
     staleTime: 300_000,
     throwOnError: false,
   });
@@ -57,25 +52,19 @@ function RaporPage() {
   const isLoading = priceLoading || historyLoading;
 
   useEffect(() => {
-    if (history.length < 50) {
+    if (history.length < 30) {
       setAnalysis(null);
       return;
     }
     let cancelled = false;
-    runAIEngine(history, symbol, 252, quote.data?.currency)
-      .then((r) => {
-        if (!cancelled) setAnalysis(r);
-      })
-      .catch(() => {
-        if (!cancelled) setAnalysis(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [history, symbol, quote.data?.currency]);
+    runAIEngine(history.map((p: { close: number; volume: number }) => ({ close: p.close, volume: p.volume || 0 })), symbol)
+      .then((r) => { if (!cancelled) setAnalysis(r); })
+      .catch(() => { if (!cancelled) setAnalysis(null); });
+    return () => { cancelled = true; };
+  }, [history, symbol]);
 
   const stockName = useMemo(
-    () => stocks.find((s) => s.symbol === symbol)?.name || symbol,
+    () => findShare(symbol)?.name || symbol,
     [symbol],
   );
 
@@ -94,17 +83,9 @@ function RaporPage() {
   }, [history]);
 
   const generatePNG = async () => {
-    if (
-      !reportRef.current ||
-      !hasData ||
-      quote.isError ||
-      historyError ||
-      history.length < 50
-    )
-      return;
+    if (!reportRef.current) return;
     setGenerating(true);
     try {
-      const { default: html2canvas } = await import("html2canvas");
       const canvas = await html2canvas(reportRef.current, {
         backgroundColor: "#0f172a",
         scale: 2,
@@ -121,23 +102,14 @@ function RaporPage() {
   };
 
   const generatePDF = async () => {
-    if (
-      !reportRef.current ||
-      !hasData ||
-      quote.isError ||
-      historyError ||
-      history.length < 50
-    )
-      return;
+    if (!reportRef.current) return;
     setGenerating(true);
     try {
-      const { default: html2canvas } = await import("html2canvas");
       const canvas = await html2canvas(reportRef.current, {
         backgroundColor: "#0f172a",
         scale: 2,
       });
       const imgData = canvas.toDataURL("image/png");
-      const { jsPDF } = await import("jspdf");
       const pdf = new jsPDF("p", "mm", "a4");
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
@@ -154,13 +126,17 @@ function RaporPage() {
 
   return (
     <AppShell>
-      <MarketDataStatus {...quote} onRetry={() => quote.refetch()} />
       <PageHeader
         title="Rapor Üretici"
         subtitle="Profesyonel analiz raporları oluşturun ve indirin"
       />
 
       <div className="flex flex-wrap gap-3 items-center">
+        <div className="min-w-0">
+          <SharePicker label="Rapor için pay ara" onSelect={setSymbol} />
+          <p className="mt-1 text-sm">{symbol} · {stockName}</p>
+        </div>
+        {!isLoading && (!price || !analysis) && <p role="status" className="text-sm">Fiyat veya geçmiş veri eksik. PNG ve PDF hazırlanamıyor.</p>}
         <div className="flex gap-1 bg-secondary/60 rounded-lg p-1">
           {["THYAO", "ASELS", "GARAN", "AKBNK", "KCHOL"].map((s) => (
             <button
@@ -174,14 +150,7 @@ function RaporPage() {
         </div>
         <button
           onClick={generatePNG}
-          disabled={
-            generating ||
-            isLoading ||
-            !hasData ||
-            quote.isError ||
-            historyError ||
-            history.length < 50
-          }
+          disabled={generating || isLoading || !price || !analysis}
           className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
         >
           {generating ? (
@@ -193,14 +162,7 @@ function RaporPage() {
         </button>
         <button
           onClick={generatePDF}
-          disabled={
-            generating ||
-            isLoading ||
-            !hasData ||
-            quote.isError ||
-            historyError ||
-            history.length < 50
-          }
+          disabled={generating || isLoading || !price || !analysis}
           className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-700 disabled:opacity-50"
         >
           {generating ? (
@@ -212,16 +174,12 @@ function RaporPage() {
         </button>
       </div>
 
-      {!hasData || historyError ? (
-        <p className="p-6 text-muted-foreground">
-          Rapor için geçerli fiyat ve geçmiş verisi gereklidir.
-        </p>
-      ) : isLoading ? (
+      {isLoading ? (
         <div className="flex items-center justify-center h-64 text-muted-foreground">
           <Loader2 className="w-6 h-6 animate-spin mr-2" /> Rapor
           hazırlanıyor...
         </div>
-      ) : !analysis ? (
+      ) : !analysis || !price ? (
         <div className="flex items-center justify-center h-64 text-muted-foreground">
           <AlertCircle className="w-6 h-6 mr-2" /> Yeterli veri yok
         </div>
@@ -238,9 +196,8 @@ function RaporPage() {
           >
             <div className="flex items-center justify-between">
               <div>
-                <div className="report-brand">
-                  <StockbearBrand />
-                  <span className="text-xs text-slate-400 font-semibold uppercase">Rapor</span>
+                <div className="text-xs text-blue-400 font-semibold tracking-widest uppercase">
+                  stockbear Rapor
                 </div>
                 <div className="text-3xl font-bold text-white mt-1">
                   {stockName} ({symbol})
@@ -282,9 +239,9 @@ function RaporPage() {
               <div className="flex-1">
                 <div className="grid grid-cols-3 gap-4">
                   <div className="text-center p-3 rounded-lg bg-white/5">
-                    <div className="text-xs text-slate-400">Teknik puan</div>
+                    <div className="text-xs text-slate-400">Güven</div>
                     <div className="text-xl font-bold text-white">
-                      {analysis.signalScore.toFixed(0)} / 100
+                      {analysis.confidenceScore}%
                     </div>
                   </div>
                   <div className="text-center p-3 rounded-lg bg-white/5">
@@ -359,17 +316,21 @@ function RaporPage() {
                   </div>
                 </div>
               ))}
-              {supportResistance.resistances.map((r: number, i: number) => (
-                <div
-                  key={`r${i}`}
-                  className="text-center p-3 rounded-lg bg-red-500/10 border border-red-500/20"
-                >
-                  <div className="text-xs text-red-400">Direnç {i + 1}</div>
-                  <div className="text-lg font-bold text-white">
-                    {r.toFixed(2)}
+              {supportResistance.resistances.map(
+                (r: number, i: number) => (
+                  <div
+                    key={`r${i}`}
+                    className="text-center p-3 rounded-lg bg-red-500/10 border border-red-500/20"
+                  >
+                    <div className="text-xs text-red-400">
+                      Direnç {i + 1}
+                    </div>
+                    <div className="text-lg font-bold text-white">
+                      {r.toFixed(2)}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ),
+              )}
             </div>
           </div>
 

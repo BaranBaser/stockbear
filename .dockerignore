@@ -8,7 +8,5 @@ dist
 *.log
 .env
 .env.local
-.env.*
-!.env.example
 ml-api/__pycache__
 __pycache__

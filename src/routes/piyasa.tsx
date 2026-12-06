@@ -1,7 +1,10 @@
-import { MarketDataStatus } from "@/components/MarketDataStatus";
-import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { marketRows } from "@/lib/market-data";
+import { searchShares, catalogDate } from "@/lib/catalog";
+import { useServerFn } from "@tanstack/react-start";
+import { fetchBistData } from "@/lib/ai.functions";
+import { useQuery } from "@tanstack/react-query";
 import { TrendingUp, TrendingDown, RefreshCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter, AlertCircle } from "lucide-react";
 import { AiAnalysisTable } from "@/components/AiAnalysisTable";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -11,7 +14,7 @@ export const Route = createFileRoute("/piyasa")({
   head: () => ({
     meta: [
       { title: "Piyasa Verileri - stockbear" },
-      { name: "description", content: "BIST hisselerinin sağlayıcı fiyatları, sektör performansı ve piyasa verileri." },
+      { name: "description", content: "BIST hisselerinin canlı fiyatları, sektör performansı ve piyasa verileri." },
     ],
   }),
   component: PiyasaPage,
@@ -25,13 +28,19 @@ function PiyasaPage() {
   const [sectorFilter, setSectorFilter] = useState("Tümü");
   const [sortKey, setSortKey] = useState<SortKey | null>("symbol");
   const [sortAsc, setSortAsc] = useState(true);
+  const fetchBist = useServerFn(fetchBistData);
 
+  const { data: liveData = [], isLoading, refetch, isFetching, isError } = useQuery({
+    queryKey: ["bist-data"],
+    queryFn: async () => {
+      try { return await fetchBist({}); } catch (e) { console.warn("fetchBistData error:", e); return []; }
+    },
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+    throwOnError: false,
+  });
 
-  const market = useBistData();
-  const liveData = market.stocks;
-  const { isLoading, refetch, isFetching, isError } = market;
-
-  const displayData = liveData.map(d => ({ ...d, pe: 0, marketCap: 0 }));
+  const displayData = useMemo(() => marketRows(liveData), [liveData]);
 
   const sectors = ["Tümü", ...Array.from(new Set(displayData.map((s) => s.sector)))];
 
@@ -40,10 +49,8 @@ function PiyasaPage() {
 
     // Arama filtresi
     if (search) {
-      const q = search.toUpperCase();
-      arr = arr.filter((s) =>
-        s.symbol.includes(q) || s.name.toUpperCase().includes(q)
-      );
+      const matches = new Set(searchShares(search).map((s) => s.symbol));
+      arr = arr.filter((s) => matches.has(s.symbol));
     }
 
     // Sektör filtresi
@@ -54,7 +61,7 @@ function PiyasaPage() {
     // Tab filtresi
     if (tab === "gainers") arr = arr.filter((s) => s.changePercent > 0);
     if (tab === "losers") arr = arr.filter((s) => s.changePercent < 0);
-    if (tab === "volume") arr = [...arr].sort((a, b) => b.volume - a.volume);
+    if (tab === "volume") arr = [...arr].sort((a, b) => (b.volume || 0) - (a.volume || 0));
 
     // Sıralama
     if (sortKey) {
@@ -70,6 +77,8 @@ function PiyasaPage() {
           case "low52": av = a.low52; bv = b.low52; break;
           default: return 0;
         }
+        if (!Number.isFinite(av)) return Number.isFinite(bv) ? 1 : 0;
+        if (!Number.isFinite(bv)) return -1;
         return sortAsc ? (av as number) - (bv as number) : (bv as number) - (av as number);
       });
     }
@@ -94,14 +103,15 @@ function PiyasaPage() {
 
   const gainers = displayData.filter((s) => s.changePercent > 0).length;
   const losers = displayData.filter((s) => s.changePercent < 0).length;
-  const totalVol = displayData.reduce((a, b) => a + b.volume, 0);
-  const avgChange = displayData.length > 0 ? displayData.reduce((a, b) => a + b.changePercent, 0) / displayData.length : 0;
+  const priced = displayData.filter((s) => s.hasPrice);
+  const totalVol = priced.reduce((a, b) => a + b.volume, 0);
+  const avgChange = priced.length ? priced.reduce((a, b) => a + b.changePercent, 0) / priced.length : 0;
 
   return (
     <AppShell>
       <PageHeader
         title="Piyasa Özeti"
-        subtitle={`${displayData.length} hisse — sağlayıcı fiyatları, sektör analizi ve detaylı tablo.`}
+        subtitle={catalogDate ? `Pay kataloğu · ${catalogDate}` : "Başlangıç listesi · BIST kapsamı doğrulanmadı"}
         action={
           <button onClick={() => refetch()} disabled={isFetching} className="bg-secondary border border-border rounded-lg px-4 py-2 text-sm inline-flex items-center gap-2 hover:border-primary/40 disabled:opacity-50">
             <RefreshCw className={`w-4 h-4 ${isFetching ? "animate-spin" : ""}`} />
@@ -110,14 +120,13 @@ function PiyasaPage() {
         }
       />
 
-      <MarketDataStatus {...market} hasData={liveData.length > 0} onRetry={() => refetch()} label="En eski fiyat zamanı" />
       {/* Özet kartları */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
           { label: "Toplam Hisse", value: displayData.length.toString(), sub: "BIST" },
           { label: "Yükselen", value: gainers.toString(), sub: "adet", up: true },
           { label: "Düşen", value: losers.toString(), sub: "adet", up: false },
-          { label: "Toplam Hacim", value: `${(totalVol / 1e9).toFixed(1)} Mlr lot`, sub: "günlük" },
+          { label: "Toplam Hacim", value: `${(totalVol / 1e9).toFixed(1)} Mlr TL`, sub: "günlük" },
           { label: "Ort. Değişim", value: `${avgChange >= 0 ? "+" : ""}${avgChange.toFixed(2)}%`, sub: "ortalama", up: avgChange >= 0 },
         ].map((k) => (
           <div key={k.label} className="relative overflow-hidden rounded-xl border border-border bg-card p-4">
@@ -188,11 +197,11 @@ function PiyasaPage() {
       {/* Tablo */}
       {isLoading && (
         <div className="rounded-xl border border-border bg-card p-8 text-center">
-          <div className="animate-pulse text-muted-foreground">Piyasa verileri yükleniyor…</div>
+          <div className="animate-pulse text-muted-foreground">Fiyat verileri yükleniyor…</div>
         </div>
       )}
 
-      {isError && !isLoading && (
+      {(isError || !priced.length) && !isLoading && (
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center">
           <AlertCircle className="w-8 h-8 mx-auto mb-2 text-destructive" />
           <div className="text-sm font-semibold text-destructive">Veri yüklenemedi</div>
@@ -229,7 +238,6 @@ function PiyasaPage() {
                 </th>
                 <th className="text-right font-normal">52H Düşük</th>
                 <th className="text-right font-normal">52H Yüksek</th>
-                <th className="text-right font-normal pr-3">Grafik</th>
               </tr>
             </thead>
             <tbody>
@@ -237,28 +245,23 @@ function PiyasaPage() {
                 <tr key={s.symbol} className="border-b border-border hover:bg-secondary/40 transition-colors">
                   <td className="p-3">
                     <Link to="/analiz" search={{ symbol: s.symbol }} className="font-semibold hover:text-primary">{s.symbol}</Link>
-                    <div className="text-xs text-muted-foreground truncate max-w-[120px]">{s.name}</div><div className="text-[10px] text-muted-foreground">{new Date(s.asOf).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}{market.unavailableSymbols.includes(s.symbol) ? " · Yenilenemedi" : ""}</div>
+                    <div className="text-xs text-muted-foreground truncate max-w-[120px]">{s.name}</div>
                   </td>
                   <td className="text-muted-foreground text-xs">{s.sector}</td>
-                  <td className="text-right font-medium">{typeof s.price === "number" ? s.price.toFixed(2) : s.price} TL</td>
+                  <td className="text-right font-medium">{s.hasPrice ? `${s.price.toFixed(2)} TL` : "Fiyat verisi yok"}</td>
                   <td className="text-right">
                     <span className={`inline-flex items-center gap-1 font-semibold ${s.changePercent >= 0 ? "text-[color:var(--success)]" : "text-destructive"}`}>
                       {s.changePercent >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                      {s.changePercent >= 0 ? "+" : ""}{typeof s.changePercent === "number" ? s.changePercent.toFixed(2) : s.changePercent}%
+                      {s.hasPrice ? `${s.changePercent >= 0 ? "+" : ""}${s.changePercent.toFixed(2)}%` : "—"}
                     </span>
                   </td>
-                  <td className="text-right text-muted-foreground text-xs">{(s.volume / 1e6).toFixed(0)} Mn</td>
-                  <td className="text-right text-muted-foreground text-xs">{s.low52 || "—"}</td>
-                  <td className="text-right text-muted-foreground text-xs">{s.high52 || "—"}</td>
-                  <td className="text-right pr-3">
-                    <div className="w-20 inline-block">
-                      <Link to="/grafik" search={{ symbol: s.symbol }} className="text-xs text-primary underline">Grafiği aç</Link>
-                    </div>
-                  </td>
+                  <td className="text-right text-muted-foreground text-xs">{s.hasPrice ? `${(s.volume / 1e6).toFixed(0)} Mn` : "—"}</td>
+                  <td className="text-right text-muted-foreground text-xs">{s.hasPrice && s.low52 > 0 ? s.low52 : "—"}</td>
+                  <td className="text-right text-muted-foreground text-xs">{s.hasPrice && s.high52 > 0 ? s.high52 : "—"}</td>
                 </tr>
               ))}
               {filtered.length === 0 && !isLoading && (
-                <tr><td colSpan={8} className="p-8 text-center text-muted-foreground text-sm">{isError ? "Piyasa verisi alınamadı." : "Aramanızla eşleşen hisse bulunamadı."}</td></tr>
+                <tr><td colSpan={7} className="p-8 text-center text-muted-foreground text-sm">Aramanızla eşleşen hisse bulunamadı.</td></tr>
               )}
             </tbody>
           </table>

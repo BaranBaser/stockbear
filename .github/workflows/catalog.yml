@@ -1,0 +1,45 @@
+name: StockBear checks
+
+on: [pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm exec -- tsc --noEmit
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_STOCKBEAR_BUILD_ID: ${{ github.sha }}
+      - name: HTTP smoke test
+        run: |
+          HOST=127.0.0.1 PORT=3187 node .output/server/index.mjs &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for attempt in {1..30}; do
+            if curl --silent --fail http://127.0.0.1:3187/piyasa --output /dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/smoke.mjs http://127.0.0.1:3187 "$GITHUB_SHA"
+
+  lint-and-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm audit --omit=dev --audit-level=high
+        if: ${{ !cancelled() }}

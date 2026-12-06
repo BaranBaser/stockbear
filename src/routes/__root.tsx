@@ -35,7 +35,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
+function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
 
@@ -75,6 +75,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "stockbear-build", content: import.meta.env.VITE_STOCKBEAR_BUILD_ID ?? "local" },
       { title: "stockbear — Yapay Zeka Destekli Hisse Analizi" },
       { name: "description", content: "Yapay zeka gücüyle hisse analizi, piyasa özeti, portföy takibi ve AI önerileri. Veriyi anlayın, fırsatı yakalayın." },
       { property: "og:title", content: "stockbear — Yapay Zeka Destekli Hisse Analizi" },
@@ -82,12 +83,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { property: "og:image", content: "/stockbear-logo.png" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "theme-color", content: "#090a0d" },
+      { name: "theme-color", content: "#6d28d9" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon", sizes: "16x16 32x32 48x48" },
-      { rel: "apple-touch-icon", href: "/stockbear-logo.png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" },
@@ -145,6 +146,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
