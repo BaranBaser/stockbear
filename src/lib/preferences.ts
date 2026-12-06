@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
-import { createStore, DATA_KEYS } from "./local-data";
+import { createStore, DATA_KEYS, scopedDataKey, type LocalDataGroup, type LocalDataScope } from "./local-data";
 
 export const PREFERENCES_KEY = "stockbear.preferences";
 export const preferencesSchema = z
@@ -76,10 +76,15 @@ export function usePreferences() {
 }
 
 /** Export only app records and preferences, never authentication sessions. */
-export function exportLocalRecords(storage: Pick<Storage, "getItem">) {
+export function exportLocalRecords(storage: Pick<Storage, "getItem">, scope?: LocalDataScope) {
   const records: Record<string, unknown> = {};
-  for (const key of [...Object.values(DATA_KEYS), PREFERENCES_KEY]) {
-    const raw = storage.getItem(key);
+  const groups = Object.keys(DATA_KEYS) as LocalDataGroup[];
+  const entries: [string, string][] = groups.map((group) => [
+    DATA_KEYS[group], scope ? scopedDataKey(group, scope) : DATA_KEYS[group],
+  ]);
+  entries.push([PREFERENCES_KEY, PREFERENCES_KEY]);
+  for (const [key, source] of entries) {
+    const raw = storage.getItem(source);
     if (raw === null) continue;
     try {
       records[key] = JSON.parse(raw);

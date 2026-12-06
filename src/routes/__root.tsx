@@ -10,6 +10,8 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { Toaster } from "sonner";
 import { WifiOff } from "lucide-react";
+import { AuthProvider } from "@/lib/useAuth";
+import { AccountDataProvider } from "@/lib/storage";
 
 import appCss from "../styles.css?url";
 
@@ -147,7 +149,11 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <AuthProvider>
+        <AccountDataProvider>
+          <Outlet />
+        </AccountDataProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

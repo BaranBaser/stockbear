@@ -5,7 +5,7 @@ import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
-import { useAlarms, useAlarmHistory } from "@/lib/storage";
+import { useAccountDataScope, useAlarms, useAlarmHistory } from "@/lib/storage";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchSingleStock } from "@/lib/ai.functions";
 import { useQuery } from "@tanstack/react-query";
@@ -36,6 +36,7 @@ export const Route = createFileRoute("/alarm")({
 });
 
 function AlarmPage() {
+  const scope = useAccountDataScope();
   const { alarms, add, remove, toggle, storage: alarmStorage } = useAlarms();
   const {
     entries: alarmHistory,
@@ -79,7 +80,7 @@ function AlarmPage() {
     isLoading: priceLoading,
     refetch: refreshPrices,
   } = useQuery({
-    queryKey: ["alarm-prices", alarms.map((a) => a.symbol).join(",")],
+    queryKey: ["account-data", scope, "alarm-prices", alarms.map((a) => a.symbol).join(",")],
     queryFn: async () => {
       const quotes: Record<string, MarketQuote> = {};
       const failedSymbols: string[] = [];

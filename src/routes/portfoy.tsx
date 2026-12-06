@@ -6,7 +6,7 @@ import type { HistoryPoint, MarketQuote } from "@/lib/market-feed";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
-import { usePortfolio } from "@/lib/storage";
+import { useAccountDataScope, usePortfolio } from "@/lib/storage";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchSingleStock, fetchStockHistory } from "@/lib/ai.functions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -54,6 +54,7 @@ const PIE_COLORS = [
 const EMPTY_PRICES: Record<string, MarketQuote> = {};
 
 function PortfoyPage() {
+  const scope = useAccountDataScope();
   const { items, add, remove, storage } = usePortfolio();
   const [formError, setFormError] = useState("");
   const [adding, setAdding] = useState(false);
@@ -61,7 +62,7 @@ function PortfoyPage() {
   const fetchSingle = useServerFn(fetchSingleStock);
 
   const priceClient = useQueryClient();
-  const priceKey = ["portfolio-prices", items.map((i) => i.symbol).join(",")];
+  const priceKey = ["account-data", scope, "portfolio-prices", items.map((i) => i.symbol).join(",")];
   type Prices = {
     quotes: Record<string, MarketQuote>;
     unavailableSymbols: string[];
@@ -102,7 +103,7 @@ function PortfoyPage() {
 
   const fetchHistory = useServerFn(fetchStockHistory);
   const { data: histories = {} } = useQuery({
-    queryKey: ["portfolio-histories", items.map((i) => i.symbol).join(",")],
+    queryKey: ["account-data", scope, "portfolio-histories", items.map((i) => i.symbol).join(",")],
     queryFn: async () => {
       const result: Record<string, HistoryPoint[]> = {};
       for (const item of items) {
@@ -118,6 +119,7 @@ function PortfoyPage() {
       return result;
     },
     staleTime: 300_000,
+    enabled: scope !== null && items.length > 0,
     throwOnError: false,
   });
 

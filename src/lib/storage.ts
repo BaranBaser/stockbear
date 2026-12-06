@@ -1,7 +1,9 @@
-import { useSyncExternalStore } from "react";
-import { createLocalDataStores, type LocalDataIssue } from "./local-data";
+import { createContext, createElement, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { accountDataScope, createLocalDataStores, DATA_KEYS, type LocalDataGroup, type LocalDataIssue, type LocalDataScope } from "./local-data";
+import { useAuth } from "./useAuth";
 
-const stores = createLocalDataStores(
+const makeStores = (scope: LocalDataScope) => createLocalDataStores(
   () => window.localStorage,
   (listener) => {
     const onStorage = (event: StorageEvent) => {
@@ -14,7 +16,45 @@ const stores = createLocalDataStores(
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   },
+  scope,
 );
+
+const pendingStores = createLocalDataStores(() => {
+  throw new Error("Account scope is pending");
+});
+const ScopeContext = createContext<{ scope: LocalDataScope | null; stores: typeof pendingStores }>({
+  scope: null, stores: pendingStores,
+});
+const doNotSubscribe = () => () => {};
+
+export function AccountDataProvider({ children }: { children: ReactNode }) {
+  const auth = useAuth();
+  const client = useQueryClient();
+  const scope = auth.loading || auth.error ? null : accountDataScope(auth.user?.id);
+  const value = useMemo(() => ({ scope, stores: scope ? makeStores(scope) : pendingStores }), [scope]);
+  useEffect(() => {
+    if (!scope) return;
+    return () => {
+      const filter = { queryKey: ["account-data", scope] };
+      void client.cancelQueries(filter);
+      client.removeQueries(filter);
+    };
+  }, [client, scope]);
+  return createElement(ScopeContext.Provider, { value }, children);
+}
+
+export function useAccountDataScope() {
+  return useContext(ScopeContext).scope;
+}
+
+export function useLocalDataControls() {
+  const { scope, stores } = useContext(ScopeContext);
+  return {
+    scope,
+    reload: () => { if (scope) Object.values(stores).forEach((store) => store.reload()); },
+    copyLegacy: (group: LocalDataGroup) => scope !== null && stores[group].copyLegacy(DATA_KEYS[group]),
+  };
+}
 
 export type LocalDataStatus = {
   ready: boolean;
@@ -36,26 +76,24 @@ function useLocalData<T>(store: {
   reload: () => void;
   readBackup: () => string | null;
 }) {
+  const { scope } = useContext(ScopeContext);
   const snapshot = useSyncExternalStore(
-    store.subscribe,
-    store.getSnapshot,
+    scope ? store.subscribe : doNotSubscribe,
+    scope ? store.getSnapshot : store.getServerSnapshot,
     store.getServerSnapshot,
   );
   const storage: LocalDataStatus = {
     ready: snapshot.ready,
     issue: snapshot.issue,
     key: store.key,
-    reload: store.reload,
-    readBackup: store.readBackup,
+    reload: () => { if (scope) store.reload(); },
+    readBackup: () => scope ? store.readBackup() : null,
   };
   return { data: snapshot.data, storage };
 }
 
-export function reloadLocalData() {
-  Object.values(stores).forEach((store) => store.reload());
-}
-
 export function useWatchlist() {
+  const { stores } = useContext(ScopeContext);
   const { data: list, storage } = useLocalData(stores.watchlist);
   return {
     list,
@@ -67,6 +105,7 @@ export function useWatchlist() {
 }
 
 export function usePortfolio() {
+  const { stores } = useContext(ScopeContext);
   const { data: items, storage } = useLocalData(stores.portfolio);
   return {
     items,
@@ -78,6 +117,7 @@ export function usePortfolio() {
 }
 
 export function useAlarms() {
+  const { stores } = useContext(ScopeContext);
   const { data: alarms, storage } = useLocalData(stores.alarms);
   return {
     alarms,
@@ -90,6 +130,7 @@ export function useAlarms() {
 }
 
 export function useAlarmHistory() {
+  const { stores } = useContext(ScopeContext);
   const { data: entries, storage } = useLocalData(stores.alarmHistory);
   return {
     entries,

@@ -22,10 +22,10 @@ import {
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { LocalDataNotice, LocalStorageLocation } from "@/components/LocalDataNotice";
-import { clearAppCache, clearAppData } from "@/lib/local-data";
+import { clearAppCache, clearAppData, DATA_KEYS, type LocalDataGroup } from "@/lib/local-data";
 import { exportLocalRecords, usePreferences } from "@/lib/preferences";
 import {
-  reloadLocalData,
+  useLocalDataControls,
   useAlarmHistory,
   useAlarms,
   usePortfolio,
@@ -283,11 +283,13 @@ function DataSettings() {
   const portfolio = usePortfolio();
   const alarms = useAlarms();
   const history = useAlarmHistory();
-  const queryClient = useQueryClient();
+  const controls = useLocalDataControls();
   const [busy, setBusy] = useState(false);
-  const download = () => {
+  const [legacyGroup, setLegacyGroup] = useState<LocalDataGroup>("portfolio");
+  const download = (legacy = false) => {
+    if (!controls.scope) return;
     try {
-      const content = exportLocalRecords(localStorage);
+      const content = exportLocalRecords(localStorage, legacy ? undefined : controls.scope);
       const url = URL.createObjectURL(
         new Blob([JSON.stringify(content, null, 2)], {
           type: "application/json",
@@ -295,7 +297,7 @@ function DataSettings() {
       );
       const link = document.createElement("a");
       link.href = url;
-      link.download = `stockbear-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+      link.download = `stockbear-${legacy ? "eski-kayitlar" : "yedek"}-${new Date().toISOString().slice(0, 10)}.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast.success("Yedek dosyası hazırlandı.");
@@ -304,23 +306,23 @@ function DataSettings() {
     }
   };
   const reset = () => {
+    if (!controls.scope) return;
     if (
       !window.confirm(
-        "Bu tarayıcıdaki portföy, takip listesi, alarmlar ve alarm geçmişi silinecek. Takip listesi varsayılanlara dönecek. Hesabın ve görünüm tercihlerin korunacak. Önce yedek almanı öneririz. Devam edilsin mi?",
+        "Açık kullanıcı kapsamındaki portföy, takip listesi, alarmlar ve alarm geçmişi silinecek. Devam edilsin mi?",
       )
     )
       return;
     setBusy(true);
     try {
-      clearAppData(localStorage);
-      queryClient.removeQueries({ type: "inactive" });
+      clearAppData(localStorage, controls.scope);
       toast.success("Yerel kayıtlar sıfırlandı.");
     } catch {
       toast.error(
         "Kayıtların tamamı sıfırlanamadı. Mevcut veriler yeniden okunuyor.",
       );
     } finally {
-      reloadLocalData();
+      controls.reload();
       setBusy(false);
     }
   };
@@ -374,11 +376,31 @@ function DataSettings() {
             oturum anahtarların yedeğe dahil edilmez. Otomatik geri yükleme
             henüz sunulmuyor.
           </p>
-          <button className={buttonClass} onClick={download}>
+          <button className={buttonClass} disabled={!controls.scope} onClick={() => download()}>
             <Download className="w-4 h-4" />
             Yedeği indir
           </button>
         </div>
+        <details className="rounded-xl border border-border p-4 text-sm">
+          <summary className="cursor-pointer font-semibold">Eski, sahipsiz kayıtlar</summary>
+          <p className="my-3 text-xs text-muted-foreground">
+            Önceki sürümün kayıtlarını yedekleyebilir veya yalnızca sana ait olduğunu doğruladığın bir kayıt grubunu
+            {controls.scope === "guest" ? " misafir alanına" : " açık hesabın alanına"} kopyalayabilirsin. Kaynak kayıtlar korunur.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className={secondaryClass} disabled={!controls.scope} onClick={() => download(true)}>Eski kayıtların yedeğini indir</button>
+            <select value={legacyGroup} aria-label="Eski kayıt grubu" className="rounded-lg border border-border bg-secondary p-2" onChange={(event) => setLegacyGroup(event.target.value as LocalDataGroup)}>
+              {Object.keys(DATA_KEYS).map((group) => <option key={group} value={group}>
+                {{ portfolio: "Portföy", watchlist: "Takip listesi", alarms: "Alarmlar", alarmHistory: "Alarm geçmişi" }[group]}
+              </option>)}
+            </select>
+            <button type="button" className={secondaryClass} disabled={!controls.scope} onClick={() => {
+              if (!window.confirm("Bu kayıt grubunun sana ait olduğunu ve açık kapsama kopyalamak istediğini onaylıyor musun?")) return;
+              if (controls.copyLegacy(legacyGroup)) toast.success("Eski kayıtlar kopyalandı.");
+              else toast.error("Kopyalama yapılamadı. Kaynak eksik veya geçersiz olabilir ya da hedef grupta kayıt bulunuyor.");
+            }}>Seçili grubu kopyala</button>
+          </div>
+        </details>
       </SettingsCard>
       <section className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5">
         <h2 className="font-semibold text-sm">Yerel kayıtları sıfırla</h2>
@@ -388,7 +410,7 @@ function DataSettings() {
         </p>
         <button
           className={`${secondaryClass} border-destructive/30 text-destructive`}
-          disabled={busy}
+          disabled={busy || !controls.scope}
           onClick={reset}
         >
           <Trash2 className="w-4 h-4" />

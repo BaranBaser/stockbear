@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getAuthClient, authErrorMessage } from "./auth-client";
 
-export function useAuth() {
+function useAuthSession(enabled = true) {
   const [state, setState] = useState<{
     user: User | null;
     loading: boolean;
@@ -10,6 +10,7 @@ export function useAuth() {
     error: string | null;
   }>({ user: null, loading: true, recovery: false, error: null });
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     let revision = 0;
     try {
@@ -18,6 +19,7 @@ export function useAuth() {
         setState({ user: null, loading: false, recovery: false, error: null });
         return;
       }
+      const initialRevision = revision;
       const {
         data: { subscription },
       } = client.auth.onAuthStateChange((event, session) => {
@@ -40,7 +42,6 @@ export function useAuth() {
           error: null,
         });
       });
-      const initialRevision = revision;
       void client.auth
         .getSession()
         .then(({ data, error }) => {
@@ -53,7 +54,7 @@ export function useAuth() {
           });
         })
         .catch((error) => {
-          if (active)
+          if (active && revision === initialRevision)
             setState((previous) => ({
               ...previous,
               loading: false,
@@ -72,7 +73,7 @@ export function useAuth() {
         error: authErrorMessage(error),
       });
     }
-  }, []);
+  }, [enabled]);
   return {
     ...state,
     finishRecovery: () => {
@@ -84,6 +85,18 @@ export function useAuth() {
       setState((previous) => ({ ...previous, recovery: false }));
     },
   };
+}
+
+const AuthContext = createContext<ReturnType<typeof useAuthSession> | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  return createElement(AuthContext.Provider, { value: useAuthSession() }, children);
+}
+
+export function useAuth() {
+  const shared = useContext(AuthContext);
+  const standalone = useAuthSession(shared === null);
+  return shared ?? standalone;
 }
 
 function recovering() {

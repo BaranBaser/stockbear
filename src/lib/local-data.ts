@@ -8,6 +8,15 @@ export const DATA_KEYS = {
   alarmHistory: "stockbear.alarmHistory",
 } as const;
 
+export type LocalDataGroup = keyof typeof DATA_KEYS;
+export type LocalDataScope = "guest" | `user.${string}`;
+
+export const accountDataScope = (userId: string | undefined): LocalDataScope =>
+  userId ? `user.${encodeURIComponent(userId).replaceAll(".", "%2E")}` : "guest";
+
+export const scopedDataKey = (group: LocalDataGroup, scope: LocalDataScope) =>
+  `stockbear.${scope}.${group}`;
+
 const symbol = z
   .string()
   .trim()
@@ -149,6 +158,22 @@ export function createStore<T>(
     update,
     reload,
     save: (value: T) => update(() => value),
+    copyLegacy: (legacyKey: string) => {
+      // Check before parsing and again at write time via a fresh read. Never
+      // merge into a collection with a persisted value.
+      try {
+        const storage = access();
+        const raw = storage.getItem(legacyKey);
+        if (legacyKey === key || raw === null || storage.getItem(key) !== null) return false;
+        const next = schema.parse(JSON.parse(raw));
+        if (storage.getItem(key) !== null) return false;
+        storage.setItem(key, JSON.stringify(next));
+        reload();
+        return true;
+      } catch {
+        return false;
+      }
+    },
     getSnapshot: () => {
       if (!snapshot.ready) read();
       return snapshot;
@@ -193,9 +218,11 @@ const newId = () =>
 export function createLocalDataStores(
   access: StorageAccess,
   events?: StorageEvents,
+  scope?: LocalDataScope,
 ) {
+  const key = (group: LocalDataGroup) => scope ? scopedDataKey(group, scope) : DATA_KEYS[group];
   const watchlist = createStore(
-    DATA_KEYS.watchlist,
+    key("watchlist"),
     z.array(symbol).transform((values) => [...new Set(values)]),
     [] as string[],
     ["THYAO", "ASELS", "AKBNK"],
@@ -203,7 +230,7 @@ export function createLocalDataStores(
     events,
   );
   const portfolio = createStore(
-    DATA_KEYS.portfolio,
+    key("portfolio"),
     z
       .array(position)
       .refine(
@@ -216,7 +243,7 @@ export function createLocalDataStores(
     events,
   );
   const alarms = createStore(
-    DATA_KEYS.alarms,
+    key("alarms"),
     z
       .array(alarm)
       .refine(
@@ -228,7 +255,7 @@ export function createLocalDataStores(
     events,
   );
   const alarmHistory = createStore(
-    DATA_KEYS.alarmHistory,
+    key("alarmHistory"),
     z.array(historyEntry),
     [] as AlarmHistoryEntry[],
     [],
@@ -361,10 +388,12 @@ export function clearAppCache(
 
 export function clearAppData(
   storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem">,
+  scope?: LocalDataScope,
 ) {
-  const keys = Object.values(DATA_KEYS).filter(
+  const groups = Object.keys(DATA_KEYS) as LocalDataGroup[];
+  const keys = groups.map((group) => scope ? scopedDataKey(group, scope) : DATA_KEYS[group]).filter(
     (key) => storage.getItem(key) !== null,
   );
   keys.forEach((key) => storage.removeItem(key));
-  return keys.length + clearAppCache(storage);
+  return keys.length + (scope ? 0 : clearAppCache(storage));
 }
