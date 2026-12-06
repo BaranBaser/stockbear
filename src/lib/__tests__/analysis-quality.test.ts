@@ -4,6 +4,7 @@ import {
   calcRSI,
   calcOBV,
   calcVWAP,
+  classifyTechnicalTrend,
   calcVolatility,
   runAIEngine,
   runSimpleTechnicalEngine,
@@ -22,6 +23,16 @@ const candles = (count = 80) =>
   });
 
 describe("analysis data quality", () => {
+  it("keeps trend thresholds symmetric and flat MACD neutral", async () => {
+    expect(classifyTechnicalTrend(99, 100)).toBe("DÜŞEN");
+    expect(classifyTechnicalTrend(101, 100)).toBe("YÜKSELEN");
+    expect(classifyTechnicalTrend(100.1, 100)).toBe("YATAY");
+    const result = await runAIEngine(candles().map((c) => ({ ...c, close: 100, high: 100, low: 100 })), "TEST");
+    expect(result.contributions.find(({ indicator }) => indicator === "MACD")?.points).toBe(0);
+    expect(result.rawScore).toBe(50 + result.contributions.reduce((sum, item) => sum + item.points, 0));
+    expect(result.rawDecision).toBe("BEKLE");
+    expect(result.decision).toBe("BEKLE");
+  });
   it("keeps price analysis available while reporting missing volume indicators", async () => {
     const missingVolume = candles().map((c) => ({ ...c, volume: null }));
     const result = await runAIEngine(missingVolume, "TEST");

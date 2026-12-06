@@ -289,6 +289,20 @@ export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kron
         currency={analysis.currency}
       />
 
+      <details className="rounded-xl border border-border bg-card p-4 text-sm">
+        <summary className="cursor-pointer font-semibold">Karar nasıl oluştu?</summary>
+        <p className="my-3">Ham skor {analysis.rawScore} · Ham karar {analysis.rawDecision} · Nihai karar {analysis.decision}</p>
+        <ul className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
+          {analysis.contributions.map(({ indicator, points }) => (
+            <li key={indicator}>{indicator} · {points > 0 ? "+" : ""}{points}</li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-muted-foreground">
+          {analysis.riskRules.length ? analysis.riskRules.join(" ") : "Kararı değiştiren risk kuralı yok."}
+          {" "}Bu eşikler kural tabanlıdır.
+        </p>
+      </details>
+
       {/* Advanced Indicators Row */}
       <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
         <div className="flex items-center gap-2 mb-4">

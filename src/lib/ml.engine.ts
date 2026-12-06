@@ -43,6 +43,9 @@ export interface EngineResult {
   decision: "AL" | "SAT" | "BEKLE";
   signalScore: number;
   rawScore: number;
+  rawDecision: EngineResult["decision"];
+  contributions: { indicator: string; points: number }[];
+  riskRules: string[];
   currentPrice: number;
   volatility: number;
   trend: "YÜKSELEN" | "DÜŞEN" | "YATAY";
@@ -80,6 +83,15 @@ export interface SimpleTechnicalResult {
   currentPrice: number;
 }
 
+export function classifyTechnicalTrend(sma20: number, sma50: number): EngineResult["trend"] {
+  const spread = (sma20 - sma50) / sma50;
+  return spread > 0.005 ? "YÜKSELEN" : spread < -0.005 ? "DÜŞEN" : "YATAY";
+}
+
+function decisionForScore(score: number): EngineResult["decision"] {
+  return score >= 60 ? "AL" : score <= 40 ? "SAT" : "BEKLE";
+}
+
 // ─── Volatility (canonical) ──────────────────────────────────────────────────
 
 /** Compute annualized volatility from daily closes (%). */
@@ -112,9 +124,10 @@ export function calcEMA(closes: number[], period: number): number {
   return ema;
 }
 
-/** RSI using Wilder's exponential smoothing */
-export function calcRSI(closes: number[], period = 14): number {
-  if (closes.length < period + 1) return 50;
+/** Wilder RSI aligned with input closes. No result until the seed window is complete. */
+export function calcRSISeries(closes: number[], period = 14): (number | null)[] {
+  const series = Array<number | null>(closes.length).fill(null);
+  if (!Number.isInteger(period) || period < 1 || closes.length <= period) return series;
   let avgGain = 0;
   let avgLoss = 0;
   for (let i = 1; i <= period; i++) {
@@ -123,16 +136,19 @@ export function calcRSI(closes: number[], period = 14): number {
   }
   avgGain /= period;
   avgLoss /= period;
-  for (let i = period + 1; i < closes.length; i++) {
-    const diff = closes[i] - closes[i - 1];
-    const gain = diff > 0 ? diff : 0;
-    const loss = diff < 0 ? -diff : 0;
-    avgGain = (avgGain * (period - 1) + gain) / period;
-    avgLoss = (avgLoss * (period - 1) + loss) / period;
+  for (let i = period; i < closes.length; i++) {
+    if (i > period) {
+      const diff = closes[i] - closes[i - 1];
+      avgGain = (avgGain * (period - 1) + Math.max(0, diff)) / period;
+      avgLoss = (avgLoss * (period - 1) + Math.max(0, -diff)) / period;
+    }
+    series[i] = avgLoss === 0 ? (avgGain === 0 ? 50 : 100) : 100 - 100 / (1 + avgGain / avgLoss);
   }
-  if (avgLoss === 0) return avgGain === 0 ? 50 : 100;
-  const rs = avgGain / avgLoss;
-  return 100 - (100 / (1 + rs));
+  return series;
+}
+
+export function calcRSI(closes: number[], period = 14): number | null {
+  return calcRSISeries(closes, period).at(-1) ?? null;
 }
 
 /** Bollinger Bands */
@@ -612,6 +628,7 @@ export async function runAIEngine(
 
   // Core indicators
   const rsi = calcRSI(closes, 14);
+  if (rsi === null) throw new Error("RSI için yeterli veri yok.");
   const sma20 = calcSMA(closes, 20);
   const sma50 = calcSMA(closes, 50);
   const macdResult = calcMACD(closes);
@@ -625,7 +642,7 @@ export async function runAIEngine(
   const regime = detectRegime(closes, volatility);
 
   // Trend
-  const trend: "YÜKSELEN" | "DÜŞEN" | "YATAY" = sma20 > sma50 ? "YÜKSELEN" : sma20 < sma50 * 0.95 ? "DÜŞEN" : "YATAY";
+  const trend = classifyTechnicalTrend(sma20, sma50);
 
   // Support / resistance
   const { supports, resistances } = findSupportResistance(closes);
@@ -635,62 +652,29 @@ export async function runAIEngine(
   const basePredictions = await Promise.all(horizons.map((h) => calculateEnsemblePrediction(closes, h)));
   const predictions = basePredictions;
 
-  // ── Scoring ──────────────────────────────────────────────────────────────
-  let score = 50;
-
-  // RSI
-  if (rsi < 30) score += 15;
-  else if (rsi > 70) score -= 15;
-
-  // MACD
-  if (macdResult.macd > macdResult.signal) score += 10;
-  else score -= 10;
-
-  // Trend
-  if (trend === "YÜKSELEN") score += 10;
-  if (trend === "DÜŞEN") score -= 10;
-
-  // 20-day prediction
-  const pred20 = predictions.reduce((best, p) => {
-    const diff = Math.abs(p.horizonDays - 20);
-    return diff < Math.abs(best.horizonDays - 20) ? p : best;
-  }, predictions[0]);
-  if (pred20) {
-    if (pred20.expectedReturnPercent > 3) score += 15;
-    else if (pred20.expectedReturnPercent < -3) score -= 15;
-    if (pred20.mape !== null && pred20.mape > 10) {
-      score = score > 50 ? score - 10 : score + 10;
-    }
+  const direction = trend === "YÜKSELEN" ? 1 : trend === "DÜŞEN" ? -1 : 0;
+  const pred20 = predictions.find(({ horizonDays }) => horizonDays === 20);
+  const expectedReturn = pred20?.expectedReturnPercent;
+  const recentObv = calcOBV(closes.slice(-11), volumes.slice(-11));
+  const contributions = [
+    { indicator: "RSI", points: rsi < 30 ? 15 : rsi > 70 ? -15 : 0 },
+    { indicator: "MACD", points: macdResult.macd > macdResult.signal ? 10 : macdResult.macd < macdResult.signal ? -10 : 0 },
+    { indicator: "SMA 20 / SMA 50", points: 10 * direction },
+    { indicator: "20 seans projeksiyonu", points: expectedReturn === undefined ? 0 : expectedReturn > 3 ? 15 : expectedReturn < -3 ? -15 : 0 },
+    { indicator: "Stochastic", points: stochastic.k < 20 && stochastic.d < 20 ? 10 : stochastic.k > 80 && stochastic.d > 80 ? -10 : 0 },
+    { indicator: "ADX", points: adx > 25 ? 5 * direction : 0 },
+    { indicator: "CCI", points: cci < -100 ? 5 : cci > 100 ? -5 : 0 },
+    { indicator: "OBV değişimi (10 seans)", points: recentObv === null || Math.sign(recentObv) !== direction ? 0 : 5 * direction },
+  ];
+  const score = contributions.reduce((sum, item) => sum + item.points, 50);
+  const rawDecision = decisionForScore(score);
+  const riskRules = [];
+  if (rawDecision !== "BEKLE") {
+    if (volatility > 25) riskRules.push("Yıllık volatilite %25 üzerinde.");
+    if (pred20?.mape !== null && pred20?.mape !== undefined && pred20.mape > 10) riskRules.push("20 seans tahmininin ölçülen ortalama mutlak yüzde hatası %10 üzerinde.");
+    if (regime === "RANGING" && Math.abs(score - 50) < 15) riskRules.push("Yatay rejimde teknik skor eşik değerine yakın.");
   }
-
-  // Stochastic
-  if (stochastic.k < 20 && stochastic.d < 20) score += 10;
-  if (stochastic.k > 80 && stochastic.d > 80) score -= 10;
-
-  // ADX (trend strength amplifier)
-  if (adx > 25 && trend === "YÜKSELEN") score += 5;
-  if (adx > 25 && trend === "DÜŞEN") score -= 5;
-
-  // CCI
-  if (cci < -100) score += 5;
-  if (cci > 100) score -= 5;
-
-  // Volume confirmation
-  if (obv !== null && obv > 0 && trend === "YÜKSELEN") score += 5;
-  if (obv !== null && obv < 0 && trend === "DÜŞEN") score -= 5;
-
-  if (regime === "RANGING" && score >= 60) score -= 5;
-
-  // ── Decision ─────────────────────────────────────────────────────────────
-  let decision: "AL" | "SAT" | "BEKLE" = "BEKLE";
-  if (score >= 60) decision = "AL";
-  else if (score <= 40) decision = "SAT";
-
-  // Regime adjustments
-  if (regime === "HIGH_VOLATILITY" && decision === "AL") decision = "BEKLE";
-
-  // Safety: high volatility overrides
-  if (decision === "AL" && volatility > 25) decision = "BEKLE";
+  const decision = riskRules.length ? "BEKLE" as const : rawDecision;
 
   const signalScore = Math.max(0, Math.min(100, score));
 
@@ -701,6 +685,9 @@ export async function runAIEngine(
     signalScore,
     currency,
     rawScore: score,
+    rawDecision,
+    contributions,
+    riskRules,
     currentPrice,
     volatility,
     trend,
@@ -741,6 +728,7 @@ export function runSimpleTechnicalEngine(
   const lows = history.map((h) => h.low);
 
   const rsi = calcRSI(closes, 14);
+  if (rsi === null) throw new Error("RSI için yeterli veri yok.");
   const sma20 = calcSMA(closes, 20);
   const sma50 = calcSMA(closes, 50);
   const macdResult = calcMACD(closes);
@@ -748,7 +736,7 @@ export function runSimpleTechnicalEngine(
   const adx = calcADX(closes, highs, lows, 14);
   const volatility = calcVolatility(closes);
 
-  const trend: "YÜKSELEN" | "DÜŞEN" | "YATAY" = sma20 > sma50 ? "YÜKSELEN" : sma20 < sma50 * 0.95 ? "DÜŞEN" : "YATAY";
+  const trend = classifyTechnicalTrend(sma20, sma50);
 
   let score = 50;
 
@@ -758,7 +746,7 @@ export function runSimpleTechnicalEngine(
 
   // MACD
   if (macdResult.macd > macdResult.signal) score += 10;
-  else score -= 10;
+  else if (macdResult.macd < macdResult.signal) score -= 10;
 
   // Trend
   if (trend === "YÜKSELEN") score += 10;
@@ -776,11 +764,7 @@ export function runSimpleTechnicalEngine(
   if (adx > 25 && trend === "YÜKSELEN") score += 5;
   if (adx > 25 && trend === "DÜŞEN") score -= 5;
 
-  let decision: "AL" | "SAT" | "BEKLE" = "BEKLE";
-  if (score >= 60) decision = "AL";
-  else if (score <= 40) decision = "SAT";
-
-  if (decision === "AL" && volatility > 25) decision = "BEKLE";
+  const decision = volatility > 25 ? "BEKLE" : decisionForScore(score);
 
   return { decision, rawScore: score, currentPrice };
 }

@@ -84,8 +84,8 @@ describe("calcRSI", () => {
     expect(rsi).toBeLessThan(50);
   });
 
-  it("yeterli veri yoksa 50 döndürür", () => {
-    expect(calcRSI([10, 11, 12])).toBe(50);
+  it("yeterli veri yoksa nötr RSI üretmez", () => {
+    expect(calcRSI([10, 11, 12])).toBeNull();
   });
 });
 

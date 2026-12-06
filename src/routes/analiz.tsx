@@ -15,7 +15,7 @@ import { TrendingUp, TrendingDown, Star, RefreshCw, BarChart3, Activity, Clock, 
 import { useWatchlist } from "@/lib/storage";
 import { z } from "zod";
 import { useMemo, useState } from "react";
-import { calcRSI, calcSMA, calcEMA, calcBollinger, calcMACD, findSupportResistance, calcStochastic, calcADX, calcCCI, calcATR, calcOBV, calcVWAP, calcVolatility, detectRegime } from "@/lib/ml.engine";
+import { calcRSI, calcSMA, calcEMA, calcBollinger, calcMACD, findSupportResistance, calcStochastic, calcADX, calcCCI, calcATR, calcOBV, calcVWAP, calcVolatility, detectRegime, classifyTechnicalTrend } from "@/lib/ml.engine";
 import { AiAnalysisResult } from "@/components/AiAnalysisResult";
 
 export const Route = createFileRoute("/analiz")({
@@ -138,10 +138,10 @@ function AnalizPage() {
     const regime = detectRegime(closes, volatility);
 
     // Sinyal hesaplama
-    const rsiSignal = rsi < 30 ? "AL" : rsi > 70 ? "SAT" : "NÖTR";
-    const macdSignal = macd.hist > 0 ? "AL" : "SAT";
+    const rsiSignal = rsi === null ? "VERİ YOK" : rsi < 30 ? "AL" : rsi > 70 ? "SAT" : "NÖTR";
+    const macdSignal = macd.hist > 0 ? "AL" : macd.hist < 0 ? "SAT" : "NÖTR";
     const bollingerSignal = price < bollinger.lower ? "AL" : price > bollinger.upper ? "SAT" : "NÖTR";
-    const trendSignal = sma20 > sma50 ? "YÜKSELEN" : "DÜŞEN";
+    const trendSignal = closes.length >= 50 ? classifyTechnicalTrend(sma20, sma50) : "VERİ YOK";
     const stochasticSignal = stochastic.k < 20 ? "AL" : stochastic.k > 80 ? "SAT" : "NÖTR";
     const adxSignal = adx > 25 ? "GÜÇLÜ TREND" : "ZAYIF";
     const cciSignal = cci < -100 ? "AL" : cci > 100 ? "SAT" : "NÖTR";
@@ -150,7 +150,7 @@ function AnalizPage() {
     const signals = [rsiSignal, macdSignal, bollingerSignal, stochasticSignal, cciSignal];
     const alCount = signals.filter((s) => s === "AL").length;
     const satCount = signals.filter((s) => s === "SAT").length;
-    const overallSignal = alCount > satCount ? "AL" : satCount > alCount ? "SAT" : "NÖTR";
+    const overallSignal = closes.length < 50 ? "VERİ YOK" : alCount > satCount ? "AL" : satCount > alCount ? "SAT" : "NÖTR";
 
     return {
       rsi, macd, bollinger, sma20, sma50, ema12, ema26,
@@ -325,10 +325,10 @@ function AnalizPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {[
-                  { name: "RSI (14)", value: technicals.rsi.toFixed(1), signal: technicals.rsiSignal },
+                  { name: "RSI (14)", value: technicals.rsi?.toFixed(1) ?? "—", signal: technicals.rsiSignal },
                   { name: "MACD", value: technicals.macd.hist > 0 ? `+${technicals.macd.hist.toFixed(2)}` : technicals.macd.hist.toFixed(2), signal: technicals.macdSignal },
                   { name: "Bollinger", value: stock.price < technicals.bollinger.lower ? "Alt Bant" : stock.price > technicals.bollinger.upper ? "Üst Bant" : "Orta", signal: technicals.bollingerSignal },
-                  { name: "Trend (SMA)", value: technicals.trendSignal, signal: technicals.sma20 > technicals.sma50 ? "AL" : "SAT" },
+                  { name: "Trend (SMA)", value: technicals.trendSignal, signal: technicals.trendSignal === "YÜKSELEN" ? "AL" : technicals.trendSignal === "DÜŞEN" ? "SAT" : "NÖTR" },
                   { name: "SMA 20", value: `${technicals.sma20.toFixed(2)} TL`, signal: stock.price > technicals.sma20 ? "Üzerinde" : "Altında" },
                   { name: "SMA 50", value: `${technicals.sma50.toFixed(2)} TL`, signal: stock.price > technicals.sma50 ? "Üzerinde" : "Altında" },
                   { name: "Stochastic %K", value: technicals.stochastic.k.toFixed(1), signal: technicals.stochasticSignal },
