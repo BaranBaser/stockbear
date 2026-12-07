@@ -105,7 +105,7 @@ npm run build
 npm run smoke
 ```
 
-Bu fazda test, tip kontrolü, lint, audit, build ve smoke geçti. Tarayıcıda Nasdaq ve metal taraması, gümüş ve Bitcoin AI sonucu, AAPL, altın ve THYAO mum grafiği doğrulandı. Güncel sayılar ve doğrulama kanıtları [Belgeler](#belgeler) bölümündeki `TEST_EVIDENCE.md` ve `BROWSER_VERIFICATION.md` dosyalarındadır.
+V6 katalog fazı (Aralık 2026) için test, tip kontrolü, lint, audit, build ve smoke geçti. Tarayıcıda Nasdaq ve metal taraması, gümüş ve Bitcoin AI sonucu, AAPL, altın ve THYAO mum grafiği doğrulandı. Güncel sayılar ve doğrulama kanıtları [Belgeler](#belgeler) bölümündeki `TEST_EVIDENCE.md` ve `BROWSER_VERIFICATION.md` dosyalarındadır.
 
 ## Belgeler
 
@@ -130,7 +130,7 @@ Depo herkese açıktır. Açık kaynak lisansı ilan edilmemiştir. Piyasa veris
 
 - **Katalog kapsamı:** BIST’in resmî tam evreni, NYSE ve NYSE American, geniş TEFAS, Eurobond ve kripto kapsamı doğrulanmadı. Katalogdaki tüm araçlar fiyat, alarm, grafik veya AI desteği anlamına gelmiyor.
 - **Fiyat ve tarih:** TCD, katalogdaki Eurobond ve ECB döviz çiftleri için bağlı doğrulanmış günlük geçmiş yok. Metal vadeli serisinden gram/TL veya spot fiyat türetilmiyor. Eurobond temiz/kirli fiyatı, YTM, duration ve spread sistemi açık. LuxSE tarihsel dağıtımının lisans şartları var. [LuxSE tarihsel veri](https://www.luxse.com/market-data-services/market-data-products/historical-data)
-- **Tam özellik eşitliği:** BIST dışı gelişmiş Analiz ekranı, geniş Screener, fiyat alarmı, portföy muhasebesi, rapor, gerçek alım-satım pratiği, Kronos ve backtest kapsamları tamamlanmadı. Teknik Grafik’te ayrı MACD, ATR ve destek/direnç katmanları bu fazda eklenmedi.
+- **Tam özellik eşitliği:** BIST dışı gelişmiş Analiz ekranı, geniş Screener, fiyat alarmı, portföy muhasebesi, rapor, gerçek alım-satım pratiği, Kronos ve backtest kapsamları tamamlanmadı. V6 katalog fazı (Aralık 2026) kapsamında Teknik Grafik’te ayrı MACD, ATR ve destek/direnç katmanları bulunmuyor.
 - **Ölçüm ve performans:** Katalogdaki tüm varlıklarda fiyat sağlanabilirliği ölçülmedi. Tarama sınırları süreç içi. Dağıtık rate limiting, sağlayıcı yedeği, kesin seans kapanış takvimi ve panel kapandıktan sonra tarama devamı açık.
 - **Kullanıcı verisi:** Bulut eşitleme, iki gerçek Supabase hesabıyla uçtan uca kabul testi, otomatik yedek geri yükleme ve eşzamanlı sekme yazım garantisi açık. Alarmlar yalnız ilgili sayfa açıkken kontrol edilir.
 - **Android, PWA ve çevrimdışı çalışma:** Bu dalda uygulama manifesti, aktif uygulama service worker kaydı veya TWA/Bubblewrap yapılandırması bulunmuyor. `public/sw.js` yalnızca eski worker kaydını kaldırır ve çevrimdışı önbellek sağlamaz. PWA + TWA + Bubblewrap, Android dağıtım hedefidir. Kurulum, çevrimdışı çalışma ve Android paketleme açık iş olarak izlenir.
