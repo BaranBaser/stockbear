@@ -59,7 +59,7 @@ PowerShell'de port ve adresi `$env:PORT='3000'; $env:HOST='127.0.0.1'` ile ayarl
 | Eurobond | 1 | LuxSE, `US900123DD96` |
 | **Toplam** | **5.417** | Aranabilir kimlik sayısı |
 
-Nasdaq listesi 4 Aralık 2026 tarihli. [Kaynak, filtreler ve dosya özeti](docs/stockbear-kapsam.md) · [Sağlayıcı kapsamı](docs/development/PROVIDER_COVERAGE.md)
+Nasdaq listesi 4 Aralık 2026 tarihli. Kaynak, filtreler ve dosya özeti [Belgeler](#belgeler) bölümünde listelenir.
 
 Metal kayıtları **USD/troy ons** olarak gösterilen vadeli serilerdir. Gram/TL, spot ve vadeli kontrat ayrı ürünlerdir. Bitcoin fiyat serisinin gösterilen sağlayıcısı Yahoo Finance'tır. Fiyat, mum veya referans kayıtlarının tamamı için piyasa kapsaması iddia edilmez.
 
@@ -82,7 +82,7 @@ Eksik hacim, gün içi aralık, 52 haftalık aralık ve sağlayıcıdan gelmeyen
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Yayınlanabilir istemci anahtarı |
 | `VITE_AUTH_EMAIL_READY` | Gerçek e-posta teslimi ve yönlendirmeler doğrulanınca `true`. Varsayılan `false`. |
 
-[.env.example](.env.example) şablondur. `VITE_` değişkenleri istemciye açıktır. Supabase servis rolü, gizli anahtar veya SMTP parolası için kullanılmaz. [Hesap kurulumu](AUTH_SETUP.md)
+`.env.example` kökteki yapılandırma şablonudur. `VITE_` değişkenleri istemciye açıktır. Supabase servis rolü, gizli anahtar veya SMTP parolası için kullanılmaz.
 
 Portföy, takip, alarmlar ve alarm geçmişi bu tarayıcıda misafir veya giriş yapılan hesap alanında saklanır. Hesap belirlenene kadar kayıtlar gösterilmez. Hesap değişince eski finansal sorgu önbelleği temizlenir. Bu yerel ayrım, cihazı yöneten kişiye veya aynı kaynağın JavaScript koduna karşı şifreli bir kasa sağlamaz.
 
@@ -93,7 +93,7 @@ Portföy, takip, alarmlar ve alarm geçmişi bu tarayıcıda misafir veya giriş
 - **UI ve sunucu:** React 19, TanStack Start/Router, Vite, Nitro, Tailwind CSS.
 - **Veri ve hesaplama:** `src/lib/asset-catalog*`, `asset-history.server.ts`, `catalog-signals.server.ts`, `market-feed.ts`, `ml.engine.ts`.
 - **Grafik, rapor ve depolama:** Lightweight Charts, Recharts, html2canvas, jsPDF, Supabase Auth, tarayıcı depolaması.
-- **Dağıtım:** GitHub Actions ve Vercel. Docker/Render alternatifleri [dağıtım belgesinde](DEPLOYMENT.md).
+- **Dağıtım:** GitHub Actions ve Vercel. Docker ve Render alternatifleri de bulunur.
 
 ```bash
 node scripts/check-secrets.mjs
@@ -106,6 +106,19 @@ npm run smoke
 ```
 
 Bu fazda 25 dosyada 162 otomatik test, tip kontrolü, lint, bağımlılık denetimi, build ve smoke geçti. Smoke testi 15 sayfayı, 48 statik dosyayı, sağlık uç noktalarını, 404’ü ve eski worker’ın kaldırılma betiğini denetledi. Tarayıcıda Nasdaq ve metal taraması, gümüş ve Bitcoin AI sonucu, AAPL, altın ve THYAO mum grafiği doğrulandı. [Test kanıtı](docs/development/TEST_EVIDENCE.md) · [Tarayıcı kanıtı](docs/development/BROWSER_VERIFICATION.md)
+
+## Belgeler
+
+| Konum | Belge ve amacı |
+| --- | --- |
+| Depo kökü | [`.env.example`](.env.example) ortam şablonu |
+| Depo kökü | [`AUTH_SETUP.md`](AUTH_SETUP.md) Supabase Auth ve e-posta kurulumu |
+| Depo kökü | [`DEPLOYMENT.md`](DEPLOYMENT.md) dağıtım yöntemleri ve tarihsel yayın notları |
+| `docs/` | [`stockbear-kapsam.md`](docs/stockbear-kapsam.md) katalog kaynağı, filtreler ve dosya özeti |
+| `docs/development/` | [`PROVIDER_COVERAGE.md`](docs/development/PROVIDER_COVERAGE.md) sağlayıcı ve fiyat kapsamı |
+| `docs/development/` | [`TASK_REGISTER.md`](docs/development/TASK_REGISTER.md) açık görevler ve kabul durumları |
+| `docs/development/` | [`TEST_EVIDENCE.md`](docs/development/TEST_EVIDENCE.md) tarihli otomatik test sonuçları |
+| `docs/development/` | [`BROWSER_VERIFICATION.md`](docs/development/BROWSER_VERIFICATION.md) tarayıcı doğrulaması |
 
 ## Yayın ve lisans
 
@@ -122,4 +135,4 @@ Depo herkese açıktır. Açık kaynak lisansı ilan edilmemiştir. Piyasa veris
 - **Kullanıcı verisi:** Bulut eşitleme, iki gerçek Supabase hesabıyla uçtan uca kabul testi, otomatik yedek geri yükleme ve eşzamanlı sekme yazım garantisi açık. Alarmlar yalnız ilgili sayfa açıkken kontrol edilir.
 - **Android, PWA ve çevrimdışı çalışma:** Bu dalda uygulama manifesti, aktif uygulama service worker kaydı veya TWA/Bubblewrap yapılandırması bulunmuyor. `public/sw.js` yalnızca eski worker kaydını kaldırır ve çevrimdışı önbellek sağlamaz. PWA + TWA + Bubblewrap, Android dağıtım hedefidir. Kurulum, çevrimdışı çalışma ve Android paketleme açık iş olarak izlenir.
 - **Beta ve yayın:** Çok sayfalı PDF yerleşimi açık. Önceki Netlify Preview derlemeyi tamamladı, dağıtım aşamasında başarısız oldu. Ayrıntılı hata satırı erişilebilir günlükte doğrulanamadı. Vercel Preview ve production ayrı ortamlardır. [Netlify kaydı](https://app.netlify.com/projects/eloquent-pixie-d61eb0/deploys/6b169fe93544c916f1300abe)
-- **Kalite takibi:** Kalan görevler ve doğrulama düzeyi [görev kaydında](docs/development/TASK_REGISTER.md). Ticari veri dağıtım hakları tüm kaynaklar için teyit edilmedi.
+- **Kalite takibi:** Kalan görevler ve doğrulama düzeyi `TASK_REGISTER.md` dosyasındadır. Ticari veri dağıtım hakları tüm kaynaklar için teyit edilmedi.
