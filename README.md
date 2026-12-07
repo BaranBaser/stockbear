@@ -74,6 +74,17 @@ Eksik hacim, gün içi aralık, 52 haftalık aralık ve sağlayıcıdan gelmeyen
 - **Geçmiş test ve Kronos.** Mevcut hisse akışında geçmiş test, her tahmin anında yalnız o tarihe kadar bilinen veriyi kullanır. İşlem maliyeti, kayma, vergi ve temettü dahil değildir. Kronos ayrı harici servistir. Dahili ensemble çalışması Kronos'a bağlı değildir.
 - **Tahmin yorumu.** Teknik puan başarı olasılığı değildir. Projeksiyon bantları sezgiseldir. Yeterli değerlendirme örneği olmayan ufuklarda hata puanı üretilemez. Sonuçlar yatırım tavsiyesi değildir.
 
+| Teknik Grafik katmanı veya tarama | İlk sonuç için en az geçerli mum |
+| --- | ---: |
+| SMA 20 | 20 |
+| SMA 50 | 50 |
+| EMA 12 | 12 |
+| Bollinger (20) | 20 |
+| Wilder RSI (14) | 15 (14 kapanış değişimi) |
+| Toplu teknik sinyal | 50 günlük mum |
+
+Tablo, Teknik Grafik katmanlarının çizime başladığı noktayı ve toplu taramanın kabul eşiğini gösterir.
+
 ## Hesap, gizlilik ve yerel kayıtlar
 
 | Değişken | Kullanım |
