@@ -10,7 +10,7 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-004 | Hisse listeleri arasındaki tutarsızlık | TESTED · 054bb62 |
 | SB-005 | Enstrüman kimliğini sembolden ayırma | TODO |
 | SB-006 | Resmî BIST kataloğunu tamamlamak | BLOCKED · resmî döküm ve bağımsız referans |
-| SB-007 | Nasdaq ve uluslararası varlık desteği | IN_PROGRESS · 33c415b, ce59219 ve PR #3 |
+| SB-007 | Nasdaq ve uluslararası varlık desteği | IN_PROGRESS · 99086c5, 2092a09. Sinyal ve mum grafiği bağlı; araç eşitliği açık. |
 | SB-008 | Portföy volatilitesinin yanlış hesaplanması | TESTED · f22386a |
 | SB-009 | RSI hesaplamasında sabit fiyat serisi hatası | TESTED · 0f54402 |
 | SB-010 | Teknik puanlama ve trend tespitindeki asimetri | TESTED · 9f9051c |
