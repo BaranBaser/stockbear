@@ -17,6 +17,7 @@ export type Asset = {
   market: string;
   currency: string | null;
   source: string;
+  /** Dated catalogue snapshot, separate from the provider's price time. */
   date: string | null;
   providerSymbol: string | null;
   status: "listed" | "unverified" | "reference";
@@ -24,6 +25,16 @@ export type Asset = {
   aliases: string[];
   isin?: string;
 };
+
+const dayMs = 86_400_000;
+export const catalogueSnapshotMaxAgeDays = 30;
+
+export function catalogueSnapshotStatus(date: string | null, now = Date.now()) {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "unknown";
+  const day = Date.parse(date);
+  if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== date || day > now) return "unknown";
+  return Math.floor((now - day) / dayMs) > catalogueSnapshotMaxAgeDays ? "stale" : "dated";
+}
 
 export function supportsCatalogAI(asset: Asset) {
   return asset.providerSymbol !== null && asset.currency !== null &&

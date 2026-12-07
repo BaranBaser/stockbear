@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { assetLabels, type AssetKind } from "@/lib/asset-catalog";
 import { readCatalogAsset } from "@/lib/asset-catalog.functions";
 import { useAssetSearch } from "@/hooks/use-asset-search";
+import { CatalogSnapshotDate } from "./CatalogSnapshotDate";
 
 export function AssetSearchResults({ query, selected }: { query: string; selected?: string }) {
   const [kind, setKind] = useState<AssetKind>();
@@ -32,7 +33,7 @@ export function AssetSearchResults({ query, selected }: { query: string; selecte
             <option key={key} value={key}>{label}{data && " (" + data.counts[key] + ")"}</option>,
           )}
         </select>
-        {data && <span className="text-xs text-muted-foreground">Nasdaq dizini: {data.nasdaqDate}</span>}
+        {data && <CatalogSnapshotDate date={data.nasdaqDate} label="Nasdaq dizini kaynak tarihi" />}
       </div>
       {selected && !asset && <p role="status">{detail.isPending ? "Ayrıntılar yükleniyor…" : "Varlık ayrıntıları alınamadı."}</p>}
       {asset && (
@@ -42,7 +43,7 @@ export function AssetSearchResults({ query, selected }: { query: string; selecte
           {asset.subtype && <p className="text-sm">{asset.subtype}</p>}
           <Link to="/simulasyon" search={{ asset: asset.id }} className="inline-block rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary">Simülasyon’da aç</Link>
           <a href={asset.source} target="_blank" rel="noreferrer" className="text-sm text-primary underline">Katalog kaynağı</a>
-          {asset.date && <span className="ml-2 text-xs text-muted-foreground">{asset.date}</span>}
+          <div><CatalogSnapshotDate date={asset.date} /></div>
         </article>
       )}
       {result.isError && <p role="alert">Katalog alınamadı.</p>}

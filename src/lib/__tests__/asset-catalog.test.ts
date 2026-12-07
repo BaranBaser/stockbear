@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getAsset, resolveAnalysisSymbol, searchAssets } from "../asset-catalog.server";
 import { shares } from "../catalog";
 import { BIST_SYMBOLS, normalizeBistSymbol } from "../instruments";
+import { catalogueSnapshotStatus } from "../asset-catalog";
 
 describe("yatırım aracı kataloğu", () => {
   it("eski BIST giriş noktalarını arama kataloğuyla aynı evrenden besler", () => {
@@ -37,6 +38,23 @@ describe("yatırım aracı kataloğu", () => {
     expect(searchAssets("TRMTCDWWWWW8", "fon").rows[0]?.symbol).toBe("TCD");
     expect(searchAssets("US900123DD96", "eurobond").rows[0]?.currency).toBe("USD");
     expect(searchAssets("bitcoin", "kripto").rows[0]?.symbol).toBe("BTC");
+  });
+
+  it("keeps dated Nasdaq snapshots and does not assign a date to undated reference records", () => {
+    const nasdaq = searchAssets("AAPL");
+    expect(nasdaq.rows[0]?.date).toBe(nasdaq.nasdaqDate);
+    for (const id of ["fon:TR:TRMTCDWWWWW8", "metal:COMEX:GC", "endeks:COMP", "doviz:ECB:EUR/TRY"]) {
+      expect(getAsset(id)?.date).toBeNull();
+    }
+  });
+
+  it("reports missing, future or invalid dates as unknown and warns for old snapshots", () => {
+    const clock = Date.parse("2026-12-07T12:00:00Z");
+    expect(catalogueSnapshotStatus(null, clock)).toBe("unknown");
+    expect(catalogueSnapshotStatus("2026-12-08", clock)).toBe("unknown");
+    expect(catalogueSnapshotStatus("2026-11-31", clock)).toBe("unknown");
+    expect(catalogueSnapshotStatus("2026-11-07", clock)).toBe("dated");
+    expect(catalogueSnapshotStatus("2026-11-06", clock)).toBe("stale");
   });
 
   it.each([

@@ -54,6 +54,7 @@ const bootstrap: Share[] = Object.entries(seed).map(([symbol, title]) => ({
 
 const { snapshot } = active as { snapshot: Snapshot | null };
 export const catalogDate = snapshot?.date ?? null;
+export const catalogSource = snapshot?.source ?? "https://www.kap.org.tr/";
 const catalog = snapshot?.shares ?? bootstrap;
 export const shares = catalog.filter(({ status }) => status !== "delisted");
 const byCode = new Map(shares.map((share) => [share.symbol, share]));

@@ -19,6 +19,7 @@ import { z } from "zod";
 import { useMemo, useState } from "react";
 import { calcRSI, calcSMA, calcEMA, calcBollinger, calcMACD, findSupportResistance, calcStochastic, calcADX, calcCCI, calcATR, calcOBV, calcVWAP, calcVolatility, detectRegime, classifyTechnicalTrend } from "@/lib/ml.engine";
 import { AiAnalysisResult } from "@/components/AiAnalysisResult";
+import { CatalogSnapshotDate } from "@/components/CatalogSnapshotDate";
 
 export const Route = createFileRoute("/analiz")({
   validateSearch: z.object({ symbol: z.string().max(120).optional(), asset: z.string().max(160).optional() }),
@@ -231,7 +232,10 @@ function AnalizPage({ asset }: { asset: Asset }) {
       {asset.providerSymbol
         ? <MarketDataStatus isLoading={loadingLive} isFetching={priceFetching} isError={priceError} hasData={!!liveStock} asOf={liveStock?.asOf} onRetry={() => refreshPrice()} />
         : <p role="status" className="text-sm text-muted-foreground">Bu katalog kaydına bağlı fiyat serisi yok.</p>}
-      <a href={asset.source} target="_blank" rel="noreferrer" className="text-sm underline">Katalog kaynağı</a>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <a href={asset.source} target="_blank" rel="noreferrer" className="text-sm underline">Katalog kaynağı</a>
+        <CatalogSnapshotDate date={asset.date} />
+      </div>
       {/* Hızlı seçim ve Arama */}
       <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between mb-4">
         <div className="flex flex-wrap gap-2 flex-1">
