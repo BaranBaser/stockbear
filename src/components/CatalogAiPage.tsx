@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "./AppShell";
 import { SharePicker } from "./SharePicker";
 import { AiAnalysisResult } from "./AiAnalysisResult";
+import { AiAnalysisTable } from "./AiAnalysisTable";
 import { useCatalogAsset } from "@/hooks/use-asset-search";
 import { analyzeCatalogAsset } from "@/lib/asset-catalog.functions";
 import { supportsCatalogAI, type Asset } from "@/lib/asset-catalog";
@@ -31,15 +32,17 @@ export function CatalogAiPage({ id, onSelect }: { id: string; onSelect: (asset: 
           if (started) void result.refetch();
           else setStarted(true);
         }}>Analizi başlat</button>
-        : <p role="status">Bu varlık için hisse ve BYF analiz yöntemi uygulanmıyor veya doğrulanmış fiyat eşlemesi yok.</p>}
+        : <p role="status">Bu varlık için desteklenen teknik yöntem veya doğrulanmış fiyat eşlemesi yok.</p>}
     </section> : <p role="status">{isPending ? "Varlık yükleniyor…" : "Katalog kaydı bulunamadı."}</p>}
     {(result.isError || data?.status === "unavailable") && <p role="alert">Yeterli geçerli günlük fiyat verisi alınamadı.</p>}
     {data?.status === "ready" && <p className="text-sm text-muted-foreground">
       {data.source} · {data.asOf.slice(0, 10)} · {data.samples} tamamlanmış günlük mum · {data.analysis.currency}.
+      {" "}Fiyat birimi: {data.unit ?? "—"}. Volatilite: yılda {data.sessionsPerYear} günlük gözlem varsayımı.
       Temettü ve kur etkisi hesaplanmaz. Tahminler işlem tavsiyesi değildir.
     </p>}
     {(result.isFetching || data?.status === "ready") && <AiAnalysisResult
       analysis={data?.status === "ready" ? data.analysis : null} isLoading={result.isFetching} shareCount={1}
     />}
+    <AiAnalysisTable />
   </AppShell>;
 }

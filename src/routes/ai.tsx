@@ -1,10 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
 import { CatalogAiPage } from "@/components/CatalogAiPage";
+import { AiAnalysisTable } from "@/components/AiAnalysisTable";
 import {
   fetchSingleAiAnalysis,
-  fetchTechnicalSignals,
   fetchStockHistory,
   fetchKronosPrediction,
 } from "@/lib/ai.functions";
@@ -215,20 +215,7 @@ function AIEnginePage() {
   const [shareCount, setShareCount] = useState(1);
   const [kronosDays, setKronosDays] = useState(14);
   const fetchAi = useServerFn(fetchSingleAiAnalysis);
-  const fetchTopAi = useServerFn(fetchTechnicalSignals);
   const fetchKronos = useServerFn(fetchKronosPrediction);
-
-  const {
-    data: topAiData,
-    isLoading: topLoading,
-    isError: topError,
-  } = useQuery({
-    queryKey: ["ai-top-analysis", 0],
-    queryFn: async () => {
-      return fetchTopAi();
-    },
-    staleTime: 5 * 60 * 1000,
-  });
 
   const {
     data: aiData,
@@ -288,94 +275,7 @@ function AIEnginePage() {
       />
 
       <div className="flex flex-col gap-6">
-        {/* TOP AI TABLE */}
-        <div className="bg-card border border-border p-5 rounded-xl shadow-sm">
-          <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-primary" /> AI Sinyal Fırsat
-            Tablosu
-          </h2>
-          <p className="text-xs text-muted-foreground mb-4">
-            BIST ve global sembollerin ilk sayfası teknik indikatörlerle
-            incelenir. Yalnızca AL veya SAT sonucu veren semboller listelenir;
-            sonuçlar deneysel teknik puanlardır.
-          </p>
-          {topAiData && (
-            <p className="text-xs text-muted-foreground">
-              Yalnızca ilk {topAiData.requestedCount} /{" "}
-              {topAiData.universeCount} sembol: {topAiData.loadedCount} gelen,{" "}
-              {topAiData.failedSymbols.length} başarısız,{" "}
-              {topAiData.skippedSymbols.length} atlanan. Diğer semboller{" "}
-              <Link to="/piyasa" className="underline">Piyasa Özeti içindeki sayfalı taramadan</Link>{" "}
-              incelenebilir.
-            </p>
-          )}
-          {topError && (
-            <p role="alert" className="text-destructive text-sm">
-              Sinyal verisi yenilenemedi. Önceki sonuçlar varsa güncel
-              olmayabilir.
-            </p>
-          )}
-          {topLoading ? (
-            <div className="text-muted-foreground animate-pulse text-sm">
-              İlk sayfadaki semboller taranıyor…
-            </div>
-          ) : !topAiData || topAiData.items.length === 0 ? (
-            <div className="text-muted-foreground text-sm">
-              Bu sayfada alınabilen verilerde AL veya SAT sinyali bulunamadı.
-            </div>
-          ) : (
-            <div className="overflow-x-auto max-h-[400px]">
-              <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 bg-card z-10 shadow-sm">
-                  <tr className="border-b border-border text-muted-foreground">
-                    <th className="pb-3 pr-4 font-semibold">Hisse</th>
-                    <th className="pb-3 pr-4 font-semibold">Durum</th>
-                    <th className="pb-3 pr-4 font-semibold">Teknik Puan</th>
-                    <th className="pb-3 pr-4 font-semibold text-right">
-                      Fiyat
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {topAiData?.items.map(
-                    (item: {
-                      symbol: string;
-                      currency: string;
-                      analysis: {
-                        decision: string;
-                        rawScore: number;
-                        currentPrice: number;
-                      };
-                    }) => (
-                      <tr
-                        key={item.symbol}
-                        className="border-b border-border/50 hover:bg-secondary/50 cursor-pointer transition-colors"
-                        onClick={() => setSelectedSymbol(item.symbol)}
-                      >
-                        <td className="py-3 pr-4 font-bold">{item.symbol}</td>
-                        <td className="py-3 pr-4 font-bold">
-                          <span
-                            className={`px-2 py-1 rounded text-xs ${item.analysis.decision === "AL" ? "bg-[color:var(--success)]/10 text-[color:var(--success)]" : "bg-destructive/10 text-destructive"}`}
-                          >
-                            {item.analysis.decision}
-                          </span>
-                        </td>
-                        <td className="py-3 pr-4">
-                          {item.analysis.rawScore.toFixed(0)} Puan
-                        </td>
-                        <td className="py-3 pr-4 text-right">
-                          {item.analysis.currentPrice.toFixed(2)}{" "}
-                          {item.currency}
-                        </td>
-                      </tr>
-                    ),
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
+        <AiAnalysisTable />
         {/* HİSSE SEÇİMİ VE ZAMAN DİLİMİ */}
         <div className="bg-card border border-border p-5 rounded-xl flex flex-col md:flex-row gap-6 md:items-end">
           <div className="flex-1">

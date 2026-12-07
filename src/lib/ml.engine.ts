@@ -83,6 +83,8 @@ export interface SimpleTechnicalResult {
   currentPrice: number;
 }
 
+type AnnualSessions = 252 | 365;
+
 export function classifyTechnicalTrend(sma20: number, sma50: number): EngineResult["trend"] {
   const spread = (sma20 - sma50) / sma50;
   return spread > 0.005 ? "YÜKSELEN" : spread < -0.005 ? "DÜŞEN" : "YATAY";
@@ -95,14 +97,14 @@ function decisionForScore(score: number): EngineResult["decision"] {
 // ─── Volatility (canonical) ──────────────────────────────────────────────────
 
 /** Compute annualized volatility from daily closes (%). */
-export function calcVolatility(closes: number[]): number {
+export function calcVolatility(closes: number[], sessionsPerYear: AnnualSessions = 252): number {
   if (closes.some(price => !Number.isFinite(price) || price <= 0)) throw new Error("Volatilite için geçerli fiyatlar gereklidir.");
   const prices = closes.slice(-61);
   if (prices.length < 3) return 0;
   const returns = prices.slice(1).map((price, i) => Math.log(price / prices[i]));
   const mean = returns.reduce((sum, r) => sum + r, 0) / returns.length;
   const variance = returns.reduce((sum, r) => sum + (r - mean) ** 2, 0) / (returns.length - 1);
-  return Math.sqrt(variance * 252) * 100;
+  return Math.sqrt(variance * sessionsPerYear) * 100;
 }
 
 // ─── Core Indicators ─────────────────────────────────────────────────────────
@@ -611,6 +613,7 @@ export async function runAIEngine(
   _symbol: string,
   dataCount: number = 252,
   currency: string = "—",
+  sessionsPerYear: AnnualSessions = 252,
 ): Promise<EngineResult> {
   if (!Number.isInteger(dataCount) || dataCount < 50 || dataCount > 1250) throw new Error("Veri sayısı 50–1250 arasında olmalıdır.");
   const slicedHistory = history.slice(-dataCount);
@@ -638,7 +641,7 @@ export async function runAIEngine(
   const obv = calcOBV(closes, volumes);
   const vwap = calcVWAP(closes, volumes, highs, lows);
   const atr = calcATR(closes, highs, lows, 14);
-  const volatility = calcVolatility(closes);
+  const volatility = calcVolatility(closes, sessionsPerYear);
   const regime = detectRegime(closes, volatility);
 
   // Trend
@@ -719,7 +722,8 @@ export async function runAIEngine(
 export function runSimpleTechnicalEngine(
   history: AnalysisCandle[],
   _symbol: string,
-): SimpleTechnicalResult {
+  sessionsPerYear: AnnualSessions = 252,
+): SimpleTechnicalResult & { rawDecision: SimpleTechnicalResult["decision"]; indicatorsCount: number } {
   validateAnalysisCandles(history);
   const closes = history.map((h) => h.close);
   const currentPrice = closes[closes.length - 1];
@@ -734,7 +738,7 @@ export function runSimpleTechnicalEngine(
   const macdResult = calcMACD(closes);
   const stochastic = calcStochastic(closes, highs, lows, 14, 3);
   const adx = calcADX(closes, highs, lows, 14);
-  const volatility = calcVolatility(closes);
+  const volatility = calcVolatility(closes, sessionsPerYear);
 
   const trend = classifyTechnicalTrend(sma20, sma50);
 
@@ -764,7 +768,8 @@ export function runSimpleTechnicalEngine(
   if (adx > 25 && trend === "YÜKSELEN") score += 5;
   if (adx > 25 && trend === "DÜŞEN") score -= 5;
 
-  const decision = volatility > 25 ? "BEKLE" : decisionForScore(score);
+  const rawDecision = decisionForScore(score);
+  const decision = volatility > 25 ? "BEKLE" : rawDecision;
 
-  return { decision, rawScore: score, currentPrice };
+  return { decision, rawDecision, rawScore: score, currentPrice, indicatorsCount: 5 };
 }

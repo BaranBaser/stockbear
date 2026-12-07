@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { assetKinds } from "./asset-catalog";
+import { assetKinds, assetPriceUnit, assetSessionsPerYear, supportsCatalogAI } from "./asset-catalog";
 
 export const searchAssetCatalog = createServerFn({ method: "GET" })
   .validator(z.object({
@@ -32,7 +32,6 @@ export const analyzeCatalogAsset = createServerFn({ method: "GET" })
   .validator(z.string().max(160))
   .handler(async ({ data: id }) => {
     const { getAsset } = await import("./asset-catalog.server");
-    const { supportsCatalogAI } = await import("./asset-catalog");
     const asset = getAsset(id);
     if (!asset || !supportsCatalogAI(asset)) return { status: "unsupported" } as const;
     const { loadAssetHistory } = await import("./asset-history.server");
@@ -40,8 +39,21 @@ export const analyzeCatalogAsset = createServerFn({ method: "GET" })
     if (history.status !== "ready" || history.points.length < 50) return { status: "unavailable" } as const;
     const { runAIEngine } = await import("./ml.engine");
     const points = history.points.slice(-252);
-    const analysis = await runAIEngine(points, asset.symbol, 252, history.currency);
-    return { status: "ready", analysis, source: history.source, samples: points.length, asOf: points.at(-1)!.date } as const;
+    const sessionsPerYear = assetSessionsPerYear(asset);
+    const analysis = await runAIEngine(points, asset.symbol, 252, history.currency, sessionsPerYear);
+    return { status: "ready", analysis, source: history.source, samples: points.length,
+      asOf: points.at(-1)!.date, unit: assetPriceUnit(asset), sessionsPerYear } as const;
+  });
+
+export const scanCatalogSignals = createServerFn({ method: "GET" })
+  .validator(z.object({
+    universe: z.enum(["all", "nasdaq", "nyse", ...assetKinds]),
+    query: z.string().max(120),
+    page: z.number().int().min(0).max(500),
+  }))
+  .handler(async ({ data }) => {
+    const { loadCatalogSignalPage } = await import("./catalog-signals.server");
+    return loadCatalogSignalPage(data);
   });
 
 export const compareCatalogAssets = createServerFn({ method: "GET" })

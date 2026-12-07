@@ -87,10 +87,11 @@ const counts = Object.fromEntries(assetKinds.map((kind) => [
   kind, assets.filter((asset) => asset.kind === kind).length,
 ]));
 
-export function searchAssets(query: string, kind?: Asset["kind"], page = 0, size = 24) {
+export function searchAssets(query: string, kind?: Asset["kind"], page = 0, size = 24, market?: string) {
   const term = normalizeSearch(query);
   const matching = index.filter(({ asset, code, terms }) =>
-    (!kind || kind === asset.kind) && (!term || code.includes(term) || terms.includes(term)),
+    (!kind || kind === asset.kind) && (!market || asset.market === market) &&
+    (!term || code.includes(term) || terms.includes(term)),
   );
   const rank = (code: string) => code === term ? 0 : code.startsWith(term) ? 1 : 2;
   matching.sort((a, b) => rank(a.code) - rank(b.code) || a.code.localeCompare(b.code));

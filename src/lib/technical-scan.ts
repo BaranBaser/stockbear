@@ -1,3 +1,26 @@
+import type { Asset } from "./asset-catalog";
+
+export type CatalogSignalResult<T> = { asset: Asset } & (
+  | { status: "ready"; signal: T }
+  | { status: "unsupported" | "unavailable" | "insufficient" }
+);
+
+export async function scanCatalogRows<T>(
+  rows: readonly Asset[],
+  load: (asset: Asset) => Promise<CatalogSignalResult<T>>,
+) {
+  const results: CatalogSignalResult<T>[] = [];
+  // The provider adapter bounds each request. Keep page concurrency bounded,
+  // and retain every candidate so it can be revisited after a partial error.
+  for (let i = 0; i < rows.length; i += 4) {
+    results.push(...await Promise.all(rows.slice(i, i + 4).map(async (asset) => {
+      try { return await load(asset); }
+      catch { return { asset, status: "unavailable" } as const; }
+    })));
+  }
+  return results;
+}
+
 export type TechnicalSignal = {
   symbol: string;
   currency: string;

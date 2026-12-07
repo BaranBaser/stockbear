@@ -26,6 +26,18 @@ export type Asset = {
 };
 
 export function supportsCatalogAI(asset: Asset) {
-  return asset.providerSymbol !== null &&
-    (asset.kind === "bist_pay" || asset.kind === "us_hisse" || asset.kind === "byf");
+  return asset.providerSymbol !== null && asset.currency !== null &&
+    (asset.kind === "bist_pay" || asset.kind === "us_hisse" || asset.kind === "byf" ||
+      asset.kind === "metal" || asset.kind === "kripto");
+}
+
+export function assetSessionsPerYear(asset: Asset): 252 | 365 {
+  return asset.kind === "kripto" ? 365 : 252;
+}
+
+export function assetPriceUnit(asset: Asset) {
+  if (asset.kind === "metal") return "troy ons";
+  if (asset.kind === "kripto") return "birim";
+  if (asset.kind === "bist_pay" || asset.kind === "us_hisse" || asset.kind === "byf") return "pay";
+  return null;
 }
