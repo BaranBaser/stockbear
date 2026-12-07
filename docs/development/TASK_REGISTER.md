@@ -5,7 +5,7 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | Görev | Konu | Durum |
 | --- | --- | --- |
 | SB-001 | Kullanıcı hesapları arasında veri izolasyonu | TESTED · 909d122 |
-| SB-002 | Supabase bulut senkronizasyonu ve RLS | TODO |
+| SB-002 | Supabase bulut senkronizasyonu ve RLS | IN_PROGRESS · Yerel PostgreSQL'de sahiplik migration'ı, iki farklı kimlik ve anonim erişim testi. Gerçek hesaplar ve istemci eşitlemesi açık. |
 | SB-003 | Kullanıcı veri açıklamalarının düzeltilmesi | TESTED · 1fcc4ab |
 | SB-004 | Hisse listeleri arasındaki tutarsızlık | TESTED · 054bb62 |
 | SB-005 | Enstrüman kimliğini sembolden ayırma | IN_PROGRESS · Analiz kesin sembolü katalog kimliğine çözüyor; çakışmada seçim sunuyor. Alarm ve portföy bağlantısı açık. |
@@ -24,7 +24,7 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-018 | Çoklu para birimi ve uluslararası portföy | TODO |
 | SB-019 | Gerçekçi işlem maliyetleri | TODO |
 | SB-020 | AI benchmark ve gelişmiş backtest | TODO |
-| SB-021 | Sunucu tabanlı 7/24 alarm sistemi | TODO |
+| SB-021 | Sunucu tabanlı 7/24 alarm sistemi | IN_PROGRESS · Alarm ve teslimat tabloları ile aynı sağlayıcı fiyat zamanında tekrar engeli test edildi. Scheduler ve kapalı sayfada teslimat açık. |
 | SB-022 | Alarm fiyat tazeliği ve işlem seansı kontrolü | TODO |
 | SB-023 | Toplu fiyat sorgularının optimizasyonu | TODO |
 | SB-024 | Paylaşılan dağıtık cache | TODO |

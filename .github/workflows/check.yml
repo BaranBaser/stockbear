@@ -23,7 +23,9 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run lint:check
+      - run: npm run lint
       - run: npm test
+      - run: bash scripts/test-rls.sh
       - run: npm audit --audit-level=moderate
       - run: npm run build
       - run: npm run smoke

@@ -6,8 +6,8 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | --- | --- | --- | --- | --- |
 | 1.1 | AI güveni (`AiAnalysisResult`) | SB-010, SB-011, SB-012, SB-020 | IN_PROGRESS | Kronos eğitim ve ±%2 işlem iddiaları kaldırıldı. Yerel tarayıcıda Kronos kapalıyken dahili göstergeler, risk metni ve geçmiş tahmin testi görüldü. Harici performans ve eğitim kapsamı doğrulanmadı. |
 | 1.2 | Kronos (`ai.functions`) | SB-013 | IN_PROGRESS | Sunucu yapılandırması, OHLC ve ufuk doğrulaması, bir tekrar, zaman aşımı ve süreç içi devre kesici. Canlı servis ve sağlık kontrolü açık. |
-| 1.3 | Alarmlar (`alarm.tsx`) | SB-021, SB-022 | TODO | — |
-| 1.4 | Bulut verisi (`local-data`, `storage`) | SB-001, SB-002, SB-003, SB-031, SB-032 | TODO | — |
+| 1.3 | Alarmlar (`alarm.tsx`) | SB-021, SB-022 | IN_PROGRESS | Yerel PostgreSQL'de scheduler yetkisi ve aynı alarm/fiyat zamanı mükerrer kayıt engeli test edildi. Cron, teslimat ve kapalı sekme açık. |
+| 1.4 | Bulut verisi (`local-data`, `storage`) | SB-001, SB-002, SB-003, SB-031, SB-032 | IN_PROGRESS | Sahiplik, çapraz CRUD, revision ve anonim erişim engeli yerel PostgreSQL'de JWT fixture ile test edildi. Gerçek Supabase hesapları, istemci eşitlemesi ve migrasyon onayı açık. |
 | 1.5 | Auth hatası | SB-001, SB-034 | TODO | — |
 | 1.6 | Katalog tarihleri | SB-004, SB-006, SB-045 | TODO | — |
 | 1.7 | Açık mum | SB-015, SB-022 | TODO | — |
@@ -36,7 +36,7 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | 2.20 | merkezi route metadata | SB-044, SB-045 | TODO | — |
 | 2.21 | PWA kalıntıları | SB-039, SB-040 | TODO | — |
 | 2.22 | Test kapsamı | SB-001, SB-034, SB-038 | TODO | — |
-| 2.23 | CI lint | SB-037, SB-038 | IN_PROGRESS | Tüm repo anlamsal lint ve biçim kontrolü ayrıldı; CI kapsam genişletmesi açık. |
+| 2.23 | CI lint | SB-037, SB-038 | IN_PROGRESS | Tüm repo anlamsal lint CI'a eklendi. Tam biçim denetiminde kalıtsal borç var. |
 | 2.24 | Git/deploy | SB-035, SB-045 | IN_PROGRESS | Vercel production alias kaydı doğrulandı. Netlify ve production yayın kararı açık. |
 | 2.25 | Dirty tree | SB-045 | DONE | Başlangıç git status: yalnız kullanıcı HANDOFF.md değişikliği. package.json/lock 7.1.4, yerel ve uzak çalışma dalı c560b33. Kullanıcı dosyası stage dışı. |
 | 3.1 | SharePicker | SB-038, SB-044 | TODO | — |
@@ -107,7 +107,7 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | G · Web | IN_PROGRESS | Vercel API, `stockbear-theta.vercel.app` için production dağıtımını `58b2c07` olarak doğruladı. Önizlemeler ayrı. Eski alan adı atıfları, gerçek e-posta teslimi ve iki hesaplı test açık. |
 | G · PWA | TODO | Manifest, aktif servis çalışanı, offline/özel veri ayrımı ve cihaz testi açık. |
 | H · Android/Play | BLOCKED | APK/AAB henüz üretilmedi. Kalıcı HTTPS origin ve package kimliği onayı, gerçek imza sertifikası, Play hesabı ve cihaz testleri gerekiyor. Resmî [hedef API](https://support.google.com/googleplay/android-developer/answer/11926878) yeni telefon uygulamaları için API 36, uygun yeni kişisel hesaplarda [kapalı test](https://support.google.com/googleplay/android-developer/answer/14151465) 12 test kullanıcısı ve kesintisiz 14 gün gerektiriyor. [Tek seferlik kayıt ücreti](https://support.google.com/googleplay/android-developer/answer/6112435) 25 ABD doları; bu çalışma kapsamında ödeme yok. |
-| I · Veri ve hukuk | BLOCKED | Bulut senkronu, RLS, arka plan alarmı ve hesap silme açık. Gerçek veri sorumlusu, lisans ve üçüncü taraf maliyetleri doğrulanmadı. |
+| I · Veri ve hukuk | IN_PROGRESS | RLS migration'ı ağsız yerel PostgreSQL'de çalıştı. Gerçek hesaplar, senkron, arka plan teslimatı, hesap silme ve yasal yayın onayları açık. |
 | J · Doğrulama | IN_PROGRESS | 95 benzersiz kaynak ID ve 46 SB kaydı eşlendi. 7.1.5: 28 dosyada 183 test, tip, sır taraması, build ve 15 sayfalık smoke. Biçim denetimi başlangıç commit'inde de başarısız. Uygulama ve yayın ölçütleri açık. |
 
-Sıradaki P0 iş: 1.3 ve 1.4 için mevcut saklama şemasını ve izole Supabase test altyapısını incele. Üretim altyapısı onayından bağımsız 1.5 auth durumlarını doğrula.
+Sıradaki P0 iş: 1.5 için geçici kimlik doğrulama hatasını yeniden üret ve eski hesabın verisini açmadan ayrı misafir kapsamını doğrula. 1.3 ve 1.4 için scheduler ve istemci eşitleme protokolü açık.

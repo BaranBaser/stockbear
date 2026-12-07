@@ -51,6 +51,7 @@ bun.lock
 scripts/*
 !scripts/catalog.mjs
 !scripts/import-nasdaq.mjs
+!scripts/test-rls.sh
 src/lib/asset-data/*.tmp
 src/lib/asset-data/*.previous.json
 src/lib/catalog-active.json.history/
