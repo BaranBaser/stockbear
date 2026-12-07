@@ -29,7 +29,7 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-023 | Toplu fiyat sorgularının optimizasyonu | TODO |
 | SB-024 | Paylaşılan dağıtık cache | TODO |
 | SB-025 | Global rate limiting ve kötüye kullanım koruması | TODO |
-| SB-026 | Screener veri kapsamı ve filtre hataları | IN_PROGRESS · Katalog sinyal taraması eklendi; Nasdaq ve metal sonuçları tarayıcıda doğrulandı. Fiyat filtreleri BIST ile sınırlı. |
+| SB-026 | Screener veri kapsamı ve filtre hataları | IN_PROGRESS · Nasdaq ve metal taraması doğrulandı. BIST fiyat sınırları isteğe bağlı; tarama türü ve sıralama yenilemede korunuyor. Gelişmiş fiyat filtreleri BIST ile sınırlı. |
 | SB-027 | Karşılaştırma ekranındaki matematiksel tutarsızlık | TESTED · a2dc936 |
 | SB-028 | Rapor oluşturma sırasında yarış koşulu | VERIFIED · bde0be7, fe45d0b |
 | SB-029 | PDF raporunun sayfa dışına taşması | TESTED · Bölüm sınırlarında sayfalama. Tarayıcıdan indirilen dar ekran QQQ raporunun 5 A4 sayfası görüntülenerek kontrol edildi. |
