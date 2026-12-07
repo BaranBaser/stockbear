@@ -105,7 +105,7 @@ npm run build
 npm run smoke
 ```
 
-Bu fazda 25 dosyada 162 otomatik test, tip kontrolü, lint, bağımlılık denetimi, build ve smoke geçti. Smoke testi 15 sayfayı, 48 statik dosyayı, sağlık uç noktalarını, 404’ü ve eski worker’ın kaldırılma betiğini denetledi. Tarayıcıda Nasdaq ve metal taraması, gümüş ve Bitcoin AI sonucu, AAPL, altın ve THYAO mum grafiği doğrulandı. [Test kanıtı](docs/development/TEST_EVIDENCE.md) · [Tarayıcı kanıtı](docs/development/BROWSER_VERIFICATION.md)
+Bu fazda test, tip kontrolü, lint, audit, build ve smoke geçti. Tarayıcıda Nasdaq ve metal taraması, gümüş ve Bitcoin AI sonucu, AAPL, altın ve THYAO mum grafiği doğrulandı. Güncel sayılar ve doğrulama kanıtları [Belgeler](#belgeler) bölümündeki `TEST_EVIDENCE.md` ve `BROWSER_VERIFICATION.md` dosyalarındadır.
 
 ## Belgeler
 

@@ -1,6 +1,6 @@
 # Yerel test kanıtı · 7 Aralık 2026
 
-V6 `2092a09`: Node 24 ile tip kontrolü, lint, 25 dosyada 162 test, orta eşikte audit (7 düşük), build ve 15 sayfa / 48 statik dosya smoke başarılı. Yeni testler Nasdaq kimliği ve kalıcı kod, gram/ons ayrımı, kripto yıllıklandırması, dört paralel istek sınırı ve eksik veriyle BEKLE ayrımını kapsar.
+7 Aralık 2026 · V6 `2092a09`: Node 24 ile tip kontrolü, lint, 25 dosyada 162 test, orta eşikte audit (7 düşük), build ve 15 sayfa / 48 statik dosya smoke başarılı. Yeni testler Nasdaq kimliği ve kalıcı kod, gram/ons ayrımı, kripto yıllıklandırması, dört paralel istek sınırı ve eksik veriyle BEKLE ayrımını kapsar.
 
 V3 `ce59219`. Temiz kurulum, tip kontrolü, lint, 24 dosyada 160 test, audit (orta eşik başarılı; 7 düşük bulgu), build ve 15 sayfa / 48 statik dosya smoke kontrolü geçti. İlk SB-014 testi, eksik hacmin 0 olarak gelmesi nedeniyle beklendiği gibi başarısız oldu; düzeltme sonrasında geçti. Testler gerçek sıfır/eksik hacim ayrımı, iki yönlü sıralama, OBV/VWAP, yatay trend, RSI ve ortak tarihli normalize karşılaştırmayı kapsıyor. CI secret denetimi temiz ağaçta geçti ve izole geçici Git testinde yapay kimlik bilgisi desenini değer yazdırmadan reddetti.
 
