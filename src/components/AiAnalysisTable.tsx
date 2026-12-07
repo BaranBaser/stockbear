@@ -73,10 +73,11 @@ export function AiAnalysisTable() {
           <thead className="text-xs text-muted-foreground"><tr><th className="py-2 pr-4">Varlık</th><th className="pr-4">Karar</th><th className="pr-4">Son kapanış</th><th>Veri</th></tr></thead>
           <tbody className="divide-y divide-border">{rows.map((row) => <tr key={row.asset.id}>
             <td className="min-w-40 py-2 pr-4">
-              {row.status === "ready"
-                ? <Link className="font-semibold text-primary underline" to="/ai" search={{ asset: row.asset.id }}>{row.asset.symbol}</Link>
-                : <strong>{row.asset.symbol}</strong>}
-              <span className="block text-xs">{row.asset.name} · {row.asset.market} · {assetLabels[row.asset.kind]}</span>
+              <Link className="inline-block hover:text-primary" to="/analiz" search={{ asset: row.asset.id }}>
+                <strong className="text-primary underline">{row.asset.symbol}</strong>
+                <span className="block text-xs">{row.asset.name}</span>
+              </Link>
+              <span className="block text-xs">{row.asset.market} · {assetLabels[row.asset.kind]}</span>
             </td>
             {row.status === "ready" ? <>
               <td className="pr-4"><strong>{row.signal.decision}</strong><span className="block text-xs">{row.signal.rawScore} puan · ham {row.signal.rawDecision}</span></td>

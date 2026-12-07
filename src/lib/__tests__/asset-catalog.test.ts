@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getAsset, searchAssets } from "../asset-catalog.server";
+import { getAsset, resolveAnalysisSymbol, searchAssets } from "../asset-catalog.server";
 import { shares } from "../catalog";
 import { BIST_SYMBOLS, normalizeBistSymbol } from "../instruments";
 
@@ -37,5 +37,22 @@ describe("yatırım aracı kataloğu", () => {
     expect(searchAssets("TRMTCDWWWWW8", "fon").rows[0]?.symbol).toBe("TCD");
     expect(searchAssets("US900123DD96", "eurobond").rows[0]?.currency).toBe("USD");
     expect(searchAssets("bitcoin", "kripto").rows[0]?.symbol).toBe("BTC");
+  });
+
+  it.each([
+    ["XU100.IS", "endeks:XU100"], ["^IXIC", "endeks:COMP"], ["^GSPC", "endeks:SPX"],
+    ["USDTRY=X", "doviz:YAHOO:USD/TRY"], ["EURTRY=X", "doviz:YAHOO:EUR/TRY"],
+    ["GC=F", "metal:COMEX:GC"], [" aapl ", "equity:XNAS:AAPL"],
+    ["NVDA", "equity:XNAS:NVDA"], ["QQQ", "equity:XNAS:QQQ"], ["TCD", "fon:TR:TRMTCDWWWWW8"],
+  ])("analiz sembolü %s için doğru kalıcı kimliği döndürür", (symbol, id) => {
+    expect(resolveAnalysisSymbol(symbol).map((asset) => asset.id)).toEqual([id]);
+  });
+
+  it("çakışan referans ve piyasa kurlarını ayırır, bilinmeyen sembole varsayılan atamaz", () => {
+    expect(resolveAnalysisSymbol("EUR/TRY").map(({ id }) => id)).toEqual([
+      "doviz:ECB:EUR/TRY", "doviz:YAHOO:EUR/TRY",
+    ]);
+    expect(resolveAnalysisSymbol("THYAO.IS").map(({ symbol }) => symbol)).toEqual(["THYAO"]);
+    expect(resolveAnalysisSymbol("XX-INEXISTENT")).toEqual([]);
   });
 });

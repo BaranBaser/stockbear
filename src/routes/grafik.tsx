@@ -317,7 +317,7 @@ function GrafikPage() {
       <PageHeader
         title="Teknik Grafik"
         subtitle={assetId
-          ? (selected ? `${selected.name} (${selected.symbol}) · ${selected.market} · ${selected.currency ?? "—"}` : "Katalog varlığı")
+          ? (selected ? `${selected.name} (${selected.symbol}) · ${selected.market} · ${selected.kind === "endeks" ? "puan" : selected.currency ?? "—"}` : "Katalog varlığı")
           : `${stockName} (${symbol}) · Mum grafiği ve göstergeler`}
       />
 
@@ -363,7 +363,7 @@ function GrafikPage() {
 
       {assetId ? <div className="space-y-2 rounded-xl border border-border bg-card p-4 text-sm">
         {catalogData?.status === "ready" && selected && <p>
-          Son tamamlanan günlük kapanış: {catalogData.points.at(-1)!.close.toLocaleString("tr-TR")} {catalogData.currency}
+          Son tamamlanan günlük kapanış: {catalogData.points.at(-1)!.close.toLocaleString("tr-TR")} {selected.kind === "endeks" ? "puan" : catalogData.currency}
           {assetPriceUnit(selected) && ` / ${assetPriceUnit(selected)}`} · {catalogData.source}
         </p>}
         {catalogData?.status === "unsupported" && <p role="status">Bu varlık için bağlı fiyat geçmişi yok.</p>}

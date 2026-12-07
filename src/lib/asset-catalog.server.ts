@@ -52,12 +52,20 @@ const phaseOne: Asset[] = [
     aliases: [],
   })),
   ...[
-    ["COMP", "Nasdaq Composite", "Nasdaq", "https://indexes.nasdaq.com/Index/Overview/COMP"],
-    ["SPX", "S&P 500", "S&P DJI", "https://www.spglobal.com/spdji/en/index-family/equity/us-equity/"],
-    ["XU100", "BIST 100", "Borsa İstanbul", "https://www.borsaistanbul.com/tr/endeks/xu100/bist-100"],
-  ].map(([symbol, name, market, source]): Asset => ({
+    ["USD", "ABD doları"], ["EUR", "Avro"],
+  ].map(([code, name]): Asset => ({
+    id: "doviz:YAHOO:" + code + "/TRY", kind: "doviz", symbol: code + "/TRY",
+    name: name + " / Türk lirası", market: "Döviz piyasası", currency: "TRY",
+    source: "https://finance.yahoo.com/quote/" + code + "TRY%3DX/", date: null,
+    providerSymbol: code + "TRY=X", status: "reference", subtype: "Piyasa kuru", aliases: [],
+  })),
+  ...[
+    ["COMP", "Nasdaq Composite", "Nasdaq", "https://indexes.nasdaq.com/Index/Overview/COMP", "^IXIC"],
+    ["SPX", "S&P 500", "S&P DJI", "https://www.spglobal.com/spdji/en/index-family/equity/us-equity/", "^GSPC"],
+    ["XU100", "BIST 100", "Borsa İstanbul", "https://www.borsaistanbul.com/tr/endeks/xu100/bist-100", "XU100.IS"],
+  ].map(([symbol, name, market, source, providerSymbol]): Asset => ({
     id: "endeks:" + symbol, kind: "endeks", symbol, name, market, source,
-    currency: null, date: "2026-12-06", providerSymbol: null, status: "reference",
+    currency: null, date: "2026-12-06", providerSymbol, status: "reference",
     subtype: "Endeks seviyesi · puan", aliases: [],
   })),
 ];
@@ -101,4 +109,11 @@ export function searchAssets(query: string, kind?: Asset["kind"], page = 0, size
 
 export function getAsset(id: string) {
   return byId.get(id) ?? null;
+}
+
+export function resolveAnalysisSymbol(input: string) {
+  const symbol = input.trim().toUpperCase();
+  const exact = assets.filter((asset) => asset.symbol === symbol);
+  if (exact.length) return exact;
+  return assets.filter((asset) => asset.providerSymbol === symbol);
 }

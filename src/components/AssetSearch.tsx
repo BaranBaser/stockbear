@@ -4,14 +4,13 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { assetLabels, type AssetKind } from "@/lib/asset-catalog";
 import { readCatalogAsset } from "@/lib/asset-catalog.functions";
-import { useAssetSearch, useOpenAsset } from "@/hooks/use-asset-search";
+import { useAssetSearch } from "@/hooks/use-asset-search";
 
 export function AssetSearchResults({ query, selected }: { query: string; selected?: string }) {
   const [kind, setKind] = useState<AssetKind>();
   const [page, setPage] = useState(0);
   useEffect(() => { setPage(0); }, [query, kind]);
   const result = useAssetSearch(query, kind, page);
-  const open = useOpenAsset();
   const read = useServerFn(readCatalogAsset);
   const detail = useQuery({
     queryKey: ["catalog-asset", selected],
@@ -54,10 +53,10 @@ export function AssetSearchResults({ query, selected }: { query: string; selecte
           <ul className="divide-y divide-border">
             {data.rows.map((row) => (
               <li key={row.id}>
-                <button type="button" onClick={() => open(row)} className="w-full min-w-0 break-words rounded-md p-2 text-left text-sm hover:bg-secondary">
+                <Link to="/analiz" search={{ asset: row.id }} className="block w-full min-w-0 break-words rounded-md p-2 text-left text-sm hover:bg-secondary">
                   <strong>{row.symbol}</strong> · {row.name}
                   <span className="block text-xs text-muted-foreground">{assetLabels[row.kind]} · {row.market}{row.currency && " · " + row.currency}{row.subtype && " · " + row.subtype}</span>
-                </button>
+                </Link>
               </li>
             ))}
           </ul>

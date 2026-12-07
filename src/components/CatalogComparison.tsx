@@ -44,7 +44,9 @@ export function CatalogComparison({ ids, onChange, onExit }: {
           <h2 className="font-semibold">{label}</h2>
           {entry?.asset && <p className="text-xs text-muted-foreground">{entry.asset.name} · {entry.asset.market} · {entry.asset.currency ?? "—"}</p>}
           {entry?.history.status === "ready" && <p className="text-sm">
-            Son kapanış {entry.history.points.at(-1)!.close.toLocaleString("tr-TR", { style: "currency", currency: entry.history.currency })}
+            Son kapanış {entry.asset?.kind === "endeks"
+              ? `${entry.history.points.at(-1)!.close.toLocaleString("tr-TR")} puan`
+              : entry.history.points.at(-1)!.close.toLocaleString("tr-TR", { style: "currency", currency: entry.history.currency })}
           </p>}
           {typeof value === "number" && <p className="text-sm">Ortak dönemde yerel getiri {((value - 100) / 100).toLocaleString("tr-TR", { style: "percent", maximumFractionDigits: 2 })}</p>}
           {entry && entry.history.status !== "ready" && <p className="text-sm text-muted-foreground">{entry.history.status === "unsupported" ? "Bağlı fiyat geçmişi yok." : "Kaynak geçerli fiyat geçmişi döndürmedi."}</p>}

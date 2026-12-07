@@ -7,13 +7,14 @@ import { useMemo } from "react";
 const EMPTY_STOCKS: StockData[] = [];
 const EMPTY_SYMBOLS: string[] = [];
 
-export function useBistData(limit = 0) {
+export function useBistData(limit = 0, enabled = true) {
   const fetchBist = useServerFn(fetchBistData);
   const client = useQueryClient();
   const queryKey = ["bist-data", limit];
   type Batch = Awaited<ReturnType<typeof fetchBist>>;
   const query = useQuery({
     queryKey,
+    enabled,
     queryFn: async () => {
       const result = await fetchBist({ data: { limit } });
       return retainPreviousQuotes(result, client.getQueryData<Batch>(queryKey));

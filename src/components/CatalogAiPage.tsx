@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "./AppShell";
 import { SharePicker } from "./SharePicker";
 import { AiAnalysisResult } from "./AiAnalysisResult";
@@ -9,9 +10,14 @@ import { useCatalogAsset } from "@/hooks/use-asset-search";
 import { analyzeCatalogAsset } from "@/lib/asset-catalog.functions";
 import { supportsCatalogAI, type Asset } from "@/lib/asset-catalog";
 
-export function CatalogAiPage({ id, onSelect }: { id: string; onSelect: (asset: Asset) => void }) {
+export function CatalogAiPage({ id, onSelect, renderBacktest }: {
+  id: string;
+  onSelect: (asset: Asset) => void;
+  renderBacktest: (asset: Asset) => ReactNode;
+}) {
   const { data: asset, isPending } = useCatalogAsset(id);
   const [started, setStarted] = useState(false);
+  const [showBacktest, setShowBacktest] = useState(false);
   const analyze = useServerFn(analyzeCatalogAsset);
   const result = useQuery({
     queryKey: ["catalog-ai", id],
@@ -27,6 +33,7 @@ export function CatalogAiPage({ id, onSelect }: { id: string; onSelect: (asset: 
     {asset ? <section className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4">
       <h2 className="break-words font-semibold">{asset.symbol} · {asset.name}</h2>
       <p className="text-sm text-muted-foreground">{asset.market} · {asset.currency ?? "—"}</p>
+      <Link to="/analiz" search={{ asset: id }} className="block text-sm underline">Varlık analizini aç</Link>
       {supportsCatalogAI(asset) ? <button type="button" className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground"
         disabled={result.isFetching} onClick={() => {
           if (started) void result.refetch();
@@ -43,6 +50,9 @@ export function CatalogAiPage({ id, onSelect }: { id: string; onSelect: (asset: 
     {(result.isFetching || data?.status === "ready") && <AiAnalysisResult
       analysis={data?.status === "ready" ? data.analysis : null} isLoading={result.isFetching} shareCount={1}
     />}
+    {asset && supportsCatalogAI(asset) && ["bist_pay", "us_hisse", "byf", "kripto"].includes(asset.kind) &&
+      (showBacktest ? renderBacktest(asset) : <button type="button" className="rounded-lg border border-border px-3 py-2 text-sm"
+        onClick={() => setShowBacktest(true)}>Geçmiş tahmin testini başlat</button>)}
     <AiAnalysisTable />
   </AppShell>;
 }

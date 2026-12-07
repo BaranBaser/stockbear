@@ -21,8 +21,21 @@ export const readCatalogAsset = createServerFn({ method: "GET" })
     return getAsset(data);
   });
 
+export const resolveAnalysisAsset = createServerFn({ method: "GET" })
+  .validator(z.object({ id: z.string().max(160).optional(), symbol: z.string().max(120).optional() }))
+  .handler(async ({ data }) => {
+    const { getAsset, resolveAnalysisSymbol } = await import("./asset-catalog.server");
+    if (!data.id) return resolveAnalysisSymbol(data.symbol ?? "THYAO");
+    const asset = getAsset(data.id);
+    return asset ? [asset] : [];
+  });
+
+export const readAssetQuote = createServerFn({ method: "GET" })
+  .validator(z.string().max(160))
+  .handler(async ({ data }) => (await import("./asset-history.server")).loadAssetQuote(data));
+
 export const readAssetHistory = createServerFn({ method: "GET" })
-  .validator(z.object({ id: z.string().max(160), range: z.enum(["1mo", "3mo", "6mo", "1y", "2y", "5y"]) }))
+  .validator(z.object({ id: z.string().max(160), range: z.enum(["5d", "1mo", "3mo", "6mo", "1y", "2y", "5y"]) }))
   .handler(async ({ data }) => {
     const { loadAssetHistory } = await import("./asset-history.server");
     return loadAssetHistory(data.id, data.range);

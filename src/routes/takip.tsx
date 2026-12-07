@@ -4,7 +4,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
 import { useCatalogAsset } from "@/hooks/use-asset-search";
-import { assetLabels } from "@/lib/asset-catalog";
+import { assetLabels, assetPriceUnit } from "@/lib/asset-catalog";
+import { readAssetQuote } from "@/lib/asset-catalog.functions";
 import { findStock } from "@/lib/market-data";
 import { useWatchlist } from "@/lib/storage";
 import { useServerFn } from "@tanstack/react-start";
@@ -47,8 +48,9 @@ function WatchlistCard({ symbol, onToggle }: { symbol: string; onToggle: () => v
     <div className="rounded-xl border border-border bg-card p-5">
       <div className="flex items-start justify-between">
         <div>
-          <Link to="/analiz" search={{ symbol }} className="font-bold text-lg hover:text-primary">{symbol}</Link>
-          <div className="text-xs text-muted-foreground">{staticStock?.name || symbol}</div>
+          <Link to="/analiz" search={{ symbol }} className="inline-block font-bold text-lg hover:text-primary">
+            {symbol}<span className="block text-xs font-normal text-muted-foreground">{staticStock?.name || symbol}</span>
+          </Link>
         </div>
         <button onClick={onToggle} aria-label="Takipten çıkar" className="text-muted-foreground hover:text-destructive"><X className="w-4 h-4" /></button>
       </div>
@@ -77,13 +79,30 @@ function WatchlistCard({ symbol, onToggle }: { symbol: string; onToggle: () => v
 
 function CatalogWatchCard({ id, remove }: { id: string; remove: () => void }) {
   const { data: asset, isPending } = useCatalogAsset(id);
+  const fetchQuote = useServerFn(readAssetQuote);
+  const result = useQuery({
+    queryKey: ["analysis-quote", id],
+    queryFn: () => fetchQuote({ data: id }),
+    enabled: Boolean(asset?.providerSymbol),
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+    retry: false,
+  });
+  const quote = result.data?.status === "ready" ? result.data.quote : undefined;
   return <article className="min-w-0 rounded-xl border border-border bg-card p-4">
     <div className="flex items-start justify-between gap-2">
       <div className="min-w-0 break-words">
         {asset ? <>
           <Link to="/analiz" search={{ asset: id }} className="font-bold hover:text-primary">{asset.symbol} · {asset.name}</Link>
           <p className="mt-1 text-xs text-muted-foreground">{[assetLabels[asset.kind], asset.market, asset.currency].filter(Boolean).join(" · ")}</p>
-          <Link to="/grafik" search={{ asset: id }} className="mt-2 inline-block text-xs text-primary underline">Grafiği aç</Link>
+          {asset.providerSymbol ? <>
+            {quote && <p className="font-semibold">{quote.price.toLocaleString("tr-TR")} {asset.kind === "endeks" ? "puan" : quote.currency}
+              {assetPriceUnit(asset) === "troy ons" && " / troy ons"}</p>}
+            <MarketDataStatus isLoading={result.isLoading} isFetching={result.isFetching}
+              isError={result.isError || result.data?.status === "unavailable"} hasData={Boolean(quote)}
+              asOf={quote?.asOf} onRetry={() => void result.refetch()} />
+            <Link to="/grafik" search={{ asset: id }} className="mt-2 inline-block text-xs text-primary underline">Grafiği aç</Link>
+          </> : <p className="mt-1 text-xs text-muted-foreground">Bağlı fiyat serisi yok.</p>}
         </> : <p role="status">{isPending ? "Katalog kaydı yükleniyor…" : `${id} · Eşleşme incelenmeli`}</p>}
       </div>
       <button type="button" aria-label={`${asset?.symbol ?? id} takipten çıkar`} onClick={remove} className="shrink-0 rounded-md p-1 hover:bg-secondary"><X size={16} /></button>

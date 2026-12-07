@@ -228,10 +228,10 @@ function Dashboard() {
               return (
                 <Link
                   key={idx.name}
-                  to="/grafik"
+                  to="/analiz"
                   search={{ symbol: idx.symbol }}
                   className="market-tile cursor-pointer transition-colors hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-primary"
-                  aria-label={`${idx.name} teknik grafiğini aç`}
+                  aria-label={`${idx.name} analizini aç`}
                 >
                   <div className="market-tile-name">{idx.name}</div>
                   <div className="market-tile-body">

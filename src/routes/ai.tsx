@@ -16,6 +16,8 @@ import { stocks } from "@/lib/market-data";
 import { BIST_SYMBOLS, GLOBAL_SYMBOLS } from "@/lib/ai.functions";
 import { AiAnalysisResult } from "@/components/AiAnalysisResult";
 import { runWalkForwardBacktest } from "@/lib/backtest";
+import { readAssetHistory } from "@/lib/asset-catalog.functions";
+import { assetSessionsPerYear, type Asset } from "@/lib/asset-catalog";
 import {
   LineChart,
   Line,
@@ -27,16 +29,22 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-function BacktestSection({ symbol }: { symbol: string }) {
+function BacktestSection({ symbol, asset }: { symbol: string; asset?: Asset }) {
   const fetchHistory = useServerFn(fetchStockHistory);
+  const fetchCatalogHistory = useServerFn(readAssetHistory);
   const {
     data: historyData,
     isLoading: historyLoading,
     isError: historyError,
     refetch: refreshHistory,
   } = useQuery({
-    queryKey: ["backtest-history", symbol],
-    queryFn: () => fetchHistory({ data: { symbol, range: "1y" } }),
+    queryKey: ["backtest-history", asset?.id ?? symbol],
+    queryFn: async () => {
+      if (!asset) return fetchHistory({ data: { symbol, range: "1y" } });
+      const history = await fetchCatalogHistory({ data: { id: asset.id, range: "1y" } });
+      if (history.status !== "ready") throw new Error("Geçmiş fiyat verisi alınamadı.");
+      return history.points;
+    },
     staleTime: 300_000,
     retry: false,
   });
@@ -46,8 +54,10 @@ function BacktestSection({ symbol }: { symbol: string }) {
     isError: engineError,
     refetch: refreshBacktest,
   } = useQuery({
-    queryKey: ["backtest-walkforward", symbol, historyData],
-    queryFn: () => runWalkForwardBacktest(historyData!, symbol),
+    queryKey: ["backtest-walkforward", asset?.id ?? symbol, historyData],
+    queryFn: () => runWalkForwardBacktest(historyData!, symbol, undefined, asset?.currency
+      ? { currency: asset.currency, sessionsPerYear: assetSessionsPerYear(asset) }
+      : undefined),
     enabled: !!historyData && historyData.length >= 56,
     staleTime: 300_000,
     retry: false,
@@ -204,7 +214,9 @@ export const Route = createFileRoute("/ai")({
 function AIRoute() {
   const { asset } = Route.useSearch();
   const navigate = Route.useNavigate();
-  return asset ? <CatalogAiPage key={asset} id={asset} onSelect={(selection) =>
+  return asset ? <CatalogAiPage key={asset} id={asset}
+    renderBacktest={(selection) => <BacktestSection symbol={selection.symbol} asset={selection} />}
+    onSelect={(selection) =>
     void navigate({ search: { asset: selection.id } })
   } /> : <AIEnginePage />;
 }

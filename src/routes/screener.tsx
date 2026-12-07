@@ -4,6 +4,7 @@ import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
+import { AiAnalysisTable } from "@/components/AiAnalysisTable";
 import { Filter, RefreshCw, TrendingUp, TrendingDown, BarChart3, Target, Activity } from "lucide-react";
 import { useMemo, useState } from "react";
 import { z } from "zod";
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/screener")({
   head: () => ({
     meta: [
       { title: "Hisse Screener — stockbear" },
-      { name: "description", content: "48 BIST hissesini kriterlerinize göre filtreleyin." },
+      { name: "description", content: "BIST fiyatlarını filtreleyin veya katalogda teknik sinyal tarayın." },
       { property: "og:title", content: "Hisse Screener — stockbear" },
     ],
   }),
@@ -31,6 +32,7 @@ type FilterPreset = "hepsi" | "düşükFk" | "yüksekHacim" | "yükselen" | "52H
 function ScreenerPage() {
   const { preset: urlPreset, sector: urlSector, sort: urlSort } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const [catalogScan, setCatalogScan] = useState(false);
   const [preset, setPresetState] = useState<FilterPreset>((urlPreset as FilterPreset) || "hepsi");
   const [sector, setSectorState] = useState(urlSector || "Tümü");
   const [minChange, setMinChange] = useState(-10);
@@ -58,7 +60,7 @@ function ScreenerPage() {
   };
 
 
-  const market = useBistData();
+  const market = useBistData(0, !catalogScan);
   const liveData = market.stocks;
   const { isLoading, refetch, isFetching, isError } = market;
 
@@ -139,7 +141,14 @@ function ScreenerPage() {
 
   return (
     <AppShell>
-      <SharePicker label="Tarama için hisse ara" onSelect={(symbol) => void navigate({ to: "/analiz", search: { symbol } })} />
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Tarama türü">
+        <button type="button" aria-pressed={!catalogScan} onClick={() => setCatalogScan(false)}
+          className="rounded-lg border border-border px-3 py-2 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground">BIST fiyat filtreleri</button>
+        <button type="button" aria-pressed={catalogScan} onClick={() => setCatalogScan(true)}
+          className="rounded-lg border border-border px-3 py-2 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground">Katalog sinyal taraması</button>
+      </div>
+      {catalogScan ? <AiAnalysisTable /> : <>
+      <SharePicker label="Analiz için yatırım aracı ara" onAsset={(asset) => void navigate({ to: "/analiz", search: { asset: asset.id } })} />
       <PageHeader
         title="Hisse Screener"
         subtitle={`${displayData.length} hisse içinden kriterlerinize göre filtreleyin.`}
@@ -304,8 +313,10 @@ function ScreenerPage() {
                 {filtered.map((s) => (
                   <tr key={s.symbol} className="border-b border-border hover:bg-secondary/40 transition-colors">
                     <td className="p-3">
-                      <Link to="/analiz" search={{ symbol: s.symbol }} className="font-semibold hover:text-primary">{s.symbol}</Link>
-                      <div className="text-xs text-muted-foreground truncate max-w-[100px]">{s.name}</div><div className="text-[10px] text-muted-foreground">{new Date(s.asOf).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}{market.unavailableSymbols.includes(s.symbol) ? " · Yenilenemedi" : ""}</div>
+                      <Link to="/analiz" search={{ symbol: s.symbol }} className="inline-block font-semibold hover:text-primary">
+                        {s.symbol}<span className="block max-w-[100px] truncate text-xs font-normal text-muted-foreground">{s.name}</span>
+                      </Link>
+                      <div className="text-[10px] text-muted-foreground">{new Date(s.asOf).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}{market.unavailableSymbols.includes(s.symbol) ? " · Yenilenemedi" : ""}</div>
                     </td>
                     <td className="text-muted-foreground text-xs">{s.sector}</td>
                     <td className="text-right">{typeof s.price === "number" ? s.price.toFixed(2) : s.price} TL</td>
@@ -325,6 +336,7 @@ function ScreenerPage() {
           </div>
         </div>
       </div>
+      </>}
     </AppShell>
   );
 }

@@ -8,9 +8,9 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-002 | Supabase bulut senkronizasyonu ve RLS | TODO |
 | SB-003 | Kullanıcı veri açıklamalarının düzeltilmesi | TESTED · 1fcc4ab |
 | SB-004 | Hisse listeleri arasındaki tutarsızlık | TESTED · 054bb62 |
-| SB-005 | Enstrüman kimliğini sembolden ayırma | TODO |
+| SB-005 | Enstrüman kimliğini sembolden ayırma | IN_PROGRESS · Analiz kesin sembolü katalog kimliğine çözüyor; çakışmada seçim sunuyor. Alarm ve portföy bağlantısı açık. |
 | SB-006 | Resmî BIST kataloğunu tamamlamak | BLOCKED · resmî döküm ve bağımsız referans |
-| SB-007 | Nasdaq ve uluslararası varlık desteği | IN_PROGRESS · 99086c5, 2092a09. Sinyal ve mum grafiği bağlı; araç eşitliği açık. |
+| SB-007 | Nasdaq ve uluslararası varlık desteği | IN_PROGRESS · Ortak analiz, takip fiyatı, katalog sinyal taraması ve uygun varlıklarda geçmiş tahmin testi bağlı. Alarm, portföy, rapor ve filtre eşitliği açık. |
 | SB-008 | Portföy volatilitesinin yanlış hesaplanması | TESTED · f22386a |
 | SB-009 | RSI hesaplamasında sabit fiyat serisi hatası | TESTED · 0f54402 |
 | SB-010 | Teknik puanlama ve trend tespitindeki asimetri | TESTED · 9f9051c |

@@ -33,10 +33,6 @@ export function useAssetSearch(query: string, kind?: AssetKind, page = 0, size =
 export function useOpenAsset() {
   const navigate = useNavigate();
   return (asset: Asset) => {
-    if (asset.kind === "bist_pay") {
-      void navigate({ to: "/analiz", search: { symbol: asset.symbol } });
-    } else {
-      void navigate({ to: "/analiz", search: { asset: asset.id } });
-    }
+    void navigate({ to: "/analiz", search: { asset: asset.id } });
   };
 }
