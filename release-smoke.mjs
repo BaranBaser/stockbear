@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import app from "./package.json" with { type: "json" };
 
 let server;
 try {
@@ -82,6 +83,9 @@ try {
       const html = await response.text();
       assert.match(html, /<html[^>]+lang="tr"/);
       assert.doesNotMatch(html, /rel="manifest"/);
+      if (path === "/" || path === "/ayarlar") {
+        assert.ok(html.replace(/<!-- -->/g, "").includes(`Sürüm ${app.version}</p>`), `Missing app version on ${path}`);
+      }
       return html;
     }),
   );

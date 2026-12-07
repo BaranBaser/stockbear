@@ -12,6 +12,7 @@ import { assetLabels } from "@/lib/asset-catalog";
 import { useAssetSearch, useOpenAsset } from "@/hooks/use-asset-search";
 import { usePreferences } from "@/lib/preferences";
 import { HeaderAccount } from "./HeaderAccount";
+import { version } from "../../package.json";
 
 const bottomNav = [
   { icon: Home, label: "Ana Sayfa", to: "/" },
@@ -198,6 +199,9 @@ export function AppShell({
 
         <main id="main-content" className="app-main space-y-4" tabIndex={-1}>
           {children}
+          <p className="border-t border-border pt-3 text-right text-xs text-muted-foreground">
+            Sürüm {version}
+          </p>
         </main>
       </div>
 
