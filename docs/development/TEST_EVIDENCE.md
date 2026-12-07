@@ -1,5 +1,7 @@
 # Yerel test kanıtı · 7 Aralık 2026
 
+V7.1.11 · 2.3. TypeScript, lint, 211 test, yerel RLS, secret kontrolü, orta eşikte audit, build ve 15 sayfalık smoke geçti. Canlı Yahoo chart metadata’sı BIST, Nasdaq, endeks, metal, döviz ve kripto örneklerinde karşılaştırıldı. Testler borsa eş adları ile sembol, borsa, fiyat birimi ve varlık türü uyuşmazlıklarını kapsar.
+
 V7.1.10 · 2.21, 4.4, SB-039. TypeScript, lint, 201 test, yerel PostgreSQL RLS, secret kontrolü, build ve 15 sayfalık smoke geçti. Audit orta eşikte geçti, yedi düşük bulgu. Worker regresyonları genel önbellek kapsamını, sürüm temizliğini ve bağlantı hatasında 503 fallback yanıtını doğrular. Smoke manifest MIME türü ve PNG boyutlarını kontrol eder.
 
 V7.1.9 · 2.2. TypeScript, lint, 199 test, yerel RLS, build, secret kontrolü ve 15 sayfalık smoke geçti. Karışık gün ve başarısız yenileme regresyonu, yön sıraları ve hacimde eksik/sıfır ayrımı test edildi.

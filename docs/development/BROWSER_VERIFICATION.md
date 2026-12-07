@@ -1,5 +1,7 @@
 # Yerel tarayıcı kanıtı · 7 Aralık 2026
 
+V7.1.11 · Yerel production build üzerinde THYAO ve QQQ eski sembol URL’sinden açıldı. Analiz → Grafik bağlantısı her ikisinde de katalog kimliğine gitti. THYAO için TRY ve QQQ için USD cinsinden gerçek Yahoo Finance kapanışı ve günlük grafik görüldü.
+
 V7.1.10 · Yerel production build tarayıcıda açılıp manifest bağlantısı gözlendi. Sunucu durdurulunca doğrudan Portföy adresinde “Bağlantı kurulamadı” ekranı geldi. Cihaz kurulumu ve iki sürüm arası güncelleme bildirimi bu oturumda doğrulanmadı.
 
 V7.1.9 · Yerel production build üzerinde Piyasa filtrelerinden Düşen ve En Yüksek Hacim açıldı. 7 Aralık İstanbul zaman damgalı gerçek sağlayıcı satırları doğru yönde sıralandı. Ana sayfadaki dört sıralama bölümü açıldı. Karışık gün denetimi regresyon testindedir.

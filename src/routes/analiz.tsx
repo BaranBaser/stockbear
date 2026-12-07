@@ -5,7 +5,7 @@ import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
-import { assetLabels, assetPriceUnit, assetSessionsPerYear, supportsCatalogAI, type Asset } from "@/lib/asset-catalog";
+import { assetLabels, assetPriceMismatchMessages, assetPriceUnit, assetSessionsPerYear, supportsCatalogAI, type Asset } from "@/lib/asset-catalog";
 import { analyzeCatalogAsset, readAssetHistory, readAssetQuote, resolveAnalysisAsset } from "@/lib/asset-catalog.functions";
 import { useNavigate } from "@tanstack/react-router";
 import { stocks, findStock, SECTOR_MAP } from "@/lib/market-data";
@@ -98,8 +98,10 @@ function AnalizPage({ asset }: { asset: Asset }) {
 
   const liveStock = quoteResult?.status === "ready" ? quoteResult.quote : undefined;
   const priceError = quoteError || quoteResult?.status === "unavailable";
+  const priceMismatch = quoteResult?.status === "unavailable" ? quoteResult.reason : undefined;
   const history = historyResult?.status === "ready" ? historyResult.points : emptyHistory;
   const historyError = historyQueryError || historyResult?.status === "unavailable";
+  const historyMismatch = historyResult?.status === "unavailable" ? historyResult.reason : undefined;
   const market = useBistData(0, isBist);
   const liveData = market.stocks;
 
@@ -213,7 +215,7 @@ function AnalizPage({ asset }: { asset: Asset }) {
                 Sağlayıcı verisi
               </span>
             )}
-            {asset.providerSymbol && <Link to="/grafik" search={isBist ? { symbol: asset.symbol } : { asset: asset.id }} className="rounded-lg border border-border px-3 py-2 text-sm">Grafiği aç</Link>}
+            {asset.providerSymbol && <Link to="/grafik" search={{ asset: asset.id }} className="rounded-lg border border-border px-3 py-2 text-sm">Grafiği aç</Link>}
             <button disabled={!watch.storage.ready || Boolean(watch.storage.issue)} onClick={() => watch.toggle(trackedKey)} className="inline-flex items-center gap-2 bg-secondary border border-border rounded-lg px-3 py-2 text-sm hover:border-primary/40">
               <Star className={`w-4 h-4 ${watch.has(trackedKey) ? "fill-primary text-primary" : "text-muted-foreground"}`} />
               {watch.has(trackedKey) ? "Takipten Çıkar" : "Takibe Al"}
@@ -232,6 +234,7 @@ function AnalizPage({ asset }: { asset: Asset }) {
       {asset.providerSymbol
         ? <MarketDataStatus isLoading={loadingLive} isFetching={priceFetching} isError={priceError} hasData={!!liveStock} asOf={liveStock?.asOf} onRetry={() => refreshPrice()} />
         : <p role="status" className="text-sm text-muted-foreground">Bu katalog kaydına bağlı fiyat serisi yok.</p>}
+      {priceMismatch && <p role="status" className="text-sm text-muted-foreground">{assetPriceMismatchMessages[priceMismatch]}</p>}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <a href={asset.source} target="_blank" rel="noreferrer" className="text-sm underline">Katalog kaynağı</a>
         <CatalogSnapshotDate date={asset.date} />
@@ -323,6 +326,7 @@ function AnalizPage({ asset }: { asset: Asset }) {
             </div>
 
             <MarketDataStatus isLoading={historyLoading} isError={historyError} hasData={history.length > 0} asOf={history.at(-1)?.date} onRetry={() => refreshHistory()} label="Son tamamlanmış mum başlangıcı" />
+            {historyMismatch && historyMismatch !== priceMismatch && <p role="status" className="text-sm text-muted-foreground">{assetPriceMismatchMessages[historyMismatch]}</p>}
             {chartData.length > 1 && <Sparkline data={chartData} color={color} height={260} width={800} />}
 
             {history.length > 0 && (

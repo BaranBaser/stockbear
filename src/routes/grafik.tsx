@@ -8,7 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
 import { useCatalogAsset } from "@/hooks/use-asset-search";
-import { assetPriceUnit, supportsCatalogAI } from "@/lib/asset-catalog";
+import { assetPriceMismatchMessages, assetPriceUnit, supportsCatalogAI } from "@/lib/asset-catalog";
 import { readAssetHistory } from "@/lib/asset-catalog.functions";
 import { useWatchlist } from "@/lib/storage";
 import type { HistoryPoint } from "@/lib/market-feed";
@@ -367,6 +367,7 @@ function GrafikPage() {
           {assetPriceUnit(selected) && ` / ${assetPriceUnit(selected)}`} · {catalogData.source}
         </p>}
         {catalogData?.status === "unsupported" && <p role="status">Bu varlık için bağlı fiyat geçmişi yok.</p>}
+        {catalogData?.status === "unavailable" && catalogData.reason && <p role="status">{assetPriceMismatchMessages[catalogData.reason]}</p>}
         {selected && <div className="flex flex-wrap gap-3">
           <Link to="/analiz" search={{ asset: assetId }} className="underline">Analizi aç</Link>
           {supportsCatalogAI(selected) && <Link to="/ai" search={{ asset: assetId }} className="underline">AI analizini aç</Link>}

@@ -45,11 +45,13 @@ const optionalNumber = (value: unknown) =>
 const isoTime = (value: unknown) =>
   new Date(positive.parse(value) * 1000).toISOString();
 
+export class MarketSymbolMismatch extends Error {}
+
 export function parseQuote(value: unknown, expectedSymbol?: string) {
   const { meta } = chartSchema.parse(value);
   const symbol = z.string().min(1).parse(meta.symbol);
   if (expectedSymbol && symbol.toUpperCase() !== expectedSymbol.toUpperCase())
-    throw new Error("Veri sembolü eşleşmiyor.");
+    throw new MarketSymbolMismatch("Veri sembolü eşleşmiyor.");
   const price = positive.parse(meta.regularMarketPrice);
   const prevClose = positive.parse(
     meta.previousClose ?? meta.chartPreviousClose,

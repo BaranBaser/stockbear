@@ -3,6 +3,13 @@ export const assetKinds = [
 ] as const;
 export type AssetKind = (typeof assetKinds)[number];
 
+export const assetPriceMismatchMessages = {
+  currency_mismatch: "Sağlayıcı para birimi katalog kaydıyla uyuşmuyor.",
+  exchange_mismatch: "Sağlayıcı borsası katalog kaydıyla doğrulanamadı.",
+  symbol_mismatch: "Sağlayıcı sembolü katalog kaydıyla uyuşmuyor.",
+  instrument_mismatch: "Sağlayıcının varlık türü katalog kaydıyla uyuşmuyor.",
+} as const;
+
 export const assetLabels: Record<AssetKind, string> = {
   bist_pay: "BIST", us_hisse: "ABD hisseleri", fon: "Fon", byf: "BYF",
   kripto: "Kripto", metal: "Metal", doviz: "Döviz", endeks: "Endeks",
