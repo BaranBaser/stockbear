@@ -8,7 +8,7 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | 1.2 | Kronos (`ai.functions`) | SB-013 | IN_PROGRESS | Sunucu yapılandırması, OHLC ve ufuk doğrulaması, bir tekrar, zaman aşımı ve süreç içi devre kesici. Canlı servis ve sağlık kontrolü açık. |
 | 1.3 | Alarmlar (`alarm.tsx`) | SB-021, SB-022 | IN_PROGRESS | Yerel PostgreSQL'de scheduler yetkisi ve aynı alarm/fiyat zamanı mükerrer kayıt engeli test edildi. Cron, teslimat ve kapalı sekme açık. |
 | 1.4 | Bulut verisi (`local-data`, `storage`) | SB-001, SB-002, SB-003, SB-031, SB-032 | IN_PROGRESS | Sahiplik, çapraz CRUD, revision ve anonim erişim engeli yerel PostgreSQL'de JWT fixture ile test edildi. Gerçek Supabase hesapları, istemci eşitlemesi ve migrasyon onayı açık. |
-| 1.5 | Auth hatası | SB-001, SB-034 | TODO | — |
+| 1.5 | Auth hatası | SB-001, SB-034 | IN_PROGRESS | Hesap kapsamı açılmadan Supabase getUser ve ID eşleşmesi; geçici hatada açık seçimle ayrı misafir kapsamı. Birim ve entegrasyon fixture'ları; gerçek iki hesap ve e-posta akışları açık. |
 | 1.6 | Katalog tarihleri | SB-004, SB-006, SB-045 | TODO | — |
 | 1.7 | Açık mum | SB-015, SB-022 | TODO | — |
 | 1.8 | Yahoo (`market-feed`) | SB-015, SB-024, SB-046 | BLOCKED | Ticari kullanım, saklama ve dağıtım hakları için sağlayıcı kararı ve doğrulanmış lisans gerekli. |
@@ -110,4 +110,4 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | I · Veri ve hukuk | IN_PROGRESS | RLS migration'ı ağsız yerel PostgreSQL'de çalıştı. Gerçek hesaplar, senkron, arka plan teslimatı, hesap silme ve yasal yayın onayları açık. |
 | J · Doğrulama | IN_PROGRESS | 95 benzersiz kaynak ID ve 46 SB kaydı eşlendi. 7.1.5: 28 dosyada 183 test, tip, sır taraması, build ve 15 sayfalık smoke. Biçim denetimi başlangıç commit'inde de başarısız. Uygulama ve yayın ölçütleri açık. |
 
-Sıradaki P0 iş: 1.5 için geçici kimlik doğrulama hatasını yeniden üret ve eski hesabın verisini açmadan ayrı misafir kapsamını doğrula. 1.3 ve 1.4 için scheduler ve istemci eşitleme protokolü açık.
+Sıradaki P0 iş: 1.6 için katalog snapshot ve kaynak tarihlerini ayır. 1.3 ve 1.4 için scheduler ve istemci eşitleme protokolü, 1.5 için gerçek iki hesap doğrulaması açık.

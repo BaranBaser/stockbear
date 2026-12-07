@@ -30,7 +30,8 @@ const doNotSubscribe = () => () => {};
 export function AccountDataProvider({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const client = useQueryClient();
-  const scope = auth.loading || auth.error ? null : accountDataScope(auth.user?.id);
+  const canRead = !auth.loading && (!auth.error || auth.guestFallback);
+  const scope = canRead ? accountDataScope(auth.error ? undefined : auth.user?.id) : null;
   const value = useMemo(() => ({ scope, stores: scope ? makeStores(scope) : pendingStores }), [scope]);
   useEffect(() => {
     if (!scope) return;

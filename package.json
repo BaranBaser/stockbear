@@ -1,6 +1,6 @@
 {
   "name": "stockbear",
-  "version": "7.1.5",
+  "version": "7.1.6",
   "private": true,
   "sideEffects": false,
   "type": "module",

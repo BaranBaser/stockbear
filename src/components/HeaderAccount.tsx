@@ -30,6 +30,19 @@ export function HeaderAccount() {
         aria-label="Hesap yükleniyor"
       />
     );
+  if (auth.error)
+    return (
+      <details className="relative">
+        <summary className="cursor-pointer rounded-lg border border-border px-3 py-2 text-xs">
+          {auth.guestFallback ? "Misafir modu" : "Oturum doğrulanamadı"}
+        </summary>
+        <div className="absolute right-0 top-full z-50 mt-2 w-60 space-y-2 rounded-xl border border-border bg-popover p-3 text-xs shadow-xl">
+          <p role="status">Hesap kayıtların korunuyor. {auth.guestFallback ? "Değişiklikler yalnız misafir kayıtlarına yazılır." : "Bağlantıyı yeniden dene veya ayrı misafir kayıtlarını aç."}</p>
+          <button className="block underline" type="button" onClick={auth.retrySession}>Oturumu yeniden dene</button>
+          {!auth.guestFallback && <button className="block underline" type="button" onClick={auth.continueAsGuest}>Misafir olarak devam et</button>}
+        </div>
+      </details>
+    );
   if (auth.user)
     return (
       <details className="relative">
