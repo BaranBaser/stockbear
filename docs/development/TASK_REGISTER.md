@@ -42,7 +42,7 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-036 | Geçmiş kimlik bilgisi bulgusunun kapatılması | IN_PROGRESS · f65e558, token rotasyonu açık |
 | SB-037 | Eski bağımlılıkların güncellenmesi | TODO |
 | SB-038 | Test coverage, browser testleri ve finansal doğrulama | TODO |
-| SB-039 | PWA ve offline çalışma | TODO |
+| SB-039 | PWA ve offline çalışma | IN_PROGRESS · manifest ve yerel tarayıcıda genel offline açılış doğrulandı |
 | SB-040 | Android ve iOS uygulamasına dönüştürme | TODO |
 | SB-041 | Finansal tablolar ve temel analiz | TODO |
 | SB-042 | Monitoring, loglama ve servis sağlık kontrolleri | TODO |

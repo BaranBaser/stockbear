@@ -96,7 +96,7 @@ try {
       assert.ok(inlineScripts.every(([, attrs]) => attrs.includes(`nonce="${nonce}"`)), `Inconsistent SSR nonce on ${path}`);
       assert.match(html, /<html[^>]+lang="tr"/);
       assert.doesNotMatch(html, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
-      assert.doesNotMatch(html, /rel="manifest"/);
+      assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/);
       if (path === "/" || path === "/ayarlar") {
         assert.ok(html.replace(/<!-- -->/g, "").includes(`Sürüm ${app.version}</p>`), `Missing app version on ${path}`);
       }
@@ -122,9 +122,25 @@ try {
   const worker = await fetchPath("/sw.js");
   assert.equal(worker.status, 200);
   assert.match(worker.headers.get("content-type"), /javascript/);
-  assert.match(await worker.text(), /registration\.unregister/);
+  assert.match(await worker.text(), /stockbear-offline-shell-/);
+  const manifestResponse = await fetchPath("/manifest.webmanifest");
+  assert.equal(manifestResponse.status, 200);
+  assert.match(manifestResponse.headers.get("content-type"), /json/);
+  const manifest = await manifestResponse.json();
+  assert.equal(manifest.scope, "/");
+  assert.equal(manifest.start_url, "/");
+  assert.equal(manifest.display, "standalone");
+  assert.ok(manifest.icons.some(({ purpose }) => purpose === "maskable"));
+  for (const icon of manifest.icons) {
+    const image = await fetchPath(icon.src);
+    assert.equal(image.status, 200);
+    assert.match(image.headers.get("content-type"), /image\/png/);
+    const bytes = Buffer.from(await image.arrayBuffer());
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], icon.sizes.split("x").map(Number));
+  }
+  assert.match(await (await fetchPath("/offline.html")).text(), /Bağlantı kurulamadı/);
   console.log(
-    `Release smoke passed: health methods, ${paths.length} pages, ${assets.length} assets, 404 and retired worker.`,
+    `Release smoke passed: health methods, ${paths.length} pages, ${assets.length} assets, 404 and PWA files.`,
   );
 } catch (error) {
   console.error(error);

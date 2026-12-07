@@ -42,7 +42,8 @@
         color: #b6b6c1;
         line-height: 1.65;
       }
-      button {
+      a {
+        display: inline-block;
         border: 0;
         border-radius: 10px;
         padding: 13px 20px;
@@ -50,9 +51,10 @@
         color: #161411;
         font: inherit;
         font-weight: 600;
+        text-decoration: none;
         cursor: pointer;
       }
-      button:focus-visible {
+      a:focus-visible {
         outline: 3px solid white;
         outline-offset: 4px;
       }
@@ -69,7 +71,7 @@
         Fiyat ve analiz verileri ağ bağlantısı gerektirir. Eski fiyatlar güncel
         veri olarak gösterilmez.
       </p>
-      <button type="button" onclick="location.reload()">Tekrar dene</button>
+      <a href="/">Ana sayfayı yeniden aç</a>
     </main>
   </body>
 </html>

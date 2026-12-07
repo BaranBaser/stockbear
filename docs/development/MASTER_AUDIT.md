@@ -34,7 +34,7 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | 2.18 | `__root`/`AppShell` | SB-044 | TODO | — |
 | 2.19 | sitemap/robots | SB-039, SB-045 | TODO | — |
 | 2.20 | merkezi route metadata | SB-044, SB-045 | TODO | — |
-| 2.21 | PWA kalıntıları | SB-039, SB-040 | TODO | — |
+| 2.21 | PWA kalıntıları | SB-039, SB-040 | IN_PROGRESS | Manifest, ikonlar, kontrollü servis çalışanı ve güncelleme bildirimi. Eski worker geçişi ve cihaz kurulumu gerçek cihazda açık. |
 | 2.22 | Test kapsamı | SB-001, SB-034, SB-038 | TODO | — |
 | 2.23 | CI lint | SB-037, SB-038 | IN_PROGRESS | Tüm repo anlamsal lint CI'a eklendi. Tam biçim denetiminde kalıtsal borç var. |
 | 2.24 | Git/deploy | SB-035, SB-045 | IN_PROGRESS | Vercel production alias kaydı doğrulandı. 7d95738 Netlify deploy API: state=error, summary=unavailable; build API 401, gerçek hata satırı görünmüyor. Netlify kontrolü aktif. |
@@ -67,7 +67,7 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | 4.1 | Takvim ve diğer listelerde key={i} yerine stabil ID. | SB-038, SB-044 | TODO | — |
 | 4.2 | robots.txt | SB-035, SB-045 | TODO | — |
 | 4.3 | Sitemap | SB-039, SB-045 | TODO | — |
-| 4.4 | offline.html'i aktif PWA fallback ile entegre et, kullanılmayan kalıntıları güvenle temizle. | SB-039 | TODO | — |
+| 4.4 | offline.html'i aktif PWA fallback ile entegre et, kullanılmayan kalıntıları güvenle temizle. | SB-039 | DONE | Önceki unregister kodu değiştirildi. Yerel tarayıcıda sunucu durdurulunca doğrudan Portföy adresinde genel offline sayfa göründü. Worker yalnız kendi eski cache sürümlerini temizler. |
 | 4.5 | ~210KB stockbear-logo.png | SB-040, SB-044 | TODO | — |
 | 4.6 | SVG favicon, apple-touch-icon ve manifest ikonları | SB-039, SB-040 | TODO | — |
 | 4.7 | HANDOFF.md sahipliğini doğrula, ekip için tek gerçek kaynak, uygun commit veya gitignore | SB-045 | BLOCKED | Mevcut HANDOFF.md kullanıcı değişikliği; sahiplik ve taşıma yetkisi bekleniyor. |
@@ -105,9 +105,9 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | Kapsam | Durum | Kanıt veya engel |
 | --- | --- | --- |
 | G · Web | IN_PROGRESS | Vercel API, `stockbear-theta.vercel.app` için production dağıtımını `58b2c07` olarak doğruladı. Önizlemeler ayrı. Eski alan adı atıfları, gerçek e-posta teslimi ve iki hesaplı test açık. |
-| G · PWA | TODO | Manifest, aktif servis çalışanı, offline/özel veri ayrımı ve cihaz testi açık. |
+| G · PWA | IN_PROGRESS | Manifest, aktif servis çalışanı, güncelleme bildirimi ve genel offline sayfa mevcut. Gerçek cihaz kurulumu, kişisel yerel offline iş akışları ve kuyruk açık. |
 | H · Android/Play | BLOCKED | APK/AAB henüz üretilmedi. Kalıcı HTTPS origin ve package kimliği onayı, gerçek imza sertifikası, Play hesabı ve cihaz testleri gerekiyor. Resmî [hedef API](https://support.google.com/googleplay/android-developer/answer/11926878) yeni telefon uygulamaları için API 36, uygun yeni kişisel hesaplarda [kapalı test](https://support.google.com/googleplay/android-developer/answer/14151465) 12 test kullanıcısı ve kesintisiz 14 gün gerektiriyor. [Tek seferlik kayıt ücreti](https://support.google.com/googleplay/android-developer/answer/6112435) 25 ABD doları; bu çalışma kapsamında ödeme yok. |
 | I · Veri ve hukuk | IN_PROGRESS | RLS migration'ı ağsız yerel PostgreSQL'de çalıştı. Gerçek hesaplar, senkron, arka plan teslimatı, hesap silme ve yasal yayın onayları açık. |
 | J · Doğrulama | IN_PROGRESS | 95 benzersiz kaynak ID ve 46 SB kaydı eşlendi. Tip, anlamsal lint, birim testleri, yerel RLS, build ve 15 sayfalık smoke uygulandı. Biçim denetimi başlangıç commit'inde de başarısız. Uygulama ve yayın ölçütleri açık. |
 
-Kalan P0: 1.7'de yeni takvim yılları ve sağlayıcı doğrulaması; 1.9'da gerçek auth/PWA akışları; 1.10'da paylaşılan limiter ve kuyruk; 1.3–1.5'te gerçek hesap ve teslimat. Takvim kaynakları: [BIST tatilleri](https://www.borsaistanbul.com/resmi-tatil-gunleri), [BIST işlem saatleri](https://www.borsaistanbul.com/piyasalar/pay-piyasasi/islem-saatleri), [Nasdaq](https://www.nasdaq.com/holidayandtradinghours), [NYSE](https://www.nyse.com/trade/hours-calendars). Sıradaki bağımsız yayın işi: 2.21 ve 4.4, güvenli PWA temeli.
+Kalan P0: 1.7'de yeni takvim yılları ve sağlayıcı doğrulaması; 1.9'da gerçek auth/PWA akışları; 1.10'da paylaşılan limiter ve kuyruk; 1.3–1.5'te gerçek hesap ve teslimat. Takvim kaynakları: [BIST tatilleri](https://www.borsaistanbul.com/resmi-tatil-gunleri), [BIST işlem saatleri](https://www.borsaistanbul.com/piyasalar/pay-piyasasi/islem-saatleri), [Nasdaq](https://www.nasdaq.com/holidayandtradinghours), [NYSE](https://www.nyse.com/trade/hours-calendars). Sıradaki bağımsız P1: 2.3, varlık geçmişinin sağlayıcı, fiyat birimi ve eksik veri sözleşmesi.
