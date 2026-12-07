@@ -99,6 +99,14 @@ Portföy, takip, alarmlar ve alarm geçmişi bu tarayıcıda misafir veya giriş
 
 **Ayarlar → Veri ve yedekler** bölümünden etkin kaydın JSON yedeği alınabilir. Eski, sahibi bilinmeyen kayıtlar korunur. Bunları ayrı yedekleyebilir veya açık onayla, dolu olmayan hedef kayıt grubuna kopyalayabilirsiniz. Kayıt sıfırlama etkin hesap/misafir alanını hedefler. Yedeklere parolalar ve oturum anahtarları dahil edilmez.
 
+### Yasal ve veri sorumlusu
+
+- **Veri sorumlusunun adı veya ticaret unvanı:** [DOLDURULACAK]
+- **Veriyle ilgili başvurular için iletişim:** [DOLDURULACAK]
+- **KVKK aydınlatma metni bağlantısı:** [DOLDURULACAK]
+
+Bu alanların doğrulanması ve yayımlanması `DOC-KVKK` göreviyle izlenir.
+
 ## Mimari ve test
 
 - **UI ve sunucu:** React 19, TanStack Start/Router, Vite, Nitro, Tailwind CSS.

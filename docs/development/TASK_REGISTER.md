@@ -50,3 +50,9 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-044 | Arayüz kalitesinin ve kullanılabilirliğin artırılması | TODO |
 | SB-045 | Proje belgelerinin güncellenmesi | TODO |
 | SB-046 | Finansal veri kullanım ve dağıtım hakları | BLOCKED · sağlayıcı koşulları ve lisans kararı |
+
+## Belgelendirme görevleri
+
+| Görev | Konu | Durum |
+| --- | --- | --- |
+| DOC-KVKK | Veri sorumlusunun doğrulanmış adı veya unvanı, iletişim kanalı ve yayımlanmış KVKK aydınlatma metni bağlantısıyla README'deki yer tutucuları değiştir. | TODO · Yetkili bilgiler bekleniyor. |
