@@ -11,6 +11,7 @@ import {
   batchInput,
 } from "../market-feed";
 import { compareOptionalNumber } from "../optional-financial-value";
+import { rankMarketQuotes } from "../market-rankings";
 
 const chart = (symbol = "THYAO.IS") => ({
   meta: {
@@ -48,6 +49,25 @@ it("keeps the latest Istanbul quote day and excludes failed refreshes", () => {
   ];
   expect(latestQuoteDay(quotes, ["RETAINED"])).toEqual(quotes.slice(1, 3));
   expect(latestQuoteDay(quotes, quotes.map(({ symbol }) => symbol))).toEqual([]);
+});
+
+it("ranks the common quote day with directional movers and known volumes only", () => {
+  const quotes = [
+    { symbol: "DOWN", changePercent: -3, volume: 0 },
+    { symbol: "FLAT", changePercent: 0, volume: 20 },
+    { symbol: "UP", changePercent: 4, volume: null },
+    { symbol: "NEXT", changePercent: 2, volume: 5 },
+    { symbol: "OLD", changePercent: 98, volume: 500 },
+    { symbol: "RETAINED", changePercent: -99, volume: 900 },
+  ].map((quote) => ({
+    ...quote,
+    asOf: quote.symbol === "OLD" ? "2026-12-04T15:00:00Z" : "2026-12-07T15:00:00Z",
+  }));
+  const latest = latestQuoteDay(quotes, ["RETAINED"]);
+  expect(rankMarketQuotes(latest, "gainers").map(({ symbol }) => symbol)).toEqual(["UP", "NEXT"]);
+  expect(rankMarketQuotes(latest, "losers").map(({ symbol }) => symbol)).toEqual(["DOWN"]);
+  expect(rankMarketQuotes(latest, "volume").map(({ symbol }) => symbol)).toEqual(["FLAT", "NEXT", "DOWN"]);
+  expect(rankMarketQuotes(latest.filter(({ symbol }) => symbol === "DOWN"), "gainers")).toEqual([]);
 });
 
 describe("market feed", () => {

@@ -1,7 +1,8 @@
-import { compareOptionalNumber, formatOptionalNumber } from "@/lib/optional-financial-value";
+import { formatOptionalNumber } from "@/lib/optional-financial-value";
 import { ContentFeedStatus } from "@/components/ContentFeedStatus";
 import { HomeMarketStatus } from "@/components/HomeMarketStatus";
 import { useBistData } from "@/lib/useBistData";
+import { rankMarketQuotes } from "@/lib/market-rankings";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import {
@@ -24,7 +25,6 @@ import { SECTOR_MAP } from "@/lib/market-data";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchIndexes, fetchNews } from "@/lib/ai.functions";
 import { useQuery } from "@tanstack/react-query";
-import type { StockData } from "@/lib/ai.functions";
 
 type DisplayItem = {
   symbol: string;
@@ -108,15 +108,11 @@ function Dashboard() {
 
   const displayStocks: DisplayItem[] = useMemo(
     () =>
-      bistData.length > 0
-        ? bistData.map((d: StockData) => ({
-            ...d,
-            change: d.change,
-            changePercent: d.changePercent,
-            sector: SECTOR_MAP[d.symbol] || "Diğer",
-          }))
-        : [],
-    [bistData],
+      market.latestStocks.map((quote) => ({
+        ...quote,
+        sector: SECTOR_MAP[quote.symbol] || "Diğer",
+      })),
+    [market.latestStocks],
   );
   const displayIndexes = indexes;
 
@@ -150,23 +146,15 @@ function Dashboard() {
   }, [displayStocks]);
 
   const gainers = useMemo(
-    () =>
-      [...displayStocks]
-        .sort((a, b) => b.changePercent - a.changePercent)
-        .slice(0, 5),
+    () => rankMarketQuotes(displayStocks, "gainers").slice(0, 5),
     [displayStocks],
   );
   const losers = useMemo(
-    () =>
-      [...displayStocks]
-        .sort((a, b) => a.changePercent - b.changePercent)
-        .slice(0, 5),
+    () => rankMarketQuotes(displayStocks, "losers").slice(0, 5),
     [displayStocks],
   );
   const highVolume = useMemo(
-    () => market.latestStocks
-      .filter((stock) => stock.volume !== null)
-      .sort((a, b) => compareOptionalNumber(a.volume, b.volume, false) || a.symbol.localeCompare(b.symbol)),
+    () => rankMarketQuotes(market.latestStocks, "volume"),
     [market.latestStocks],
   );
 
@@ -419,6 +407,7 @@ function Dashboard() {
             </Link>
           </div>
           <div className="space-y-2">
+            {!gainers.length && <p className="text-sm text-muted-foreground">{displayStocks.length ? "Yükselen hisse yok." : "Sıralama için fiyat verisi yok."}</p>}
             {gainers.map((s: DisplayItem) => (
               <Link
                 key={s.symbol}
@@ -462,6 +451,7 @@ function Dashboard() {
             </Link>
           </div>
           <div className="space-y-2">
+            {!losers.length && <p className="text-sm text-muted-foreground">{displayStocks.length ? "Düşen hisse yok." : "Sıralama için fiyat verisi yok."}</p>}
             {losers.map((s: DisplayItem) => (
               <Link
                 key={s.symbol}
@@ -500,6 +490,7 @@ function Dashboard() {
             </h3>
           </div>
           <div className="space-y-3">
+            {!sectors.length && <p className="text-sm text-muted-foreground">Sektör karşılaştırması için fiyat verisi yok.</p>}
             {sectors
               .sort(
                 (
@@ -551,6 +542,7 @@ function Dashboard() {
             Tümünü Gör
           </Link>
         </div>
+        {!highVolume.length && <p className="text-sm text-muted-foreground">Sıralama için hacim verisi yok.</p>}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {highVolume.slice(0, 5).map((s) => (
             <Link
@@ -595,7 +587,7 @@ function Dashboard() {
           <div>
             <div className="font-semibold">Detaylı Hisse Analizi</div>
             <p className="text-sm text-muted-foreground">
-              {displayStocks.length}+ hisse için teknik analiz, grafikler, RSI,
+              Teknik analiz, grafikler, RSI,
               MACD ve sağlayıcı fiyat verisi.
             </p>
           </div>
@@ -621,7 +613,7 @@ function Dashboard() {
           </a>
         </nav>
         <div className="text-xs text-muted-foreground">
-          {displayStocks.length}+ hisse
+          {bistData.length} fiyat kaydı
         </div>
       </footer>
 

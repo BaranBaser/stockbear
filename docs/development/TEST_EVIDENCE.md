@@ -1,5 +1,7 @@
 # Yerel test kanıtı · 7 Aralık 2026
 
+V7.1.9 · 2.2. TypeScript, lint, 199 test, yerel RLS, build, secret kontrolü ve 15 sayfalık smoke geçti. Karışık gün ve başarısız yenileme regresyonu, yön sıraları ve hacimde eksik/sıfır ayrımı test edildi.
+
 V7.1.8 · 1.7, 1.9, 1.10. Node 24 ve npm 11 ile temiz kurulum, secret kontrolü, TypeScript, lint, 29 dosyada 198 test, yerel RLS, build ve release smoke geçti. Smoke 15 sayfa ve 48 varlığı, istek başına CSP nonce değerini, yerel font lisansını ve RPC yöntem/URL sınırını doğruladı. Orta eşikte bağımlılık denetimi geçti ve geliştirme zincirinde yedi düşük seviye bulgu bildirdi. Dağıtık limit ve canlı RLS için yerel kanıt yeterli değildir.
 
 7 Aralık 2026 · V6 `2092a09`: Node 24 ile tip kontrolü, lint, 25 dosyada 162 test, orta eşikte audit (7 düşük), build ve 15 sayfa / 48 statik dosya smoke başarılı. Yeni testler Nasdaq kimliği ve kalıcı kod, gram/ons ayrımı, kripto yıllıklandırması, dört paralel istek sınırı ve eksik veriyle BEKLE ayrımını kapsar.

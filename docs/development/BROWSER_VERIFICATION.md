@@ -1,5 +1,7 @@
 # Yerel tarayıcı kanıtı · 7 Aralık 2026
 
+V7.1.9 · Yerel production build üzerinde Piyasa filtrelerinden Düşen ve En Yüksek Hacim açıldı. 7 Aralık İstanbul zaman damgalı gerçek sağlayıcı satırları doğru yönde sıralandı. Ana sayfadaki dört sıralama bölümü açıldı. Karışık gün denetimi regresyon testindedir.
+
 V7.1.8 · Yerel production build tarayıcıda açıldı. THYAO günlük mum grafiği ve son tamamlanmış mum başlangıcı etiketi göründü. Menüden Hisse Analiz sayfasına geçişte konsol hatası gözlenmedi. Bu kontrol canlı Vercel yapılandırmasını veya canlı alarm teslimatını kapsamaz.
 
 V6 `2092a09`: AI → Sinyal Analizi → Nasdaq/NVDA seçimiyle gerçek sonuç; metal evreninde GC, PA, PL ve SI sonuçları USD/troy ons; SI bağlantısında 252 mumla AI. BTC bağlantısında 365 yıllık gözlem yaklaşımı doğrulandı. Eurobond kaydı veri eşlemesi olmadığı için sinyal üretmedi. 390 px'de AAPL ve GC mum grafiği açıldı, GC hacim katmanı 126/126 gözlem gösterdi. Varsayılan THYAO mum grafiği açıldı.

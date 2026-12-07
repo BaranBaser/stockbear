@@ -15,7 +15,7 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | 1.9 | Güvenlik başlıkları (`server-policy`) | SB-035 | IN_PROGRESS | SSR nonce, HTTPS HSTS, Permissions-Policy, COOP/CORP ve self-host Inter. Gerçek Supabase OAuth ve cihaz PWA/TWA akışları açık. |
 | 1.10 | API koruması | SB-023, SB-024, SB-025 | IN_PROGRESS | TanStack /_serverFn GET ve URL sınırı, sınırlı süreç içi istemci bütçesi/eşzamanlılık. Dağıtık ve hesap bazlı sınır, kuyruk ve maliyet bütçesi açık. |
 | 2.1 | Master sembol/sektör (`market-data`, `SECTOR_MAP`) | SB-004, SB-005, SB-006 | TODO | — |
-| 2.2 | `useBistData`/`latestQuoteDay` | SB-014, SB-023 | TODO | — |
+| 2.2 | `useBistData`/`latestQuoteDay` | SB-014, SB-023 | DONE | Ana sayfa, sektör özeti ve Piyasa sıralamaları son İstanbul veri gününü ortak kullanır. Tümü görünümü eski kayıtları işaretleyerek korur. Karışık gün regresyonu ve tarayıcı sıralaması geçti. |
 | 2.3 | `asset-history` | SB-005, SB-007, SB-014, SB-015 | TODO | — |
 | 2.4 | `ai.functions` | SB-005, SB-023, SB-026 | TODO | — |
 | 2.5 | `resolveStoredShare` KOZAA/KOZAL | SB-004, SB-005 | TODO | — |
@@ -110,4 +110,4 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | I · Veri ve hukuk | IN_PROGRESS | RLS migration'ı ağsız yerel PostgreSQL'de çalıştı. Gerçek hesaplar, senkron, arka plan teslimatı, hesap silme ve yasal yayın onayları açık. |
 | J · Doğrulama | IN_PROGRESS | 95 benzersiz kaynak ID ve 46 SB kaydı eşlendi. Tip, anlamsal lint, birim testleri, yerel RLS, build ve 15 sayfalık smoke uygulandı. Biçim denetimi başlangıç commit'inde de başarısız. Uygulama ve yayın ölçütleri açık. |
 
-Kalan P0: 1.7'de yeni takvim yılları ve sağlayıcı doğrulaması; 1.9'da gerçek auth/PWA akışları; 1.10'da paylaşılan limiter ve kuyruk; 1.3–1.5'te gerçek hesap ve teslimat. Takvim kaynakları: [BIST tatilleri](https://www.borsaistanbul.com/resmi-tatil-gunleri), [BIST işlem saatleri](https://www.borsaistanbul.com/piyasalar/pay-piyasasi/islem-saatleri), [Nasdaq](https://www.nasdaq.com/holidayandtradinghours), [NYSE](https://www.nyse.com/trade/hours-calendars). Sıradaki bağımsız P1: 2.2, ana sayfa ve piyasa özetinde eski kotasyonların sıralamaya girmesini engelle.
+Kalan P0: 1.7'de yeni takvim yılları ve sağlayıcı doğrulaması; 1.9'da gerçek auth/PWA akışları; 1.10'da paylaşılan limiter ve kuyruk; 1.3–1.5'te gerçek hesap ve teslimat. Takvim kaynakları: [BIST tatilleri](https://www.borsaistanbul.com/resmi-tatil-gunleri), [BIST işlem saatleri](https://www.borsaistanbul.com/piyasalar/pay-piyasasi/islem-saatleri), [Nasdaq](https://www.nasdaq.com/holidayandtradinghours), [NYSE](https://www.nyse.com/trade/hours-calendars). Sıradaki bağımsız yayın işi: 2.21 ve 4.4, güvenli PWA temeli.

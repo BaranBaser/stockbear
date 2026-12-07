@@ -3,6 +3,7 @@ import { catalogDate, catalogNotice, searchShares, shares } from "@/lib/catalog"
 import { AssetSearchResults } from "@/components/AssetSearch";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
+import { rankMarketQuotes, type MarketRanking } from "@/lib/market-rankings";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { TrendingUp, TrendingDown, RefreshCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter, AlertCircle } from "lucide-react";
@@ -27,7 +28,7 @@ type SortKey = "symbol" | "sector" | "price" | "changePercent" | "volume" | "hig
 
 function PiyasaPage() {
   const { asset } = Route.useSearch();
-  const [tab, setTab] = useState<"all" | "gainers" | "losers" | "volume">("all");
+  const [tab, setTab] = useState<"all" | MarketRanking>("all");
   const [search, setSearch] = useState("");
   const [sectorFilter, setSectorFilter] = useState("Tümü");
   const [sortKey, setSortKey] = useState<SortKey | null>("symbol");
@@ -39,13 +40,15 @@ function PiyasaPage() {
   const { isLoading, refetch, isFetching, isError } = market;
 
   const displayData = liveData;
+  const latest = market.latestStocks;
+  const latestSymbols = useMemo(() => new Set(latest.map(({ symbol }) => symbol)), [latest]);
 
   const catalogMatches = useMemo(() => search.trim() ? searchShares(search) : [], [search]);
   const missingQuotes = catalogMatches.filter(({ symbol }) => !liveData.some((quote) => quote.symbol === symbol));
   const sectors = ["Tümü", ...Array.from(new Set(displayData.map((s) => s.sector)))];
 
   const filtered = useMemo(() => {
-    let arr = [...displayData];
+    let arr = tab === "all" ? [...displayData] : rankMarketQuotes(latest, tab);
 
     // Arama filtresi
     if (search) {
@@ -57,11 +60,6 @@ function PiyasaPage() {
     if (sectorFilter !== "Tümü") {
       arr = arr.filter((s) => s.sector === sectorFilter);
     }
-
-    // Tab filtresi
-    if (tab === "gainers") arr = arr.filter((s) => s.changePercent > 0);
-    if (tab === "losers") arr = arr.filter((s) => s.changePercent < 0);
-    if (tab === "volume" && !sortKey) arr.sort((a, b) => compareOptionalNumber(a.volume, b.volume, false));
 
     // Sıralama
     if (sortKey) {
@@ -82,7 +80,7 @@ function PiyasaPage() {
     }
 
     return arr;
-  }, [tab, search, sectorFilter, sortKey, sortAsc, displayData, catalogMatches]);
+  }, [tab, search, sectorFilter, sortKey, sortAsc, displayData, latest, catalogMatches]);
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -99,7 +97,6 @@ function PiyasaPage() {
     return sortAsc ? <ArrowUp className="w-3 h-3 text-primary" /> : <ArrowDown className="w-3 h-3 text-primary" />;
   };
 
-  const latest = market.latestStocks;
   const latestDate = latest[0]?.asOf;
   const gainers = latest.filter((s) => s.changePercent > 0).length;
   const losers = latest.filter((s) => s.changePercent < 0).length;
@@ -179,7 +176,8 @@ function PiyasaPage() {
                     key={t.k}
                     onClick={() => {
                       setTab(t.k as typeof tab);
-                      if (t.k === "volume") { setSortKey("volume"); setSortAsc(false); }
+                      setSortKey(t.k === "all" ? "symbol" : null);
+                      setSortAsc(true);
                     }}
                     className={`px-3 py-2 rounded-lg text-sm text-left transition-colors ${tab === t.k ? "bg-primary text-primary-foreground font-medium" : "hover:bg-secondary text-muted-foreground"}`}
                   >
@@ -271,7 +269,11 @@ function PiyasaPage() {
                       {s.symbol}
                       <span className="block max-w-[120px] truncate text-xs font-normal text-muted-foreground">{s.name}</span>
                     </Link>
-                    <div className="text-[10px] text-muted-foreground">{new Date(s.asOf).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}{market.unavailableSymbols.includes(s.symbol) ? " · Yenilenemedi" : ""}</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {new Date(s.asOf).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}
+                      {isError || market.unavailableSymbols.includes(s.symbol) ? " · Yenilenemedi" : ""}
+                      {latestDate && !latestSymbols.has(s.symbol) && !market.unavailableSymbols.includes(s.symbol) ? " · Önceki veri günü" : ""}
+                    </div>
                   </td>
                   <td className="text-muted-foreground text-xs">{s.sector}</td>
                   <td className="text-right font-medium">{typeof s.price === "number" ? s.price.toFixed(2) : s.price} TL</td>
@@ -292,7 +294,7 @@ function PiyasaPage() {
                 </tr>
               ))}
               {filtered.length === 0 && !isLoading && (
-                <tr><td colSpan={8} className="p-8 text-center text-muted-foreground text-sm">{isError ? "Piyasa verisi alınamadı." : "Aramanızla eşleşen hisse bulunamadı."}</td></tr>
+                <tr><td colSpan={8} className="p-8 text-center text-muted-foreground text-sm">{isError ? "Piyasa verisi alınamadı." : tab === "all" ? "Aramanızla eşleşen hisse bulunamadı." : "Bu görünüm için son veri gününde eşleşen hisse yok."}</td></tr>
               )}
             </tbody>
           </table>
