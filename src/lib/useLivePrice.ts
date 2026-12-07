@@ -2,11 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchSingleStock } from "@/lib/ai.functions";
 
-export function useLivePrice(symbol: string) {
+export function useLivePrice(symbol: string, enabled = true) {
   const fetchSingle = useServerFn(fetchSingleStock);
   const query = useQuery({
     queryKey: ["live-price", symbol],
     queryFn: () => fetchSingle({ data: { symbol } }),
+    enabled,
     staleTime: 60_000,
     refetchInterval: 120_000,
     retry: false,

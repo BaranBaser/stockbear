@@ -31,7 +31,7 @@ const phaseOne: Asset[] = [
     providerSymbol: null, status: "listed", subtype: "Devlet tahvili", aliases: [],
   },
   ...[
-    ["GC", "Altın", "COMEX", "altin"], ["SI", "Gümüş", "COMEX", "gumus gram gümüş"],
+    ["GC", "Altın", "COMEX", "altin"], ["SI", "Gümüş", "COMEX", "gumus"],
     ["PL", "Platin", "NYMEX", ""], ["PA", "Paladyum", "NYMEX", "palladium"],
   ].map(([symbol, name, market, alias]): Asset => ({
     id: "metal:" + market + ":" + symbol, kind: "metal", symbol,

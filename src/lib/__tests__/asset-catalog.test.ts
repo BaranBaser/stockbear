@@ -29,7 +29,8 @@ describe("yatırım aracı kataloğu", () => {
     const silver = searchAssets("gümüş").rows[0];
     expect(silver).toMatchObject({ symbol: "SI", currency: "USD", providerSymbol: "SI=F" });
     expect(getAsset(silver.id)?.subtype).toMatch(/Vadeli.*ons/);
-    expect(searchAssets("gram gümüş").rows[0]?.id).toBe(silver.id);
+    expect(searchAssets("gram gümüş").total).toBe(0);
+    expect(searchAssets("gram altın").total).toBe(0);
   });
 
   it("resmî fon ve eurobond ISIN'lerini ve BTC'yi arar", () => {

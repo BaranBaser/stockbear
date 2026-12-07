@@ -1,13 +1,17 @@
 import type { IChartApi, UTCTimestamp } from "lightweight-charts";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Search, TrendingUp, TrendingDown } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { SharePicker } from "@/components/SharePicker";
-import { CatalogToolPage } from "@/components/CatalogToolPage";
+import { useCatalogAsset } from "@/hooks/use-asset-search";
+import { assetPriceUnit, supportsCatalogAI } from "@/lib/asset-catalog";
+import { readAssetHistory } from "@/lib/asset-catalog.functions";
+import { useWatchlist } from "@/lib/storage";
+import type { HistoryPoint } from "@/lib/market-feed";
 import { fetchStockHistory } from "@/lib/ai.functions";
 import { calcRSISeries } from "@/lib/ml.engine";
 import { stocks } from "@/lib/market-data";
@@ -28,16 +32,10 @@ export const Route = createFileRoute("/grafik")({
       { property: "og:title", content: "Teknik Grafik — stockbear" },
     ],
   }),
-  component: GrafikRoute,
+  component: GrafikPage,
 });
 
-function GrafikRoute() {
-  const { asset } = Route.useSearch();
-  const navigate = Route.useNavigate();
-  return asset ? <CatalogToolPage id={asset} mode="chart" onSelect={(selected) =>
-    void navigate({ search: selected.kind === "bist_pay" ? { symbol: selected.symbol } : { asset: selected.id } })
-  } /> : <GrafikPage />;
-}
+const emptyHistory: HistoryPoint[] = [];
 
 function computeSMA(closes: number[], period: number): (number | undefined)[] {
   const result: (number | undefined)[] = [];
@@ -71,7 +69,7 @@ function computeEMA(closes: number[], period: number): (number | undefined)[] {
 }
 
 function GrafikPage() {
-  const { symbol = "THYAO" } = Route.useSearch();
+  const { symbol = "THYAO", asset: assetId } = Route.useSearch();
   const navigate = useNavigate();
   const [range, setRange] = useState<"1mo" | "3mo" | "6mo" | "1y" | "2y">("6mo");
   const [indicators, setIndicators] = useState({
@@ -80,22 +78,41 @@ function GrafikPage() {
     ema12: false,
     bollinger: false,
     rsi: false,
+    volume: false,
   });
   const [searchInput, setSearchInput] = useState(symbol);
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
 
   const fetchHistory = useServerFn(fetchStockHistory);
+  const fetchCatalogHistory = useServerFn(readAssetHistory);
+  const { data: selected } = useCatalogAsset(assetId);
+  const watch = useWatchlist();
 
-  const { data: history = [], isLoading, isError: historyError, refetch: refreshHistory } = useQuery({
+  const legacyHistory = useQuery({
     queryKey: ["stock-history", symbol, range],
     queryFn: () => fetchHistory({ data: { symbol, range } }),
+    enabled: !assetId,
     retry: false,
     staleTime: 300_000,
     throwOnError: false,
   });
+  const catalog = useQuery({
+    queryKey: ["catalog-history", assetId, range],
+    queryFn: () => fetchCatalogHistory({ data: { id: assetId!, range } }),
+    enabled: Boolean(assetId),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const catalogData = catalog.data;
+  const history = assetId
+    ? (catalogData?.status === "ready" ? catalogData.points : emptyHistory)
+    : (legacyHistory.data ?? emptyHistory);
+  const isLoading = assetId ? catalog.isLoading : legacyHistory.isLoading;
+  const historyError = assetId ? catalog.isError || catalogData?.status === "unavailable" : legacyHistory.isError;
+  const refreshHistory = assetId ? catalog.refetch : legacyHistory.refetch;
 
-  const quote = useLivePrice(symbol);
+  const quote = useLivePrice(symbol, !assetId);
   const { price, changePercent, isLoading: priceLoading, hasData } = quote;
 
   const stockName = useMemo(
@@ -172,13 +189,21 @@ function GrafikPage() {
     }]);
   }, [closes, history, indicators.rsi]);
 
+  const volumeData = useMemo(() => indicators.volume ? history.flatMap((point) =>
+    point.volume === null ? [] : [{
+      time: Math.floor(new Date(point.date).getTime() / 1000) as UTCTimestamp,
+      value: point.volume,
+      color: point.close >= point.open ? "#22c55e66" : "#ef444466",
+    }],
+  ) : [], [history, indicators.volume]);
+
   useEffect(() => {
     if (!chartContainerRef.current || candleData.length === 0) return;
 
     let cancelled = false;
 
     const init = async () => {
-      const { createChart, CandlestickSeries, LineSeries } = await import("lightweight-charts");
+      const { createChart, CandlestickSeries, HistogramSeries, LineSeries } = await import("lightweight-charts");
 
       if (cancelled || !chartContainerRef.current) return;
 
@@ -206,6 +231,11 @@ function GrafikPage() {
       });
 
       candleSeries.setData(candleData.map(point => ({ ...point, time: point.time as UTCTimestamp })));
+      if (volumeData.length) {
+        const series = chart.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "volume" });
+        series.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+        series.setData(volumeData);
+      }
 
       if (sma20Data.length > 0) {
         const s = chart.addSeries(LineSeries, {
@@ -274,7 +304,7 @@ function GrafikPage() {
         chartRef.current = null;
       }
     };
-  }, [candleData, sma20Data, sma50Data, ema12Data, bollingerData]);
+  }, [candleData, sma20Data, sma50Data, ema12Data, bollingerData, volumeData]);
 
   const toggleIndicator = (key: keyof typeof indicators) => {
     setIndicators((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -282,17 +312,19 @@ function GrafikPage() {
 
   return (
     <AppShell>
-      <MarketDataStatus {...quote} onRetry={() => quote.refetch()} />
+      {!assetId && <MarketDataStatus {...quote} onRetry={() => quote.refetch()} />}
       <MarketDataStatus isLoading={isLoading} isError={historyError} hasData={history.length > 0} asOf={history.at(-1)?.date} onRetry={() => refreshHistory()} label="Son mum zamanı" />
       <PageHeader
         title="Teknik Grafik"
-        subtitle={`${stockName} (${symbol}) - Candlestick & İndikatörler`}
+        subtitle={assetId
+          ? (selected ? `${selected.name} (${selected.symbol}) · ${selected.market} · ${selected.currency ?? "—"}` : "Katalog varlığı")
+          : `${stockName} (${symbol}) · Mum grafiği ve göstergeler`}
       />
 
       <SharePicker label="Grafik için yatırım aracı ara" onAsset={(asset) => void navigate({
         to: "/grafik", search: asset.kind === "bist_pay" ? { symbol: asset.symbol } : { asset: asset.id },
       })} />
-      <div className="flex flex-wrap gap-3">
+      {!assetId && <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
@@ -327,13 +359,25 @@ function GrafikPage() {
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
-      <div className="flex items-center gap-6 p-4 rounded-xl bg-card border border-border">
+      {assetId ? <div className="space-y-2 rounded-xl border border-border bg-card p-4 text-sm">
+        {catalogData?.status === "ready" && selected && <p>
+          Son tamamlanan günlük kapanış: {catalogData.points.at(-1)!.close.toLocaleString("tr-TR")} {catalogData.currency}
+          {assetPriceUnit(selected) && ` / ${assetPriceUnit(selected)}`} · {catalogData.source}
+        </p>}
+        {catalogData?.status === "unsupported" && <p role="status">Bu varlık için bağlı fiyat geçmişi yok.</p>}
+        {selected && <div className="flex flex-wrap gap-3">
+          <Link to="/analiz" search={{ asset: assetId }} className="underline">Analizi aç</Link>
+          {supportsCatalogAI(selected) && <Link to="/ai" search={{ asset: assetId }} className="underline">AI analizini aç</Link>}
+          <button className="underline" type="button" disabled={!watch.storage.ready || Boolean(watch.storage.issue)}
+            onClick={() => watch.toggle(assetId)}>{watch.has(assetId) ? "Takipten çıkar" : "Takibe ekle"}</button>
+        </div>}
+      </div> : <div className="flex items-center gap-6 p-4 rounded-xl bg-card border border-border">
         <div>
           <div className="text-sm text-muted-foreground">{stockName}</div>
           <div className="text-3xl font-bold">
-            {priceLoading ? "…" : hasData ? `${price.toFixed(2)} TL` : "Fiyat alınamadı"}
+            {priceLoading ? "…" : hasData ? `${price.toFixed(2)} ${quote.data?.currency ?? "—"}` : "Fiyat alınamadı"}
           </div>
         </div>
         <div
@@ -351,7 +395,7 @@ function GrafikPage() {
           {changePercent >= 0 ? "+" : ""}
           {hasData ? `${changePercent.toFixed(2)}%` : "—"}
         </div>
-      </div>
+      </div>}
 
       <div className="flex flex-wrap gap-4">
         <div className="flex gap-1 bg-secondary/60 rounded-lg p-1">
@@ -376,6 +420,7 @@ function GrafikPage() {
             { key: "ema12" as const, label: "EMA 12", color: "text-[#06b6d4]" },
             { key: "bollinger" as const, label: "Bollinger", color: "text-[#ec4899]" },
             { key: "rsi" as const, label: "RSI", color: "text-[#06b6d4]" },
+            { key: "volume" as const, label: "Hacim", color: "text-[#06b6d4]" },
           ].map((ind) => (
             <button
               key={ind.key}
@@ -402,9 +447,12 @@ function GrafikPage() {
             Veri bulunamadı
           </div>
         ) : (
-          <div ref={chartContainerRef} className="w-full" />
+          <div ref={chartContainerRef} className="w-full" role="img" aria-label="Günlük mum grafiği" />
         )}
       </div>
+      {indicators.volume && history.length > 0 && <p className="text-xs text-muted-foreground">
+        Hacim bildirilen mumlar: {volumeData.length}/{history.length}. Eksik günlere çubuk eklenmez.
+      </p>}
 
       {indicators.rsi && rsiData.length > 0 && (
         <div className="rounded-xl bg-card border border-border p-4">
