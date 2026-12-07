@@ -119,7 +119,7 @@ export const fetchStockHistory = createServerFn({ method: "GET" })
   });
 
 import { loadNews, loadCalendar } from "./content-feed";
-import { createResourceLoader, fetchJson } from "./http";
+import { createResourceLoader } from "./http";
 import { scanPage } from "./technical-scan";
 const newsLoader = createResourceLoader(async (key: string) => {
   const feed = await loadNews(key);
@@ -205,70 +205,22 @@ const kronosInput = stockInput.extend({
 const kronosLoader = createResourceLoader(
   async (key: string) => {
     const data = kronosInput.parse(JSON.parse(key));
-    try {
-      const yfSym = formatYfSymbol(data.symbol);
-      const KRONOS_API =
-        "https://demolifted-kronos-market-forecast.hf.space/api/predict";
-
-      const json = (await fetchJson(
-        KRONOS_API,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            provider: "yahoo",
-            symbol: yfSym,
-            interval: "1d",
-            horizon: data.predDays,
-            model: "small", // "small" model is faster
-          }),
-        },
-        25_000,
-      )) as { forecast?: { candles?: unknown } };
-
-      // json format: { context: [...], forecast: { candles: [...], p10: [...], p90: [...] } }
-      if (!json.forecast || !json.forecast.candles) {
-        return {
-          symbol: data.symbol,
-          error: "Beklenmeyen API yanıtı",
-          predictions: [],
-        };
-      }
-
-      const candles = z
-        .array(
-          z.object({
-            time: z.number().finite(),
-            open: z.number().finite().positive(),
-            high: z.number().finite().positive(),
-            low: z.number().finite().positive(),
-            close: z.number().finite().positive(),
-          }),
-        )
-        .parse(json.forecast.candles);
-
-      const predictions = candles.map((c) => ({
-        timestamp: new Date(c.time * 1000).toISOString(),
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-      }));
-
-      return {
-        symbol: data.symbol,
-        model: "Kronos-small",
-        predictions,
-      };
-    } catch (e) {
-      const errorMsg = e instanceof Error ? e.message : String(e);
-      console.warn("[Kronos] fetchKronosPrediction hatası:", errorMsg);
-      return { symbol: data.symbol, error: errorMsg, predictions: [] };
-    }
+    const { requestKronos, readKronosConfig } = await import("./kronos.server");
+    const config = readKronosConfig(process.env);
+    if (!config) throw new Error("Kronos sağlayıcısı yapılandırılmamış.");
+    return requestKronos(config, formatYfSymbol(data.symbol), data.predDays);
   },
   30_000,
-  100,
+  24,
 );
 export const fetchKronosPrediction = createServerFn({ method: "GET" })
   .validator((input: unknown) => kronosInput.parse(input ?? {}))
-  .handler(({ data }) => kronosLoader(JSON.stringify(data)));
+  .handler(async ({ data }) => {
+    const { readKronosConfig } = await import("./kronos.server");
+    if (!readKronosConfig(process.env)) return { status: "disabled", predictions: [] } as const;
+    try {
+      return { status: "ready", ...await kronosLoader(JSON.stringify(data)) } as const;
+    } catch {
+      return { status: "unavailable", predictions: [] } as const;
+    }
+  });

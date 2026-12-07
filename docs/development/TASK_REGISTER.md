@@ -16,7 +16,7 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-010 | Teknik puanlama ve trend tespitindeki asimetri | TESTED · 9f9051c |
 | SB-011 | AI model değerlendirme örnekleminin yetersizliği | TODO |
 | SB-012 | Tahmin aralıklarının istatistiksel kalibrasyonu | TODO |
-| SB-013 | Kronos entegrasyonunun güvenilirliğinin artırılması | TODO |
+| SB-013 | Kronos entegrasyonunun güvenilirliğinin artırılması | IN_PROGRESS · Sürüm etiketli isteğe bağlı sunucu sağlayıcısı, doğrulama, tekrar ve süreç içi devre kesici. Canlı sağlayıcı ve sağlık sözleşmesi doğrulanmadı. |
 | SB-014 | Eksik verilerin sıfır olarak saklanması | TESTED · 8bb4505 |
 | SB-015 | Tek fiyat sağlayıcısı bağımlılığı | TODO |
 | SB-016 | Temettü, bölünme ve kurumsal aksiyonlar | TODO |

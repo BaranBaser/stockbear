@@ -114,18 +114,9 @@ function AnalizPage({ asset }: { asset: Asset }) {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: kronosData, isLoading: kronosLoading, error: kronosError } = useQuery({
+  const { data: kronosData, isLoading: kronosLoading, isError: kronosError } = useQuery({
     queryKey: ["kronos-analysis", selectedSymbol, kronosDays],
-    queryFn: async () => {
-      try {
-        const res = await fetchKronos({ data: { symbol: selectedSymbol, predDays: kronosDays } });
-        if (res.error) throw new Error(res.error);
-        return res.predictions;
-      } catch (e) {
-        console.warn("fetchKronos error:", e);
-        throw e;
-      }
-    },
+    queryFn: () => fetchKronos({ data: { symbol: selectedSymbol, predDays: kronosDays } }),
     enabled: showAiAnalysis && isBist,
     staleTime: 5 * 60 * 1000,
     retry: false,
@@ -288,11 +279,12 @@ function AnalizPage({ asset }: { asset: Asset }) {
               analysis={aiData?.analysis || null}
               shareCount={shareCount}
               isLoading={loadingAi}
-              kronosPredictions={kronosData || []}
+              kronosPredictions={kronosData?.predictions}
+              kronosModel={kronosData?.status === "ready" ? kronosData.model : undefined}
               kronosLoading={kronosLoading}
-              kronosError={!isBist ? "Bu varlık için bağlı Kronos serisi yok." : kronosError instanceof Error ? kronosError.message : undefined}
+              kronosError={kronosError || kronosData?.status === "unavailable" ? "Sağlayıcı yanıtı kullanılamadı." : undefined}
               kronosDays={kronosDays}
-              onKronosDaysChange={isBist ? setKronosDays : undefined}
+              onKronosDaysChange={isBist && kronosData?.status !== "disabled" ? setKronosDays : undefined}
             />
           </div>
         </div>

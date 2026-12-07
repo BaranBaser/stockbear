@@ -9,7 +9,8 @@ interface AiAnalysisResultProps {
   analysis: AnalysisData | null;
   shareCount: number;
   isLoading?: boolean;
-  kronosPredictions?: KronosPrediction[];
+  kronosPredictions?: readonly KronosPrediction[];
+  kronosModel?: string;
   kronosLoading?: boolean;
   kronosError?: string;
   kronosDays?: number;
@@ -250,12 +251,12 @@ function ProjectionChart({ predictions, currentPrice, shareCount }: { prediction
   );
 }
 
-export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kronosPredictions, kronosLoading = false, kronosError, kronosDays = 14, onKronosDaysChange }: AiAnalysisResultProps) {
+export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kronosPredictions, kronosModel, kronosLoading = false, kronosError, kronosDays = 14, onKronosDaysChange }: AiAnalysisResultProps) {
   if (isLoading) {
     return (
       <div className="py-20 flex flex-col items-center justify-center text-muted-foreground animate-pulse border border-border bg-card rounded-xl">
         <Brain className="w-12 h-12 mb-4 opacity-50" />
-        <div className="text-lg">Tüm zaman dilimleri için makine öğrenmesi modelleri test ediliyor...</div>
+        <div className="text-lg" role="status">Teknik değerlendirme ve model tahminleri hesaplanıyor…</div>
       </div>
     );
   }
@@ -269,6 +270,7 @@ export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kron
   }
 
   const currency = analysis.currency;
+  const kronosEnd = kronosPredictions?.at(-1);
   const keyHorizons = [5, 15, 30, 60, 80, 120];
   const filteredPredictions = keyHorizons.map((target) => {
     return analysis.predictions.reduce((best, p) => {
@@ -279,6 +281,10 @@ export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kron
 
   return (
     <div className="space-y-6">
+      <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">
+        Teknik puan geçmiş veriye dayalı bir kural puanıdır. Model tahminleri deneysel senaryolardır.
+        Puan ve aralıklar başarı olasılığı göstermez. Yatırım tavsiyesi değildir.
+      </p>
       <DecisionCard
         decision={analysis.decision}
         signalScore={analysis.signalScore}
@@ -332,11 +338,11 @@ export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kron
       </div>
 
       {/* Kronos AI Foundation Model Tahminleri */}
-      <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+      {(onKronosDaysChange || kronosLoading || kronosError || kronosEnd) && <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
         <div className="flex items-center gap-2 mb-4">
           <Sparkles className="w-5 h-5 text-amber-500" />
-          <div className="font-semibold text-sm">🧠 Kronos AI Tahmini (Foundation Model)</div>
-          <div className="ml-auto flex items-center gap-1 bg-secondary/30 rounded-lg p-1 border border-border">
+          <div className="font-semibold text-sm">{kronosModel ?? "Kronos deneysel tahmini"}</div>
+          {onKronosDaysChange && <div className="ml-auto flex items-center gap-1 bg-secondary/30 rounded-lg p-1 border border-border">
             {[5, 14, 30].map(days => (
               <button
                 key={days}
@@ -346,10 +352,11 @@ export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kron
                 {days} Gün
               </button>
             ))}
-          </div>
+          </div>}
         </div>
         <p className="text-xs text-muted-foreground mb-3">
-          12 milyar K-line kaydı üzerinde eğitilmiş Transformer modeli. OHLCV verilerini doğrudan anlayarak gelecek fiyat tahminleri üretir.
+          Harici sağlayıcının eğitim kapsamı, canlı performansı ve hizmet sürekliliği doğrulanmadı.
+          Grafikte öngörülen günlük yüksek ve düşük fiyatlar gösterilir. Bu aralık bir güven aralığı değildir.
         </p>
 
         {kronosLoading ? (
@@ -361,31 +368,13 @@ export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kron
           <div className="text-xs text-muted-foreground py-4 text-center bg-secondary/30 rounded-lg">
             Kronos şu an devre dışı: {kronosError}
           </div>
-        ) : kronosPredictions && kronosPredictions.length > 0 ? (
+        ) : kronosPredictions && kronosEnd ? (
           <div>
             {analysis && (
               <div className="mb-4 p-4 bg-secondary/30 rounded-lg flex items-center justify-between border border-border/50">
                 <div>
-                  <div className="text-xs text-muted-foreground font-medium mb-1">Kronos Sinyali</div>
-                  {(() => {
-                    const lastPred = kronosPredictions[kronosPredictions.length - 1];
-                    const totalChange = ((lastPred.close - analysis.currentPrice) / analysis.currentPrice) * 100;
-                    const isUp = totalChange >= 0;
-                    const isBuy = totalChange > 2;
-                    const isSell = totalChange < -2;
-                    const signal = isBuy ? "AL" : isSell ? "SAT" : "NÖTR";
-                    const color = isBuy ? "text-[color:var(--success)]" : isSell ? "text-destructive" : "text-amber-500";
-                    return (
-                      <div className="flex items-center gap-3">
-                        <div className={`text-lg font-black ${color} px-3 py-1 rounded bg-background border border-border shadow-sm`}>
-                          {signal}
-                        </div>
-                        <div className={`text-sm font-bold ${isUp ? "text-[color:var(--success)]" : "text-destructive"}`}>
-                          Beklenen Getiri: {isUp ? "+" : ""}{totalChange.toFixed(2)}% → {lastPred.close.toFixed(2)} {currency}
-                        </div>
-                      </div>
-                    );
-                  })()}
+                  <div className="text-xs text-muted-foreground font-medium mb-1">Son gün için tahmini kapanış</div>
+                  <div className="font-semibold">{kronosEnd.close.toFixed(2)} {currency}</div>
                 </div>
               </div>
             )}
@@ -412,10 +401,10 @@ export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kron
           </div>
         ) : (
           <div className="text-xs text-muted-foreground py-4 text-center bg-secondary/30 rounded-lg">
-            Kronos tahminleri yükleniyor veya henüz mevcut değil.
+            Kronos tahmini henüz mevcut değil.
           </div>
         )}
-      </div>
+      </div>}
 
       {/* Risk Management */}
       <RiskManagementCard currency={currency} risk={analysis.riskManagement} currentPrice={analysis.currentPrice} />

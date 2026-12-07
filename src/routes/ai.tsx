@@ -245,21 +245,10 @@ function AIEnginePage() {
   const {
     data: kronosData,
     isLoading: kronosLoading,
-    error: kronosError,
+    isError: kronosError,
   } = useQuery({
     queryKey: ["kronos-analysis", selectedSymbol, kronosDays],
-    queryFn: async () => {
-      try {
-        const res = await fetchKronos({
-          data: { symbol: selectedSymbol, predDays: kronosDays },
-        });
-        if (res.error) throw new Error(res.error);
-        return res.predictions;
-      } catch (e) {
-        console.warn("fetchKronos error:", e);
-        throw e;
-      }
-    },
+    queryFn: () => fetchKronos({ data: { symbol: selectedSymbol, predDays: kronosDays } }),
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
@@ -355,13 +344,14 @@ function AIEnginePage() {
           analysis={aiData?.analysis || null}
           shareCount={shareCount}
           isLoading={isLoading}
-          kronosPredictions={kronosData || []}
+          kronosPredictions={kronosData?.predictions}
+          kronosModel={kronosData?.status === "ready" ? kronosData.model : undefined}
           kronosLoading={kronosLoading}
           kronosError={
-            kronosError instanceof Error ? kronosError.message : undefined
+            kronosError || kronosData?.status === "unavailable" ? "Sağlayıcı yanıtı kullanılamadı." : undefined
           }
           kronosDays={kronosDays}
-          onKronosDaysChange={setKronosDays}
+          onKronosDaysChange={kronosData?.status === "disabled" ? undefined : setKronosDays}
         />
 
         {/* BACKTEST SECTION */}

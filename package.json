@@ -1,6 +1,6 @@
 {
   "name": "stockbear",
-  "version": "7.1.4",
+  "version": "7.1.5",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -10,7 +10,8 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "start": "node .output/server/index.mjs",
-    "lint": "eslint .",
+    "lint": "eslint . --rule \"prettier/prettier: off\"",
+    "lint:format": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",

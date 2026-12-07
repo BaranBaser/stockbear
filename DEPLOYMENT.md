@@ -1,7 +1,6 @@
 # Stockbear çevrimiçi beta dağıtımı
 
-Yayın adresi: https://stockbear-bay.vercel.app
-Vercel projesi: `bear-72e6/stockbear` (`prj_fe1MiIKsUut5lnhM0kBWO2zwh61y`).
+7 Aralık 2026 itibarıyla doğrulanan [production adresi](https://stockbear-theta.vercel.app/) Vercel'deki `baranbasers-projects/stockbear` projesine ve `58b2c07` commit'ine bağlıdır. `stockbear-bay.vercel.app` aşağıdaki tarihsel dağıtımın adresidir. Preview için çalışma dalının [PR kaydını](https://github.com/BaranBaser/stockbear/pull/3) kullanın.
 Node.js 24 kullanılır. `VERCEL=1` olduğunda build Vercel presetini; yerel ve
 Docker derlemelerinde node-server presetini seçer. `NITRO_PRESET` önceliklidir.
 Sunucu fonksiyonları gereklidir; `.output/public` tek başına yayımlanmamalıdır.
@@ -27,8 +26,9 @@ npm run smoke
 Smoke geçici üretim sunucusunu başlatıp durdurur; 15 sayfa, derlenmiş varlıklar,
 404, GET/HEAD/POST sağlık yanıtları ve eski service worker kaldırma betiğini
 denetler. Canlı piyasa verisi, etkileşim veya mail teslimatını doğrulamaz.
-Tam lintte biçimlendirme borcu sürer; anlamsal kontrolde mevcut AppShell
-Fast Refresh uyarısı vardır. Firebase kaldırıldı; hesaplar Supabase kullanır.
+`npm run lint` tüm depoda anlamsal ESLint kurallarını çalıştırır.
+`npm run lint:format` biçimlendirme kurallarını da denetler. Mevcut
+biçimlendirme borcu ayrı izlenir. Hesaplar Supabase kullanır.
 
 ## Hesap yapılandırması
 
@@ -44,12 +44,9 @@ değiştirmez; yeniden derleme gerekir.
 
 ## Vercel yayın yolu
 
-Vercel bağlantısı oturum hatası verdiği için kullanıcının onayladığı CLI girişi
-kullanıldı. `.vercel/project.json` yerel bağlantıdır; Git'e eklenmez.
-
-```sh
-npx vercel@65.15.0 deploy --yes --prod --skip-domain --scope bear-72e6
-```
+Çalışma dalına fast-forward push sonrası GitHub Actions ve Vercel Preview
+sonucunu doğrulayın. Production dağıtımı ve ana dal işlemleri için açık onay
+alın. `.vercel/project.json` yerel bağlantıdır; Git'e eklenmez.
 
 Hazır dağıtımda kontroller geçince `promote` ile bilinen yayın adresine geçilir.
 Korumalı önizlemeler için mevcut oturumla erişin; korumayı devre dışı bırakmayın.
