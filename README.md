@@ -63,7 +63,7 @@ Nasdaq listesi 4 Aralık 2026 tarihli. Kaynak, filtreler ve dosya özeti [Belgel
 
 Metal kayıtları **USD/troy ons** olarak gösterilen vadeli serilerdir. Gram/TL, spot ve vadeli kontrat ayrı ürünlerdir. Bitcoin fiyat serisinin gösterilen sağlayıcısı Yahoo Finance'tır. Fiyat, mum veya referans kayıtlarının tamamı için piyasa kapsaması iddia edilmez.
 
-Eksik hacim, gün içi aralık, 52 haftalık aralık ve sağlayıcıdan gelmeyen diğer opsiyonel değerler ayrı gösterilir. Hacim sıfırsa sıfır olarak korunur. Hacim yoksa OBV veya VWAP uydurulmaz. Son başarılı fiyat yenileme hatasında kendi sağlayıcı zamanını korur. Fiyatlar gecikmeli olabilir.
+Eksik hacim, gün içi aralık, 52 haftalık aralık ve sağlayıcıdan gelmeyen diğer opsiyonel değerler ayrı gösterilir. Hacim sıfırsa sıfır olarak korunur. Hacim yoksa OBV veya VWAP uydurulmaz. Piyasa Özeti, fiyatı bulunan hisse satırlarında sağlayıcının fiyat zamanını (`asOf`) İstanbul saatiyle gösterir. Yenilenemeyen bir satırda önceki fiyat tutuluyorsa aynı zaman korunur ve “Yenilenemedi” etiketi eklenir. Ana sayfadaki “Son güncelleme” başarılı sorgu zamanıdır. Sağlayıcının endeks ve kur fiyat zamanları veri bilgisi düğmesinden görülebilir.
 
 ## Analiz ve hesaplama yöntemleri
 
