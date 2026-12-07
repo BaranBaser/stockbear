@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchBistData, type StockData } from "./ai.functions";
-import { retainPreviousQuotes } from "./market-feed";
+import { latestQuoteDay, retainPreviousQuotes } from "./market-feed";
+import { useMemo } from "react";
 
 const EMPTY_STOCKS: StockData[] = [];
+const EMPTY_SYMBOLS: string[] = [];
 
 export function useBistData(limit = 0) {
   const fetchBist = useServerFn(fetchBistData);
@@ -21,10 +23,16 @@ export function useBistData(limit = 0) {
     retry: false,
   });
   const stocks = query.data?.stocks ?? EMPTY_STOCKS;
+  const unavailableSymbols = query.data?.unavailableSymbols ?? EMPTY_SYMBOLS;
+  const latestStocks = useMemo(
+    () => query.isError ? EMPTY_STOCKS : latestQuoteDay(stocks, unavailableSymbols),
+    [query.isError, stocks, unavailableSymbols],
+  );
   return {
     ...query,
     stocks,
-    unavailableSymbols: query.data?.unavailableSymbols ?? [],
+    unavailableSymbols,
+    latestStocks,
     asOf: stocks.length ? stocks.map((s) => s.asOf).sort()[0] : undefined,
   };
 }

@@ -77,6 +77,21 @@ export function parseQuote(value: unknown, expectedSymbol?: string) {
   };
 }
 export type MarketQuote = ReturnType<typeof parseQuote>;
+
+const istanbulDay = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul" });
+
+export function latestQuoteDay<T extends Pick<MarketQuote, "symbol" | "asOf">>(
+  quotes: readonly T[],
+  unavailableSymbols: readonly string[],
+): T[] {
+  const unavailable = new Set(unavailableSymbols);
+  const refreshed = quotes.filter(({ symbol }) => !unavailable.has(symbol));
+  if (!refreshed.length) return [];
+  const newest = refreshed.reduce((latest, quote) => quote.asOf > latest ? quote.asOf : latest, "");
+  const day = istanbulDay.format(new Date(newest));
+  return refreshed.filter(({ asOf }) => istanbulDay.format(new Date(asOf)) === day);
+}
+
 export function retainPreviousQuotes<
   T extends MarketQuote,
   B extends { stocks: T[]; unavailableSymbols: string[] },

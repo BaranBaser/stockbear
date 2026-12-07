@@ -4,6 +4,7 @@ import {
   parseQuote,
   parseHistory,
   collectQuotes,
+  latestQuoteDay,
   retainPreviousQuotes,
   stockInput,
   historyInput,
@@ -36,6 +37,17 @@ const chart = (symbol = "THYAO.IS") => ({
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+it("keeps the latest Istanbul quote day and excludes failed refreshes", () => {
+  const quotes = [
+    { symbol: "OLD", asOf: "2026-12-06T20:59:00Z" },
+    { symbol: "FIRST", asOf: "2026-12-06T21:00:00Z" },
+    { symbol: "LAST", asOf: "2026-12-07T15:00:00Z" },
+    { symbol: "RETAINED", asOf: "2026-12-07T16:00:00Z" },
+  ];
+  expect(latestQuoteDay(quotes, ["RETAINED"])).toEqual(quotes.slice(1, 3));
+  expect(latestQuoteDay(quotes, quotes.map(({ symbol }) => symbol))).toEqual([]);
 });
 
 describe("market feed", () => {

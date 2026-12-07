@@ -119,7 +119,7 @@ describe("market server functions", () => {
     ).rejects.toThrow();
   });
 
-  it("requests market card history with the provider's exact index, FX and commodity symbols", async () => {
+  it("requests market card quotes and history with exact provider symbols", async () => {
     const symbols = [
       "XU100.IS",
       "^GSPC",
@@ -128,13 +128,14 @@ describe("market server functions", () => {
       "GC=F",
       "EURTRY=X",
     ];
+    await Promise.all(symbols.map((symbol) => fetchSingleStock({ data: { symbol } })));
     await Promise.all(
       symbols.map((symbol) =>
         fetchStockHistory({ data: { symbol, range: "1mo" } }),
       ),
     );
     expect(provider.mock.calls).toEqual(
-      symbols.map((symbol) => [symbol, "1mo"]),
+      [...symbols.map((symbol) => [symbol]), ...symbols.map((symbol) => [symbol, "1mo"])],
     );
   });
 });

@@ -164,8 +164,10 @@ function Dashboard() {
     [displayStocks],
   );
   const highVolume = useMemo(
-    () => displayStocks.filter((stock) => stock.volume !== null).sort((a, b) => compareOptionalNumber(a.volume, b.volume, false)).slice(0, 5),
-    [displayStocks],
+    () => market.latestStocks
+      .filter((stock) => stock.volume !== null)
+      .sort((a, b) => compareOptionalNumber(a.volume, b.volume, false) || a.symbol.localeCompare(b.symbol)),
+    [market.latestStocks],
   );
 
   return (
@@ -228,7 +230,7 @@ function Dashboard() {
                   key={idx.name}
                   to="/grafik"
                   search={{ symbol: idx.symbol }}
-                  className="market-tile"
+                  className="market-tile cursor-pointer transition-colors hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-primary"
                   aria-label={`${idx.name} teknik grafiğini aç`}
                 >
                   <div className="market-tile-name">{idx.name}</div>
@@ -258,7 +260,10 @@ function Dashboard() {
         {/* Popüler hisseler */}
         <div className="dashboard-panel">
           <div className="dashboard-panel-heading">
-            <h2>Popüler Hisseler</h2>
+            <div>
+              <h2>Popüler BIST Hisseleri</h2>
+              <p className="text-xs text-muted-foreground">Son veri günündeki işlem adedine göre</p>
+            </div>
             <Link to="/piyasa" className="dashboard-panel-link">
               Tümünü Göster <ArrowRight aria-hidden="true" />
             </Link>
@@ -280,7 +285,7 @@ function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {displayStocks.slice(0, 8).map((p) => (
+                {highVolume.slice(0, 8).map((p) => (
                   <tr
                     key={p.symbol}
                     className="border-t border-border transition-colors"
@@ -292,10 +297,8 @@ function Dashboard() {
                         className="dashboard-ticker font-semibold hover:text-primary"
                       >
                         {p.symbol}
+                        <span className="block text-[10px] font-normal text-muted-foreground">{p.name}</span>
                       </Link>
-                      <div className="text-[10px] text-muted-foreground">
-                        {p.name}
-                      </div>
                     </td>
                     <td className="text-xs text-muted-foreground">
                       {p.sector}
@@ -318,11 +321,11 @@ function Dashboard() {
               </tbody>
             </table>
           </div>
-          {displayStocks.length === 0 && (
+          {highVolume.length === 0 && (
             <p className="dashboard-empty">
               {market.isLoading
-                ? "Hisse fiyatları yükleniyor…"
-                : "Gösterilecek hisse fiyatı bulunamadı."}
+                ? "BIST işlem adetleri yükleniyor…"
+                : "Sıralama için BIST işlem adedi alınamadı."}
             </p>
           )}
         </div>
@@ -549,7 +552,7 @@ function Dashboard() {
           </Link>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          {highVolume.map((s: DisplayItem) => (
+          {highVolume.slice(0, 5).map((s) => (
             <Link
               key={s.symbol}
               to="/analiz"

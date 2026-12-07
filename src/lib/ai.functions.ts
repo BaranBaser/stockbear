@@ -87,7 +87,7 @@ import { BIST_SYMBOLS, GLOBAL_SYMBOLS } from "./instruments";
 export { BIST_SYMBOLS, GLOBAL_SYMBOLS } from "./instruments";
 
 function formatYfSymbol(sym: string): string {
-  if (GLOBAL_SYMBOLS.includes(sym)) return sym;
+  if (GLOBAL_SYMBOLS.includes(sym) || INDEX_SYMBOLS.some(({ symbol }) => symbol === sym)) return sym;
   return sym.includes(".") ? sym : `${sym}.IS`;
 }
 
@@ -115,8 +115,7 @@ export const fetchSingleStock = createServerFn({ method: "GET" })
 export const fetchStockHistory = createServerFn({ method: "GET" })
   .validator((input: unknown) => historyInput.parse(input ?? {}))
   .handler(async ({ data }) => {
-    const index = INDEX_SYMBOLS.find(({ symbol }) => symbol === data.symbol);
-    return parseHistory(await yfFetch(index?.symbol ?? formatYfSymbol(data.symbol), data.range));
+    return parseHistory(await yfFetch(formatYfSymbol(data.symbol), data.range));
   });
 
 import { loadNews, loadCalendar } from "./content-feed";
