@@ -10,7 +10,7 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-004 | Hisse listeleri arasındaki tutarsızlık | TESTED · 054bb62 |
 | SB-005 | Enstrüman kimliğini sembolden ayırma | IN_PROGRESS · Analiz kesin sembolü katalog kimliğine çözüyor; çakışmada seçim sunuyor. Alarm ve portföy bağlantısı açık. |
 | SB-006 | Resmî BIST kataloğunu tamamlamak | BLOCKED · resmî döküm ve bağımsız referans |
-| SB-007 | Nasdaq ve uluslararası varlık desteği | IN_PROGRESS · Ortak analiz, takip fiyatı, katalog sinyal taraması ve uygun varlıklarda geçmiş tahmin testi bağlı. Alarm, portföy, rapor ve filtre eşitliği açık. |
+| SB-007 | Nasdaq ve uluslararası varlık desteği | IN_PROGRESS · Ortak analiz, takip fiyatı, katalog taraması, geçmiş tahmin testi ve desteklenen varlıkların raporları bağlı. Alarm, portföy ve filtre eşitliği açık. |
 | SB-008 | Portföy volatilitesinin yanlış hesaplanması | TESTED · f22386a |
 | SB-009 | RSI hesaplamasında sabit fiyat serisi hatası | TESTED · 0f54402 |
 | SB-010 | Teknik puanlama ve trend tespitindeki asimetri | TESTED · 9f9051c |
@@ -29,10 +29,10 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-023 | Toplu fiyat sorgularının optimizasyonu | TODO |
 | SB-024 | Paylaşılan dağıtık cache | TODO |
 | SB-025 | Global rate limiting ve kötüye kullanım koruması | TODO |
-| SB-026 | Screener veri kapsamı ve filtre hataları | TODO |
+| SB-026 | Screener veri kapsamı ve filtre hataları | IN_PROGRESS · Katalog sinyal taraması eklendi; Nasdaq ve metal sonuçları tarayıcıda doğrulandı. Fiyat filtreleri BIST ile sınırlı. |
 | SB-027 | Karşılaştırma ekranındaki matematiksel tutarsızlık | TESTED · a2dc936 |
 | SB-028 | Rapor oluşturma sırasında yarış koşulu | VERIFIED · bde0be7, fe45d0b |
-| SB-029 | PDF raporunun sayfa dışına taşması | TODO |
+| SB-029 | PDF raporunun sayfa dışına taşması | TESTED · Bölüm sınırlarında sayfalama. Tarayıcıdan indirilen dar ekran QQQ raporunun 5 A4 sayfası görüntülenerek kontrol edildi. |
 | SB-030 | Sentiment analizinin geliştirilmesi | TODO |
 | SB-031 | Yedekten geri yükleme sistemi | TODO |
 | SB-032 | Eşzamanlı sekme işlemlerinde veri kaybı | TODO |
