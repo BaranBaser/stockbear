@@ -322,7 +322,7 @@ function AnalizPage({ asset }: { asset: Asset }) {
               ))}
             </div>
 
-            <MarketDataStatus isLoading={historyLoading} isError={historyError} hasData={history.length > 0} asOf={history.at(-1)?.date} onRetry={() => refreshHistory()} label="Son mum zamanı" />
+            <MarketDataStatus isLoading={historyLoading} isError={historyError} hasData={history.length > 0} asOf={history.at(-1)?.date} onRetry={() => refreshHistory()} label="Son tamamlanmış mum başlangıcı" />
             {chartData.length > 1 && <Sparkline data={chartData} color={color} height={260} width={800} />}
 
             {history.length > 0 && (

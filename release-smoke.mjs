@@ -56,6 +56,11 @@ try {
   assert.deepEqual(await health.json(), { status: "ok" });
   assert.equal((await fetchPath("/health", { method: "HEAD" })).status, 200);
   assert.equal((await fetchPath("/health", { method: "POST" })).status, 405);
+  assert.equal((await fetchPath("/licenses/inter-OFL.txt")).status, 200);
+  const rpcPost = await fetchPath("/_serverFn/release-smoke", { method: "POST" });
+  assert.equal(rpcPost.status, 405);
+  assert.equal(rpcPost.headers.get("allow"), "GET");
+  assert.equal((await fetchPath(`/_serverFn/release-smoke?x=${"x".repeat(8300)}`)).status, 414);
   const paths = [
     "/",
     "/piyasa",
@@ -73,6 +78,7 @@ try {
     "/karsilastir",
     "/simulasyon",
   ];
+  const nonces = new Set();
   const documents = await Promise.all(
     paths.map(async (path) => {
       const response = await fetchPath(path);
@@ -81,7 +87,15 @@ try {
       assert.equal(response.headers.get("cache-control"), "no-store");
       assert.equal(response.headers.get("x-content-type-options"), "nosniff");
       const html = await response.text();
+      const nonce = response.headers.get("content-security-policy")?.match(/'nonce-([\w+/=]+)'/)?.[1];
+      assert.ok(nonce, `Missing CSP nonce on ${path}`);
+      assert.ok(!nonces.has(nonce), `Reused CSP nonce on ${path}`);
+      nonces.add(nonce);
+      const inlineScripts = [...html.matchAll(/<script\b([^>]*)>/g)].filter(([, attrs]) => !/\bsrc=/.test(attrs));
+      assert.ok(inlineScripts.length > 0, `Missing SSR scripts on ${path}`);
+      assert.ok(inlineScripts.every(([, attrs]) => attrs.includes(`nonce="${nonce}"`)), `Inconsistent SSR nonce on ${path}`);
       assert.match(html, /<html[^>]+lang="tr"/);
+      assert.doesNotMatch(html, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
       assert.doesNotMatch(html, /rel="manifest"/);
       if (path === "/" || path === "/ayarlar") {
         assert.ok(html.replace(/<!-- -->/g, "").includes(`Sürüm ${app.version}</p>`), `Missing app version on ${path}`);

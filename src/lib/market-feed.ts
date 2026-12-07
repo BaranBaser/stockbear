@@ -1,5 +1,6 @@
 import { fetchJson } from "./http";
 import { z } from "zod";
+import { completedDailyCandles } from "./market-sessions";
 
 const symbolSchema = z
   .string()
@@ -36,7 +37,7 @@ const chartSchema = z.object({
     })
     .optional(),
 });
-type YahooChart = z.infer<typeof chartSchema>;
+type YahooChart = z.infer<typeof chartSchema> & { observedAt?: number };
 const positive = z.number().finite().positive();
 const nonnegative = z.number().finite().nonnegative();
 const optionalNumber = (value: unknown) =>
@@ -160,6 +161,13 @@ export function parseHistory(value: unknown): HistoryPoint[] {
   return [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
 }
 
+export function parseCompletedHistory(chart: YahooChart, symbol: string): HistoryPoint[] {
+  parseQuote(chart, symbol);
+  const candles = completedDailyCandles(parseHistory(chart), symbol, chart.meta, chart.observedAt);
+  if (!candles.length) throw new Error("Tamamlanmış günlük mum doğrulanamadı.");
+  return candles;
+}
+
 export async function collectQuotes<T extends MarketQuote>(
   symbols: string[],
   load: (symbol: string) => Promise<T>,
@@ -238,7 +246,7 @@ export function createYahooClient(
         timeoutMs,
         fetcher,
       )) as { chart?: { result?: unknown[] } };
-      const data = chartSchema.parse(json.chart?.result?.[0]);
+      const data = { ...chartSchema.parse(json.chart?.result?.[0]), observedAt: Date.now() };
       parseQuote(data, symbol);
       // Keep the process cache bounded, including arbitrary valid user symbols.
       if (cache.size >= 1000) cache.delete(cache.keys().next().value!);

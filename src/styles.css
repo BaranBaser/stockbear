@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "@fontsource-variable/inter";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -130,7 +131,7 @@ html[data-reduce-motion="true"] *::after {
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-family: "Inter", system-ui, sans-serif;
+    font-family: "Inter Variable", system-ui, sans-serif;
   }
   :where(a, button, input, select, textarea, summary):focus-visible {
     outline: 2px solid var(--ring);

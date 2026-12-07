@@ -38,7 +38,7 @@ const chart = (symbol: string) => ({
     previousClose: 100,
     regularMarketTime: 1780000000,
   },
-  timestamp: [1780000000],
+  timestamp: [Date.parse("2026-06-02T07:00:00Z") / 1000],
   indicators: {
     quote: [{ open: [99], high: [101], low: [98], close: [100], volume: [0] }],
   },
@@ -128,6 +128,11 @@ describe("market server functions", () => {
       "GC=F",
       "EURTRY=X",
     ];
+    provider.mockImplementation(async (symbol) => ({
+      ...chart(symbol),
+      timestamp: ["2026-06-01T07:00:00Z", "2026-06-02T07:00:00Z"].map((date) => Date.parse(date) / 1000),
+      indicators: { quote: [{ open: [99, 99], high: [101, 101], low: [98, 98], close: [100, 100] }] },
+    }));
     await Promise.all(symbols.map((symbol) => fetchSingleStock({ data: { symbol } })));
     await Promise.all(
       symbols.map((symbol) =>

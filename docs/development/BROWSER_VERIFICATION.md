@@ -1,5 +1,7 @@
 # Yerel tarayıcı kanıtı · 7 Aralık 2026
 
+V7.1.8 · Yerel production build tarayıcıda açıldı. THYAO günlük mum grafiği ve son tamamlanmış mum başlangıcı etiketi göründü. Menüden Hisse Analiz sayfasına geçişte konsol hatası gözlenmedi. Bu kontrol canlı Vercel yapılandırmasını veya canlı alarm teslimatını kapsamaz.
+
 V6 `2092a09`: AI → Sinyal Analizi → Nasdaq/NVDA seçimiyle gerçek sonuç; metal evreninde GC, PA, PL ve SI sonuçları USD/troy ons; SI bağlantısında 252 mumla AI. BTC bağlantısında 365 yıllık gözlem yaklaşımı doğrulandı. Eurobond kaydı veri eşlemesi olmadığı için sinyal üretmedi. 390 px'de AAPL ve GC mum grafiği açıldı, GC hacim katmanı 126/126 gözlem gösterdi. Varsayılan THYAO mum grafiği açıldı.
 
 V3 `ce59219`. AI aracının kendi seçicisiyle AAPL açıldı. Yenilemeden sonra kimlik korundu ve Analizi başlat ile Yahoo Finance üzerinden 4 Aralık 2026 tarihli son kapanışı içeren 252 mumla ensemble sonucu üretildi. Çoklu karşılaştırma AAPL, NVDA, THYAO ve QQQ için yenilemeden sonra 62 ortak işlem günü gösterdi. QQQ kaldırılarak BTC seçildi ve gerçek kapanışla ortak dönem performansı oluştu. Ana sayfa → AAPL → Analiz → Grafik → Takip, yenilemeyle yeniden geçti.

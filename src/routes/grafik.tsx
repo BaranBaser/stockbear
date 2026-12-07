@@ -313,7 +313,7 @@ function GrafikPage() {
   return (
     <AppShell>
       {!assetId && <MarketDataStatus {...quote} onRetry={() => quote.refetch()} />}
-      <MarketDataStatus isLoading={isLoading} isError={historyError} hasData={history.length > 0} asOf={history.at(-1)?.date} onRetry={() => refreshHistory()} label="Son mum zamanı" />
+      <MarketDataStatus isLoading={isLoading} isError={historyError} hasData={history.length > 0} asOf={history.at(-1)?.date} onRetry={() => refreshHistory()} label="Son tamamlanmış mum başlangıcı" />
       <PageHeader
         title="Teknik Grafik"
         subtitle={assetId

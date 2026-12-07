@@ -1,6 +1,6 @@
 {
   "name": "stockbear",
-  "version": "7.1.7",
+  "version": "7.1.8",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -20,6 +20,7 @@
     "lint:check": "eslint src --rule \"prettier/prettier: off\""
   },
   "dependencies": {
+    "@fontsource-variable/inter": "5.3.1",
     "@radix-ui/react-popover": "^1.1.15",
     "@radix-ui/react-tooltip": "^1.2.8",
     "@supabase/supabase-js": "2.119.0",

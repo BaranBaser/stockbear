@@ -5,7 +5,7 @@ import { z } from "zod";
 import {
   createYahooClient,
   parseQuote,
-  parseHistory,
+  parseCompletedHistory,
   collectQuotes,
   stockInput,
   historyInput,
@@ -115,7 +115,8 @@ export const fetchSingleStock = createServerFn({ method: "GET" })
 export const fetchStockHistory = createServerFn({ method: "GET" })
   .validator((input: unknown) => historyInput.parse(input ?? {}))
   .handler(async ({ data }) => {
-    return parseHistory(await yfFetch(formatYfSymbol(data.symbol), data.range));
+    const symbol = formatYfSymbol(data.symbol);
+    return parseCompletedHistory(await yfFetch(symbol, data.range), symbol);
   });
 
 import { loadNews, loadCalendar } from "./content-feed";
@@ -152,8 +153,9 @@ export const fetchSingleAiAnalysis = createServerFn({ method: "GET" })
       .parse(input ?? {}),
   )
   .handler(async ({ data }) => {
-    const chart = await yfFetch(formatYfSymbol(data.symbol), "5y");
-    const history = parseHistory(chart);
+    const providerSymbol = formatYfSymbol(data.symbol);
+    const chart = await yfFetch(providerSymbol, "5y");
+    const history = parseCompletedHistory(chart, providerSymbol);
     const analysis = await runAIEngine(
       history,
       data.symbol,
@@ -181,7 +183,7 @@ const scanLoader = createResourceLoader(async (key: string) => {
     universe,
     async (fullSymbol) => {
       const chart = await yfFetch(fullSymbol, "3mo");
-      const history = parseHistory(chart);
+      const history = parseCompletedHistory(chart, fullSymbol);
       if (history.length < 50) throw new Error("Yeterli geçmiş yok.");
       const symbol = fullSymbol.replace(/\.IS$/, "");
       const analysis = runSimpleTechnicalEngine(history, symbol);

@@ -1,5 +1,5 @@
 import { getAsset } from "./asset-catalog.server";
-import { createYahooClient, parseHistory, parseQuote } from "./market-feed";
+import { createYahooClient, parseCompletedHistory, parseQuote } from "./market-feed";
 
 const load = createYahooClient();
 
@@ -29,9 +29,7 @@ export async function loadAssetHistory(id: string, range: string) {
   if (result.status !== "ready") return result;
   const { chart, quote } = result;
   try {
-    // The provider may include a still-open daily candle. Keep completed days only.
-    const today = new Date().toISOString().slice(0, 10);
-    const points = parseHistory(chart).filter(({ date }) => date.slice(0, 10) < today);
+    const points = parseCompletedHistory(chart, quote.symbol);
     if (points.length < 2) return { status: "unavailable" } as const;
     return { status: "ready", points, currency: quote.currency, source: quote.source } as const;
   } catch {

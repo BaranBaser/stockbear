@@ -25,10 +25,10 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-019 | Gerçekçi işlem maliyetleri | TODO |
 | SB-020 | AI benchmark ve gelişmiş backtest | TODO |
 | SB-021 | Sunucu tabanlı 7/24 alarm sistemi | IN_PROGRESS · Alarm ve teslimat tabloları ile aynı sağlayıcı fiyat zamanında tekrar engeli test edildi. Scheduler ve kapalı sayfada teslimat açık. |
-| SB-022 | Alarm fiyat tazeliği ve işlem seansı kontrolü | TODO |
+| SB-022 | Alarm fiyat tazeliği ve işlem seansı kontrolü | IN_PROGRESS · Alarm kurulmadan önceki fiyat reddedilir. Canlı seans ve scheduler entegrasyonu açık. |
 | SB-023 | Toplu fiyat sorgularının optimizasyonu | TODO |
 | SB-024 | Paylaşılan dağıtık cache | TODO |
-| SB-025 | Global rate limiting ve kötüye kullanım koruması | TODO |
+| SB-025 | Global rate limiting ve kötüye kullanım koruması | IN_PROGRESS · Sunucu fonksiyonları için süreç içi bütçe ve eşzamanlılık sınırı; dağıtık kota ve hesap bazlı bütçe açık. |
 | SB-026 | Screener veri kapsamı ve filtre hataları | IN_PROGRESS · Nasdaq ve metal taraması doğrulandı. BIST fiyat sınırları isteğe bağlı; tarama türü ve sıralama yenilemede korunuyor. Gelişmiş fiyat filtreleri BIST ile sınırlı. |
 | SB-027 | Karşılaştırma ekranındaki matematiksel tutarsızlık | TESTED · a2dc936 |
 | SB-028 | Rapor oluşturma sırasında yarış koşulu | VERIFIED · bde0be7, fe45d0b |
@@ -38,7 +38,7 @@ TESTED, ilgili otomatik kontrolün geçtiğini belirtir. VERIFIED için bütün 
 | SB-032 | Eşzamanlı sekme işlemlerinde veri kaybı | TODO |
 | SB-033 | Gerçek piyasa verisiyle Paper Trading | TODO |
 | SB-034 | Authentication E2E testleri | TODO |
-| SB-035 | HTTP güvenlik politikaları | TODO |
+| SB-035 | HTTP güvenlik politikaları | IN_PROGRESS · SSR nonce/CSP ve HTTPS güvenlik başlıkları, aynı kaynaktan font; gerçek auth ve cihaz akışı doğrulaması açık. |
 | SB-036 | Geçmiş kimlik bilgisi bulgusunun kapatılması | IN_PROGRESS · f65e558, token rotasyonu açık |
 | SB-037 | Eski bağımlılıkların güncellenmesi | TODO |
 | SB-038 | Test coverage, browser testleri ve finansal doğrulama | TODO |

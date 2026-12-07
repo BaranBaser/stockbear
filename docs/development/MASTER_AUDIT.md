@@ -10,10 +10,10 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | 1.4 | Bulut verisi (`local-data`, `storage`) | SB-001, SB-002, SB-003, SB-031, SB-032 | IN_PROGRESS | Sahiplik, çapraz CRUD, revision ve anonim erişim engeli yerel PostgreSQL'de JWT fixture ile test edildi. Gerçek Supabase hesapları, istemci eşitlemesi ve migrasyon onayı açık. |
 | 1.5 | Auth hatası | SB-001, SB-034 | IN_PROGRESS | Hesap kapsamı açılmadan Supabase getUser ve ID eşleşmesi; geçici hatada açık seçimle ayrı misafir kapsamı. Birim ve entegrasyon fixture'ları; gerçek iki hesap ve e-posta akışları açık. |
 | 1.6 | Katalog tarihleri | SB-004, SB-006, SB-045 | IN_PROGRESS | Nasdaq ve varsa BIST görüntüsü kaynak tarihi, sağlayıcı fiyat zamanından ayrı gösteriliyor. Tarihsiz referanslar bilinmiyor; 30 günlük eski katalog uyarısı. Ayrı verifiedAt kaydı ve resmî BIST görüntüsü açık. |
-| 1.7 | Açık mum | SB-015, SB-022 | TODO | — |
+| 1.7 | Açık mum | SB-015, SB-022 | IN_PROGRESS | Ortak tamamlanmış mum filtresi: 2026 BIST ve ABD tatil/yarım gün takvimi, İstanbul/New York saat dilimi, BTC UTC, belirsiz gece seansında sağlayıcı kapanış/sonraki mum kanıtı. Alarm, oluşturulmadan önceki fiyatı tetiklemez. Diğer takvim yılları ve canlı sağlayıcı sözleşmesi açık. |
 | 1.8 | Yahoo (`market-feed`) | SB-015, SB-024, SB-046 | BLOCKED | Ticari kullanım, saklama ve dağıtım hakları için sağlayıcı kararı ve doğrulanmış lisans gerekli. |
-| 1.9 | Güvenlik başlıkları (`server-policy`) | SB-035 | TODO | — |
-| 1.10 | API koruması | SB-023, SB-024, SB-025 | TODO | — |
+| 1.9 | Güvenlik başlıkları (`server-policy`) | SB-035 | IN_PROGRESS | SSR nonce, HTTPS HSTS, Permissions-Policy, COOP/CORP ve self-host Inter. Gerçek Supabase OAuth ve cihaz PWA/TWA akışları açık. |
+| 1.10 | API koruması | SB-023, SB-024, SB-025 | IN_PROGRESS | TanStack /_serverFn GET ve URL sınırı, sınırlı süreç içi istemci bütçesi/eşzamanlılık. Dağıtık ve hesap bazlı sınır, kuyruk ve maliyet bütçesi açık. |
 | 2.1 | Master sembol/sektör (`market-data`, `SECTOR_MAP`) | SB-004, SB-005, SB-006 | TODO | — |
 | 2.2 | `useBistData`/`latestQuoteDay` | SB-014, SB-023 | TODO | — |
 | 2.3 | `asset-history` | SB-005, SB-007, SB-014, SB-015 | TODO | — |
@@ -37,7 +37,7 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | 2.21 | PWA kalıntıları | SB-039, SB-040 | TODO | — |
 | 2.22 | Test kapsamı | SB-001, SB-034, SB-038 | TODO | — |
 | 2.23 | CI lint | SB-037, SB-038 | IN_PROGRESS | Tüm repo anlamsal lint CI'a eklendi. Tam biçim denetiminde kalıtsal borç var. |
-| 2.24 | Git/deploy | SB-035, SB-045 | IN_PROGRESS | Vercel production alias kaydı doğrulandı. Netlify ve production yayın kararı açık. |
+| 2.24 | Git/deploy | SB-035, SB-045 | IN_PROGRESS | Vercel production alias kaydı doğrulandı. 7d95738 Netlify deploy API: state=error, summary=unavailable; build API 401, gerçek hata satırı görünmüyor. Netlify kontrolü aktif. |
 | 2.25 | Dirty tree | SB-045 | DONE | Başlangıç git status: yalnız kullanıcı HANDOFF.md değişikliği. package.json/lock 7.1.4, yerel ve uzak çalışma dalı c560b33. Kullanıcı dosyası stage dışı. |
 | 3.1 | SharePicker | SB-038, SB-044 | TODO | — |
 | 3.2 | Takvim | SB-044 | TODO | — |
@@ -110,4 +110,4 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | I · Veri ve hukuk | IN_PROGRESS | RLS migration'ı ağsız yerel PostgreSQL'de çalıştı. Gerçek hesaplar, senkron, arka plan teslimatı, hesap silme ve yasal yayın onayları açık. |
 | J · Doğrulama | IN_PROGRESS | 95 benzersiz kaynak ID ve 46 SB kaydı eşlendi. Tip, anlamsal lint, birim testleri, yerel RLS, build ve 15 sayfalık smoke uygulandı. Biçim denetimi başlangıç commit'inde de başarısız. Uygulama ve yayın ölçütleri açık. |
 
-Sıradaki P0 iş: 1.7 için varlık sınıflarının kaynak zaman damgasını ve resmî seans kurallarını doğrula, kapanmış ve açık mum örnekleriyle regresyon oluştur. 1.3 ve 1.4 için scheduler ve istemci eşitleme protokolü, 1.5 için gerçek iki hesap doğrulaması açık.
+Kalan P0: 1.7'de yeni takvim yılları ve sağlayıcı doğrulaması; 1.9'da gerçek auth/PWA akışları; 1.10'da paylaşılan limiter ve kuyruk; 1.3–1.5'te gerçek hesap ve teslimat. Takvim kaynakları: [BIST tatilleri](https://www.borsaistanbul.com/resmi-tatil-gunleri), [BIST işlem saatleri](https://www.borsaistanbul.com/piyasalar/pay-piyasasi/islem-saatleri), [Nasdaq](https://www.nasdaq.com/holidayandtradinghours), [NYSE](https://www.nyse.com/trade/hours-calendars). Sıradaki bağımsız P1: 2.2, ana sayfa ve piyasa özetinde eski kotasyonların sıralamaya girmesini engelle.

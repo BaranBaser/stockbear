@@ -21,7 +21,7 @@ export function renderErrorPage(): string {
       <h1>Sayfa yüklenemedi</h1>
       <p>Sunucu tarafında bir sorun oluştu. Sayfayı yenileyebilir ya da ana sayfaya dönebilirsiniz.</p>
       <div class="actions">
-        <button class="primary" onclick="location.reload()">Tekrar dene</button>
+        <a class="primary" href="">Tekrar dene</a>
         <a class="secondary" href="/">Ana sayfa</a>
       </div>
     </div>
