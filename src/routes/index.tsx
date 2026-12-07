@@ -224,7 +224,13 @@ function Dashboard() {
             {displayIndexes.map((idx) => {
               const up = idx.changePercent >= 0;
               return (
-                <div key={idx.name} className="market-tile">
+                <Link
+                  key={idx.name}
+                  to="/grafik"
+                  search={{ symbol: idx.symbol }}
+                  className="market-tile"
+                  aria-label={`${idx.name} teknik grafiğini aç`}
+                >
                   <div className="market-tile-name">{idx.name}</div>
                   <div className="market-tile-body">
                     <div>
@@ -240,7 +246,7 @@ function Dashboard() {
                     </div>
                     <MarketCardTrend symbol={idx.symbol} name={idx.name} />
                   </div>
-                </div>
+                </Link>
               );
             })}
           </section>
