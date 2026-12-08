@@ -25,6 +25,7 @@ jobs:
       - run: npm run lint:check
       - run: npm run lint
       - run: npm test
+      - run: node --test scripts/check-android-origin.check.mjs
       - run: bash scripts/test-rls.sh
       - run: npm audit --audit-level=moderate
       - run: npm run build

@@ -49,6 +49,8 @@ commit_msg.txt
 bunfig.toml
 bun.lock
 scripts/*
+!scripts/check-android-origin.mjs
+!scripts/check-android-origin.check.mjs
 !scripts/catalog.mjs
 !scripts/import-nasdaq.mjs
 !scripts/test-rls.sh

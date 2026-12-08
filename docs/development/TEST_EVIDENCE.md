@@ -1,5 +1,7 @@
 # Yerel test kanıtı · 7 Aralık 2026
 
+V7.1.11 · Android ön kontrolü. Node 24 ile üç ayrı fixture testi geçti. HTTPS, manifest, doğrudan 200, MIME, paket ve imza eşleşmesi kontrol edildi. 211 uygulama testi, tip kontrolü, lint, yerel RLS, audit, build ve smoke tekrar geçti. Gerçek imza sağlandığında komut `node scripts/check-android-origin.mjs <https-origin> <paket-kimliği> <sertifika-sha256>`. Mevcut production manifesti ve Digital Asset Links 404 döndü.
+
 V7.1.11 · 2.3. TypeScript, lint, 211 test, yerel RLS, secret kontrolü, orta eşikte audit, build ve 15 sayfalık smoke geçti. Canlı Yahoo chart metadata’sı BIST, Nasdaq, endeks, metal, döviz ve kripto örneklerinde karşılaştırıldı. Testler borsa eş adları ile sembol, borsa, fiyat birimi ve varlık türü uyuşmazlıklarını kapsar.
 
 V7.1.10 · 2.21, 4.4, SB-039. TypeScript, lint, 201 test, yerel PostgreSQL RLS, secret kontrolü, build ve 15 sayfalık smoke geçti. Audit orta eşikte geçti, yedi düşük bulgu. Worker regresyonları genel önbellek kapsamını, sürüm temizliğini ve bağlantı hatasında 503 fallback yanıtını doğrular. Smoke manifest MIME türü ve PNG boyutlarını kontrol eder.

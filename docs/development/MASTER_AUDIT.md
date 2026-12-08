@@ -94,7 +94,7 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | 5.8 | Retention | SB-021, SB-030, SB-044 | TODO | — |
 | 5.9 | İçerik | SB-016, SB-030, SB-041, SB-046 | TODO | — |
 | 5.10 | Portföy derinliği | SB-008, SB-016, SB-017, SB-018 | TODO | — |
-| 5.11 | Mobil/PWA | SB-039, SB-040 | TODO | — |
+| 5.11 | Mobil/PWA | SB-039, SB-040 | IN_PROGRESS | Yerel PWA ve Android origin ön kontrolü var. Cihazlar ve mağaza dağıtımı açık. |
 | 5.12 | Türkçe varsayılan, İngilizce ve genişletilebilir i18n, locale/currency/timezone/çeviri fallback | SB-044 | TODO | — |
 | 5.13 | Sosyal kanıt | SB-044, DOC-KVKK | TODO | — |
 | 5.14 | Her veri noktasında gerçek source/asOf/delay/quality/coverage, metodoloji, stale/unknown | SB-014, SB-015, SB-022, SB-046 | TODO | — |
@@ -106,7 +106,7 @@ Başlangıç: 7 Aralık 2026 · `c560b33812c8f7f0701071c48949f7eeb98596dd` · 7.
 | --- | --- | --- |
 | G · Web | IN_PROGRESS | Vercel API, `stockbear-theta.vercel.app` için production dağıtımını `58b2c07` olarak doğruladı. Önizlemeler ayrı. Eski alan adı atıfları, gerçek e-posta teslimi ve iki hesaplı test açık. |
 | G · PWA | IN_PROGRESS | Manifest, aktif servis çalışanı, güncelleme bildirimi ve genel offline sayfa mevcut. Gerçek cihaz kurulumu, kişisel yerel offline iş akışları ve kuyruk açık. |
-| H · Android/Play | BLOCKED | APK/AAB henüz üretilmedi. Kalıcı HTTPS origin ve package kimliği onayı, gerçek imza sertifikası, Play hesabı ve cihaz testleri gerekiyor. Resmî [hedef API](https://support.google.com/googleplay/android-developer/answer/11926878) yeni telefon uygulamaları için API 36, uygun yeni kişisel hesaplarda [kapalı test](https://support.google.com/googleplay/android-developer/answer/14151465) 12 test kullanıcısı ve kesintisiz 14 gün gerektiriyor. [Tek seferlik kayıt ücreti](https://support.google.com/googleplay/android-developer/answer/6112435) 25 ABD doları; bu çalışma kapsamında ödeme yok. |
+| H · Android/Play | BLOCKED | CI’da HTTPS manifest, yönlendirmesiz Digital Asset Links, paket ve imza eşleşmesi fixture ile test ediliyor. APK/AAB henüz üretilmedi. Kalıcı HTTPS origin ve package kimliği onayı, gerçek imza sertifikası, Play hesabı ve cihaz testleri gerekiyor. Resmî [hedef API](https://support.google.com/googleplay/android-developer/answer/11926878) yeni telefon uygulamaları için API 36, uygun yeni kişisel hesaplarda [kapalı test](https://support.google.com/googleplay/android-developer/answer/14151465) 12 test kullanıcısı ve kesintisiz 14 gün gerektiriyor. [Tek seferlik kayıt ücreti](https://support.google.com/googleplay/android-developer/answer/6112435) 25 ABD doları; bu çalışma kapsamında ödeme yok. |
 | I · Veri ve hukuk | IN_PROGRESS | RLS migration'ı ağsız yerel PostgreSQL'de çalıştı. Gerçek hesaplar, senkron, arka plan teslimatı, hesap silme ve yasal yayın onayları açık. |
 | J · Doğrulama | IN_PROGRESS | 95 benzersiz kaynak ID ve 46 SB kaydı eşlendi. Tip, anlamsal lint, birim testleri, yerel RLS, build ve 15 sayfalık smoke uygulandı. Biçim denetimi başlangıç commit'inde de başarısız. Uygulama ve yayın ölçütleri açık. |
 
