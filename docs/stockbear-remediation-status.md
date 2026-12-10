@@ -17,7 +17,7 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 
 | Phase | Status | Evidence / blocker | Next task |
 | --- | --- | --- | --- |
-| A. Financial precision and market data | IN PROGRESS | Existing `AUDIT_FIXES.md` covers provider timestamps, partial failures and portfolio currency guardrails. New timestamp validation rejects future quotes and excludes future candles. `percentChange` uses BigInt decimal arithmetic and half-away rounding to 8 decimal places for quote/session returns. Broader decimal-string API boundaries, totals, CSV/PDF/PNG round-trips, exact volume rendering and 50-symbol data checks remain unverified. | Extend exact arithmetic to financial totals/export with manual fixtures. |
+| A. Financial precision and market data | IN PROGRESS | Existing `AUDIT_FIXES.md` covers provider timestamps, partial failures and portfolio currency guardrails. New timestamp validation rejects future quotes and excludes future candles. `percentChange` uses BigInt decimal arithmetic and half-away rounding to 8 decimal places for quote/session returns. Share volumes now use full lots below 1m and nearest 0.1m half-up at/above 1m across home, market, screener, analysis and watchlist. Decimal-string API boundaries, financial totals, CSV/PDF/PNG round-trips and licensed 50-symbol data checks remain unverified. | Extend exact arithmetic to financial totals/export with manual fixtures. |
 | B. Session calendar and numerical correctness | BLOCKED / PARTIAL | Existing session-return tests cover six closes for five sessions. No authoritative BIST full/half-day calendar source or verified 2027 coverage is present. | Recheck authoritative calendar availability before adding dates. |
 | C. Indicator engine | IN PROGRESS | MACD signal EMA now starts from valid MACD values. Stochastic preserves zero and reports flat/insufficient inputs as unavailable, without scoring unavailable values. Targeted tests passed; final non-catalog regression 140 passed; typecheck, build, smoke and semantic lint passed. No new regressions observed. | Add required indicator fixture/parity checks without changing unvalidated signal weights. |
 | D. Chart Studio, drawings, pings and screener | NOT STARTED | Existing routes/components are present. UI reference files were not opened outside a UI phase. | Review existing behavior before targeted fixes. |
@@ -34,5 +34,5 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 
 ## Local checkpoint
 
-- Local checkpoint `3db219e`: initial Phase C MACD warmup correction plus tracker. Subsequent stochastic, market timestamp and decimal percentage changes passed targeted and regression gates. Pending local checkpoint commit.
+- Local checkpoints `3db219e` (MACD warmup) and `1a3e629` (stochastic, market timestamp and decimal returns). Subsequent consistent volume formatting passed targeted tests, typecheck and semantic lint. Pending local checkpoint commit.
 - Remote push, merge, production mutation and deployment are out of scope.

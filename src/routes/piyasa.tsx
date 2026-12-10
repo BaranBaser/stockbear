@@ -1,6 +1,7 @@
 import { catalogDate, catalogNotice, searchShares } from "@/lib/catalog";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
+import { formatShareVolume } from "@/lib/decimal";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { TrendingUp, TrendingDown, RefreshCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter, AlertCircle } from "lucide-react";
@@ -261,7 +262,7 @@ function PiyasaPage() {
                       {s.changePercent >= 0 ? "+" : ""}{typeof s.changePercent === "number" ? s.changePercent.toFixed(2) : s.changePercent}%
                     </span>
                   </td>
-                  <td className="text-right text-muted-foreground text-xs">{(s.volume / 1e6).toFixed(0)} Mn</td>
+                  <td className="text-right text-muted-foreground text-xs">{formatShareVolume(s.volume)}</td>
                   <td className="text-right text-muted-foreground text-xs">{s.low52 || "—"}</td>
                   <td className="text-right text-muted-foreground text-xs">{s.high52 || "—"}</td>
                   <td className="text-right pr-3">

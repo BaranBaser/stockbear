@@ -20,6 +20,7 @@ import { StockbearBrand } from "@/components/StockbearBrand";
 import { MarketCardTrend } from "@/components/MarketCardTrend";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SECTOR_MAP } from "@/lib/market-data";
+import { formatShareVolume } from "@/lib/decimal";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchIndexes, fetchNews } from "@/lib/ai.functions";
 import { useQuery } from "@tanstack/react-query";
@@ -583,7 +584,7 @@ function Dashboard() {
                 </span>
               </div>
               <div className="text-[10px] text-muted-foreground mt-1">
-                Hacim: {(s.volume / 1e9).toFixed(2)} Mlr lot
+                Hacim: {formatShareVolume(s.volume)}
               </div>
             </Link>
           ))}

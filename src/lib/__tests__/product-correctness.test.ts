@@ -10,6 +10,7 @@ import { sessionReturn } from "../returns";
 import { canValueTryPortfolio } from "../portfolio-policy";
 import { createLocalDataStores, DATA_KEYS } from "../local-data";
 import { alarmEvent, alarmQuoteIssue } from "../alarm-events";
+import { formatShareVolume } from "../decimal";
 import type { MarketQuote } from "../market-feed";
 afterEach(() => vi.useRealTimers());
 const quote = (currency = "TRY", asOf = "2026-11-13T10:00:00Z") =>
@@ -149,6 +150,15 @@ describe("TRY portfolio boundary and comparison horizons", () => {
       0.2002002,
       7,
     );
+  });
+
+  it("formats volume without losing small lots or inventing unavailable values", () => {
+    expect(formatShareVolume(400_000)).toBe("400.000 lot");
+    expect(formatShareVolume(4_800_000)).toBe("4,8 milyon");
+    expect(formatShareVolume(4_950_000)).toBe("5 milyon");
+    expect(formatShareVolume(0)).toBe("0 lot");
+    expect(formatShareVolume(null)).toBe("—");
+    expect(formatShareVolume(-1)).toBe("—");
   });
 });
 describe("persistent alarm event claims", () => {

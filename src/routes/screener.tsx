@@ -1,5 +1,6 @@
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
+import { formatShareVolume } from "@/lib/decimal";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { Filter, RefreshCw, TrendingUp, TrendingDown, BarChart3, Target, Activity } from "lucide-react";
@@ -311,7 +312,7 @@ function ScreenerPage() {
                         {s.changePercent >= 0 ? "+" : ""}{typeof s.changePercent === "number" ? s.changePercent.toFixed(2) : s.changePercent}%
                       </span>
                     </td>
-                    <td className="text-right text-muted-foreground text-xs">{(s.volume / 1e6).toFixed(0)} Mn</td>
+                    <td className="text-right text-muted-foreground text-xs">{formatShareVolume(s.volume)}</td>
                     <td className="text-right text-xs">{s.pe > 0 ? s.pe.toFixed(1) : "-"}</td>
                     <td className="text-right text-xs text-muted-foreground">{s.low52} - {s.high52}</td>
                   </tr>

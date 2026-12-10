@@ -51,3 +51,16 @@ export function percentChange(
   if ((absolute % aligned.left) * 2n >= aligned.left) rounded += 1n;
   return Number(negative ? -rounded : rounded) / 10 ** places;
 }
+
+export function formatShareVolume(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value) || value < 0)
+    return "—";
+  if (value < 1_000_000)
+    return `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(value)} lot`;
+
+  const tenths = BigInt(Math.floor(value / 100_000 + 0.5));
+  const wholeMillions = tenths / 10n;
+  const remainder = tenths % 10n;
+  const amount = remainder === 0n ? `${wholeMillions}` : `${wholeMillions},${remainder}`;
+  return `${amount} milyon`;
+}

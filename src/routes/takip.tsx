@@ -9,6 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { fetchStockHistory } from "@/lib/ai.functions";
 import { useQuery } from "@tanstack/react-query";
 import { useLivePrice } from "@/lib/useLivePrice";
+import { formatShareVolume } from "@/lib/decimal";
 import { Star, Plus, X, Search } from "lucide-react";
 import { useState, useMemo } from "react";
 
@@ -66,7 +67,7 @@ function WatchlistCard({ symbol, onToggle }: { symbol: string; onToggle: () => v
         /> : <p className="text-xs text-muted-foreground">{historyError ? "Geçmiş verisi alınamadı." : "Grafik verisi bekleniyor."}</p>}
       </div>
       <div className="flex justify-between text-xs text-muted-foreground mt-3 pt-3 border-t border-border">
-        <span>Hacim: {hasData ? `${(finalVolume / 1e6).toFixed(1)} Mn lot` : "—"}</span>
+        <span>Hacim: {hasData ? formatShareVolume(finalVolume) : "—"}</span>
         <span>F/K: Veri sağlanmıyor</span>
       </div>
     </div>

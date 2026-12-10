@@ -1,6 +1,7 @@
 import { LocalDataNotice } from "@/components/LocalDataNotice";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
+import { formatShareVolume } from "@/lib/decimal";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
 import { searchShares } from "@/lib/catalog";
@@ -320,7 +321,7 @@ function AnalizPage() {
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-border">
               {[
-                { l: "Hacim", v: `${(stock.volume / 1e6).toFixed(2)} Mn lot` },
+                { l: "Hacim", v: formatShareVolume(stock.volume) },
                 { l: "Piyasa Değeri", v: "Veri sağlanmıyor" },
                 { l: "F/K Oranı", v: "Veri sağlanmıyor" },
                 { l: "52H Aralığı", v: `${stock.low52} - ${stock.high52}` },
