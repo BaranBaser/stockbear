@@ -147,7 +147,6 @@ export function calcBollinger(closes: number[], period = 20): { upper: number; m
 
 /** MACD (signal = EMA9 of MACD line, not of raw prices) */
 export function calcMACD(closes: number[]): { macd: number; signal: number; hist: number } {
-  const ema12Series: number[] = [];
   const macdSeries: number[] = [];
   const k12 = 2 / 13;
   const k26 = 2 / 27;
@@ -157,13 +156,15 @@ export function calcMACD(closes: number[]): { macd: number; signal: number; hist
   for (let i = 0; i < closes.length; i++) {
     if (i >= 12) ema12 = closes[i] * k12 + ema12 * (1 - k12);
     if (i >= 26) ema26 = closes[i] * k26 + ema26 * (1 - k26);
-    ema12Series.push(ema12);
-    macdSeries.push(ema12 - ema26);
+    if (i >= 25) macdSeries.push(ema12 - ema26);
   }
 
   // Signal line = EMA9 of MACD series
   const signalK = 2 / 10;
-  let signal = macdSeries.slice(0, 9).reduce((a, b) => a + b, 0) / 9;
+  const initialSignal = macdSeries.slice(0, 9);
+  let signal = initialSignal.length
+    ? initialSignal.reduce((a, b) => a + b, 0) / initialSignal.length
+    : 0;
   for (let i = 9; i < macdSeries.length; i++) {
     signal = macdSeries[i] * signalK + signal * (1 - signalK);
   }

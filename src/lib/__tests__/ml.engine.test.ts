@@ -119,6 +119,36 @@ describe("calcMACD", () => {
     expect(typeof macd.signal).toBe("number");
     expect(isFinite(macd.macd)).toBe(true);
   });
+
+  it("signal EMA'sını yalnızca ilk geçerli MACD değerlerinden başlatır", () => {
+    const closes = Array.from({ length: 50 }, (_, i) => 100 + i);
+    const ema = (period: number) => {
+      let value =
+        closes.slice(0, period).reduce((sum, close) => sum + close, 0) /
+        period;
+      const values = Array(period - 1).fill(null) as (number | null)[];
+      values.push(value);
+      const multiplier = 2 / (period + 1);
+      for (let i = period; i < closes.length; i++) {
+        value = closes[i] * multiplier + value * (1 - multiplier);
+        values.push(value);
+      }
+      return values;
+    };
+    const fast = ema(12);
+    const slow = ema(26);
+    const macdValues = closes.flatMap((_, i) =>
+      fast[i] === null || slow[i] === null ? [] : [fast[i]! - slow[i]!],
+    );
+    const signalValues = macdValues.slice(0, 9);
+    let expectedSignal =
+      signalValues.reduce((sum, value) => sum + value, 0) / signalValues.length;
+    for (const value of macdValues.slice(9)) {
+      expectedSignal = value * 0.2 + expectedSignal * 0.8;
+    }
+
+    expect(calcMACD(closes).signal).toBeCloseTo(expectedSignal, 10);
+  });
 });
 
 describe("calcStochastic", () => {
