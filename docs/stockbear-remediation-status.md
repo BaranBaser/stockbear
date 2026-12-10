@@ -36,3 +36,11 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 
 - Local checkpoints `3db219e` (MACD warmup) and `1a3e629` (stochastic, market timestamp and decimal returns). Subsequent consistent volume formatting passed targeted tests, typecheck and semantic lint. Pending local checkpoint commit.
 - Remote push, merge, production mutation and deployment are out of scope.
+
+## Resume log — 2026-12-10
+
+- Resumed at `5fe5a90`. Added the requested terminal-only / no-GUI execution restrictions to `AGENTS.md`.
+- Phase C: added pure Williams %R(14), returning null for incomplete/invalid OHLC lookbacks and flat ranges and positive zero at the upper bound. Tests cover -20, -100, 0, insufficient history, flat range, NaN and malformed candles. Support/resistance levels now filter nonpositive supports, deduplicate, and sort nearest-first.
+- Phase C verification: indicator suite 40 passed; related analysis/market tests 50 passed; non-catalog regression 146 passed; typecheck, build, lint and smoke passed. Full suite 150 passed, 2 pre-existing catalog tests failed because Windows lacks `flock`, matching the baseline failure. Existing lint warning in `piyasa.tsx` remains. Smoke covered 15 routes and 45 assets.
+- Phase D–H acceptance reconciliation remains incomplete. External blockers include official BIST calendar/data entitlement, licensed real-market validation, actual two-account/device synchronization and background delivery, and real-user beta. No production/deployment claims.
+- UI screenshots/references have not been reviewed because no UI-phase changes have been made yet.

@@ -6,6 +6,7 @@ import {
   calcBollinger,
   calcMACD,
   calcStochastic,
+  calcWilliamsR,
   calcADX,
   calcCCI,
   calcATR,
@@ -180,6 +181,41 @@ describe("calcStochastic", () => {
   });
 });
 
+describe("calcWilliamsR", () => {
+  it("HH=110, LL=100, C=108 için -20 hesaplar", () => {
+    const closes = Array(13).fill(105).concat(108);
+    const highs = Array(13).fill(109).concat(110);
+    const lows = Array(14).fill(100);
+    expect(calcWilliamsR(closes, highs, lows)).toBeCloseTo(-20, 10);
+  });
+
+  it("lookback dibinde -100 ve tepesinde 0 döndürür", () => {
+    const highs = Array(14).fill(110);
+    const lows = Array(14).fill(100);
+    expect(calcWilliamsR(Array(14).fill(100), highs, lows)).toBe(-100);
+    expect(calcWilliamsR(Array(14).fill(110), highs, lows)).toBe(0);
+  });
+
+  it("yetersiz geçmiş ve düz aralık için hesaplanamaz döndürür", () => {
+    expect(calcWilliamsR([108], [110], [100])).toBeNull();
+    expect(
+      calcWilliamsR(Array(14).fill(100), Array(14).fill(100), Array(14).fill(100)),
+    ).toBeNull();
+  });
+
+  it("eksik veya geçersiz mum içeren lookback'i reddeder", () => {
+    const closes = Array(14).fill(108);
+    const highs = Array(14).fill(110);
+    const lows = Array(14).fill(100);
+    highs[5] = Number.NaN;
+    expect(calcWilliamsR(closes, highs, lows)).toBeNull();
+
+    highs[5] = 110;
+    closes[7] = 111;
+    expect(calcWilliamsR(closes, highs, lows)).toBeNull();
+  });
+});
+
 describe("calcADX", () => {
   it("0-100 arasında değer döndürür", () => {
     const closes = generatePrices(100, 40);
@@ -268,6 +304,26 @@ describe("findSupportResistance", () => {
     const { supports } = findSupportResistance(closes);
     for (const s of supports) {
       expect(s).toBeLessThan(currentPrice);
+    }
+  });
+
+  it("pozitif fiyat varlıklarında destekleri pozitif, tekil ve yakından uzağa sıralar", () => {
+    const closes = Array.from({ length: 80 }, (_, i) => 100 + Math.sin(i / 2) * 10);
+    const { supports } = findSupportResistance(closes);
+    expect(supports.every((level) => level > 0)).toBe(true);
+    expect(new Set(supports).size).toBe(supports.length);
+    for (let i = 1; i < supports.length; i++) {
+      expect(supports[i - 1]).toBeGreaterThanOrEqual(supports[i]);
+    }
+  });
+
+  it("pozitif fiyat varlıklarında destekleri pozitif, tekil ve yakından uzağa sıralar", () => {
+    const closes = Array.from({ length: 80 }, (_, i) => 100 + Math.sin(i / 2) * 10);
+    const { supports } = findSupportResistance(closes);
+    expect(supports.every((level) => level > 0)).toBe(true);
+    expect(new Set(supports).size).toBe(supports.length);
+    for (let i = 1; i < supports.length; i++) {
+      expect(supports[i - 1]).toBeGreaterThanOrEqual(supports[i]);
     }
   });
 

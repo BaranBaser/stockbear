@@ -212,6 +212,51 @@ export function calcStochastic(
   return { k, d };
 }
 
+/** Williams %R oscillator. Returns null until a complete, valid lookback exists. */
+export function calcWilliamsR(
+  closes: number[],
+  highs: number[],
+  lows: number[],
+  period = 14,
+): number | null {
+  if (
+    period <= 0 ||
+    closes.length < period ||
+    highs.length !== closes.length ||
+    lows.length !== closes.length
+  ) {
+    return null;
+  }
+
+  const start = closes.length - period;
+  let highestHigh = -Infinity;
+  let lowestLow = Infinity;
+
+  for (let i = start; i < closes.length; i++) {
+    const close = closes[i];
+    const high = highs[i];
+    const low = lows[i];
+    if (
+      !Number.isFinite(close) ||
+      !Number.isFinite(high) ||
+      !Number.isFinite(low) ||
+      high < low ||
+      close < low ||
+      close > high
+    ) {
+      return null;
+    }
+    highestHigh = Math.max(highestHigh, high);
+    lowestLow = Math.min(lowestLow, low);
+  }
+
+  const range = highestHigh - lowestLow;
+  if (!Number.isFinite(range) || range <= 0) return null;
+  const value = (-100 * (highestHigh - closes.at(-1)!)) / range;
+  if (Object.is(value, -0)) return 0;
+  return Math.max(-100, Math.min(0, value));
+}
+
 /** Average True Range (Wilder's smoothing) */
 export function calcATR(
   closes: number[],
@@ -395,7 +440,16 @@ export function findSupportResistance(closes: number[]): { supports: number[]; r
     }
   }
 
-  return { supports: supports.slice(0, 3), resistances: resistances.slice(0, 3) };
+  const uniqueSupports = [...new Set(supports)]
+    .filter((level) => Number.isFinite(level) && level > 0 && level < currentPrice)
+    .sort((a, b) => b - a)
+    .slice(0, 3);
+  const uniqueResistances = [...new Set(resistances)]
+    .filter((level) => Number.isFinite(level) && level > currentPrice)
+    .sort((a, b) => a - b)
+    .slice(0, 3);
+
+  return { supports: uniqueSupports, resistances: uniqueResistances };
 }
 
 // ─── Regime Detection ────────────────────────────────────────────────────────
