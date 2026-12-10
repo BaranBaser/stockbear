@@ -346,6 +346,12 @@ describe("findSupportResistance", () => {
     const levels = findSupportResistance(closes);
     expect(levels.supports).toEqual([...levels.observedSupports, ...levels.projectedSupports].sort((a, b) => b - a).slice(0, 3));
     expect(levels.resistances).toEqual([...levels.observedResistances, ...levels.projectedResistances].sort((a, b) => a - b).slice(0, 3));
+    expect(new Set(levels.supports).size).toBe(levels.supports.length);
+    expect(new Set(levels.resistances).size).toBe(levels.resistances.length);
+    expect(levels.supports.every((level) => Number.isFinite(level) && level > 0 && level < closes.at(-1)!)).toBe(true);
+    expect(levels.resistances.every((level) => Number.isFinite(level) && level > closes.at(-1)!)).toBe(true);
+    expect(levels.supports).toEqual([...levels.supports].sort((a, b) => b - a));
+    expect(levels.resistances).toEqual([...levels.resistances].sort((a, b) => a - b));
     expect(levels.observedSupports.every((level) => level > 0 && level < closes.at(-1)!)).toBe(true);
     expect(levels.observedResistances.every((level) => level > closes.at(-1)!)).toBe(true);
     expect(levels.projectedSupports.every((level) => level > 0 && level < closes.at(-1)!)).toBe(true);
