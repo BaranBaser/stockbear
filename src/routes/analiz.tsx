@@ -136,7 +136,7 @@ function AnalizPage() {
     const macdSignal = macd.hist > 0 ? "AL" : "SAT";
     const bollingerSignal = price < bollinger.lower ? "AL" : price > bollinger.upper ? "SAT" : "NÖTR";
     const trendSignal = sma20 > sma50 ? "YÜKSELEN" : "DÜŞEN";
-    const stochasticSignal = stochastic.k < 20 ? "AL" : stochastic.k > 80 ? "SAT" : "NÖTR";
+    const stochasticSignal = stochastic.k === null ? "NÖTR" : stochastic.k < 20 ? "AL" : stochastic.k > 80 ? "SAT" : "NÖTR";
     const adxSignal = adx > 25 ? "GÜÇLÜ TREND" : "ZAYIF";
     const cciSignal = cci < -100 ? "AL" : cci > 100 ? "SAT" : "NÖTR";
 
@@ -349,7 +349,7 @@ function AnalizPage() {
                   { name: "Trend (SMA)", value: technicals.trendSignal, signal: technicals.sma20 > technicals.sma50 ? "AL" : "SAT" },
                   { name: "SMA 20", value: `${technicals.sma20.toFixed(2)} TL`, signal: stock.price > technicals.sma20 ? "Üzerinde" : "Altında" },
                   { name: "SMA 50", value: `${technicals.sma50.toFixed(2)} TL`, signal: stock.price > technicals.sma50 ? "Üzerinde" : "Altında" },
-                  { name: "Stochastic %K", value: technicals.stochastic.k.toFixed(1), signal: technicals.stochasticSignal },
+                  { name: "Stochastic %K", value: technicals.stochastic.k?.toFixed(1) ?? "Hesaplanamıyor", signal: technicals.stochasticSignal },
                   { name: "ADX", value: technicals.adx.toFixed(1), signal: technicals.adxSignal },
                   { name: "CCI", value: technicals.cci.toFixed(0), signal: technicals.cciSignal },
                   { name: "Yıllık volatilite", value: `${technicals.volatility.toFixed(1)}%`, signal: technicals.volatility > 40 ? "YÜKSEK" : technicals.volatility < 20 ? "DÜŞÜK" : "NORMAL" },

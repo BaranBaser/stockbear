@@ -1,4 +1,5 @@
 import { fetchJson } from "./http";
+import { percentChange, subtractDecimal } from "./decimal";
 import { z } from "zod";
 
 const symbolSchema = z
@@ -53,6 +54,9 @@ export function parseQuote(value: unknown, expectedSymbol?: string) {
   const prevClose = positive.parse(
     meta.previousClose ?? meta.chartPreviousClose,
   );
+  const asOf = isoTime(meta.regularMarketTime);
+  if (Date.parse(asOf) > Date.now())
+    throw new Error("Veri sağlayıcısının zaman damgası gelecekte.");
   return {
     symbol,
     currency:
@@ -62,15 +66,15 @@ export function parseQuote(value: unknown, expectedSymbol?: string) {
     name: String(meta.shortName || meta.longName || symbol),
     price,
     prevClose,
-    change: price - prevClose,
-    changePercent: ((price - prevClose) / prevClose) * 100,
+    change: subtractDecimal(price, prevClose),
+    changePercent: percentChange(prevClose, price) ?? 0,
     high: optionalNumber(meta.regularMarketDayHigh),
     low: optionalNumber(meta.regularMarketDayLow),
     volume: optionalNumber(meta.regularMarketVolume),
     high52: optionalNumber(meta.fiftyTwoWeekHigh),
     low52: optionalNumber(meta.fiftyTwoWeekLow),
     source: "Yahoo Finance" as const,
-    asOf: isoTime(meta.regularMarketTime),
+    asOf,
     fetchedAt: new Date().toISOString(),
   };
 }
@@ -120,6 +124,7 @@ export function parseHistory(value: unknown): HistoryPoint[] {
     ];
     if (
       !positive.safeParse(time).success ||
+      (time as number) > Date.now() / 1000 ||
       values.some((v) => !positive.safeParse(v).success)
     )
       return;

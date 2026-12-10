@@ -10,16 +10,16 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 - `npm run build`: passed.
 - `npm run smoke`: passed, covering health methods, 15 routes, 44 assets, 404 and retired service worker.
 - `npx vitest run --exclude src/lib/__tests__/catalog.test.ts`: 137 tests passed.
-- Full `npm test`: 140 passed, 2 failed because the catalog publisher invokes the Unix `flock` executable, which is unavailable on this Windows host. Both failures are environment-dependent catalog publish/recovery tests. No tests were skipped in the full run.
+- Full `npm test` after changes: 144 passed, 2 failed because the catalog publisher invokes the Unix `flock` executable, which is unavailable on this Windows host. The same two catalog publish/recovery tests failed at baseline. Non-catalog regression: 140 passed.
 - Live quote freshness, entitlement, and true end-to-end market behavior were not verified. Do not treat catalog seed metadata or mockups as production quotes.
 
 ## Roadmap status
 
 | Phase | Status | Evidence / blocker | Next task |
 | --- | --- | --- | --- |
-| A. Financial precision and market data | IN PROGRESS | Existing `AUDIT_FIXES.md` covers provider timestamps, partial failures and portfolio currency guardrails. Decimal-safe financial boundaries and volume display acceptance remain unverified. | Inspect and fix exact arithmetic/round-trip paths with fixtures. |
+| A. Financial precision and market data | IN PROGRESS | Existing `AUDIT_FIXES.md` covers provider timestamps, partial failures and portfolio currency guardrails. New timestamp validation rejects future quotes and excludes future candles. `percentChange` uses BigInt decimal arithmetic and half-away rounding to 8 decimal places for quote/session returns. Broader decimal-string API boundaries, totals, CSV/PDF/PNG round-trips, exact volume rendering and 50-symbol data checks remain unverified. | Extend exact arithmetic to financial totals/export with manual fixtures. |
 | B. Session calendar and numerical correctness | BLOCKED / PARTIAL | Existing session-return tests cover six closes for five sessions. No authoritative BIST full/half-day calendar source or verified 2027 coverage is present. | Recheck authoritative calendar availability before adding dates. |
-| C. Indicator engine | IN PROGRESS | Fixed MACD signal initialization to use valid MACD values only. Focused tests 42/42 pass; full non-catalog regression, typecheck and build pass. | Add required indicator fixture/parity checks without changing unvalidated signal weights. |
+| C. Indicator engine | IN PROGRESS | MACD signal EMA now starts from valid MACD values. Stochastic preserves zero and reports flat/insufficient inputs as unavailable, without scoring unavailable values. Targeted tests passed; final non-catalog regression 140 passed; typecheck, build, smoke and semantic lint passed. No new regressions observed. | Add required indicator fixture/parity checks without changing unvalidated signal weights. |
 | D. Chart Studio, drawings, pings and screener | NOT STARTED | Existing routes/components are present. UI reference files were not opened outside a UI phase. | Review existing behavior before targeted fixes. |
 | E. Signal intelligence and session replay | NOT STARTED | Existing signal and replay behavior needs acceptance-test reconciliation. | Audit point-in-time inputs and rule/version evidence. |
 | F. Forecast validation and backtesting | NOT STARTED | Existing backtest implementation/tests are present; roadmap-specific acceptance remains unverified. | Inspect walk-forward boundaries and baseline metrics. |
@@ -34,5 +34,5 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 
 ## Local checkpoint
 
-- Pending local checkpoint: Phase C MACD warmup correction plus this tracker.
+- Local checkpoint `3db219e`: initial Phase C MACD warmup correction plus tracker. Subsequent stochastic, market timestamp and decimal percentage changes passed targeted and regression gates. Pending local checkpoint commit.
 - Remote push, merge, production mutation and deployment are out of scope.

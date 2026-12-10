@@ -89,20 +89,20 @@ function DecisionCard({ decision, signalScore, currentPrice, volatility, shareCo
 }
 
 function IndicatorGauge({ label, value, min, max, unit, warnLow, warnHigh }: {
-  label: string; value: number; min: number; max: number; unit?: string; warnLow?: number; warnHigh?: number;
+  label: string; value: number | null; min: number; max: number; unit?: string; warnLow?: number; warnHigh?: number;
 }) {
-  const pct = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
-  const isWarnLow = warnLow !== undefined && value < warnLow;
-  const isWarnHigh = warnHigh !== undefined && value > warnHigh;
+  const pct = value === null ? 0 : Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
+  const isWarnLow = value !== null && warnLow !== undefined && value < warnLow;
+  const isWarnHigh = value !== null && warnHigh !== undefined && value > warnHigh;
   const barColor = isWarnLow ? "bg-[color:var(--success)]" : isWarnHigh ? "bg-destructive" : "bg-primary";
   return (
     <div className="bg-secondary/40 rounded-lg p-3 border border-border/50">
       <div className="flex justify-between items-center mb-1.5">
         <span className="text-[10px] font-bold text-muted-foreground uppercase">{label}</span>
-        <span className="text-xs font-black">{value.toFixed(1)}{unit || ""}</span>
+        <span className="text-xs font-black">{value === null ? "Hesaplanamıyor" : `${value.toFixed(1)}${unit || ""}`}</span>
       </div>
       <div className="w-full h-1.5 bg-background rounded-full overflow-hidden">
-        <div className={`h-full rounded-full ${barColor} transition-all duration-500`} style={{ width: `${pct}%` }} />
+        {value !== null && <div className={`h-full rounded-full ${barColor} transition-all duration-500`} style={{ width: `${pct}%` }} />}
       </div>
     </div>
   );

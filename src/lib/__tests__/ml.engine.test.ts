@@ -161,6 +161,23 @@ describe("calcStochastic", () => {
     expect(stoch.d).toBeGreaterThanOrEqual(0);
     expect(stoch.d).toBeLessThanOrEqual(100);
   });
+
+  it("korur sıfır değerini ve düz aralıkla yetersiz veriyi hesaplanamaz döndürür", () => {
+    const zeroAtLow = calcStochastic(
+      Array(14).fill(0),
+      Array(14).fill(10),
+      Array(14).fill(0),
+    );
+    expect(zeroAtLow.k).toBe(0);
+
+    const flat = calcStochastic(
+      Array(14).fill(10),
+      Array(14).fill(10),
+      Array(14).fill(10),
+    );
+    expect(flat).toEqual({ k: null, d: null });
+    expect(calcStochastic([10], [10], [10])).toEqual({ k: null, d: null });
+  });
 });
 
 describe("calcADX", () => {

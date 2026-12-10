@@ -53,7 +53,7 @@ export interface EngineResult {
     macdSignal: number;
     sma20: number;
     sma50: number;
-    stochastic: { k: number; d: number };
+    stochastic: { k: number | null; d: number | null };
     adx: number;
     cci: number;
     obv: number;
@@ -180,9 +180,15 @@ export function calcStochastic(
   lows: number[],
   kPeriod = 14,
   dPeriod = 3,
-): { k: number; d: number } {
-  if (closes.length < kPeriod) return { k: 50, d: 50 };
-  const kValues: number[] = [];
+): { k: number | null; d: number | null } {
+  if (
+    closes.length < kPeriod ||
+    highs.length !== closes.length ||
+    lows.length !== closes.length
+  ) {
+    return { k: null, d: null };
+  }
+  const kValues: (number | null)[] = [];
   for (let i = kPeriod - 1; i < closes.length; i++) {
     let highMax = -Infinity;
     let lowMin = Infinity;
@@ -191,12 +197,18 @@ export function calcStochastic(
       if (lows[j] < lowMin) lowMin = lows[j];
     }
     const range = highMax - lowMin;
-    kValues.push(range === 0 ? 50 : ((closes[i] - lowMin) / range) * 100);
+    kValues.push(
+      range > 0 && Number.isFinite(range)
+        ? ((closes[i] - lowMin) / range) * 100
+        : null,
+    );
   }
-  const k = kValues[kValues.length - 1] || 50;
-  const d = kValues.length >= dPeriod
-    ? kValues.slice(-dPeriod).reduce((a, b) => a + b, 0) / dPeriod
-    : k;
+  const k = kValues.at(-1) ?? null;
+  const recentValues = kValues.slice(-dPeriod);
+  const d =
+    recentValues.length === dPeriod && recentValues.every((value) => value !== null)
+      ? recentValues.reduce<number>((sum, value) => sum + value, 0) / dPeriod
+      : null;
   return { k, d };
 }
 
@@ -661,8 +673,10 @@ export async function runAIEngine(
   }
 
   // Stochastic
-  if (stochastic.k < 20 && stochastic.d < 20) score += 10;
-  if (stochastic.k > 80 && stochastic.d > 80) score -= 10;
+  if (stochastic.k !== null && stochastic.d !== null) {
+    if (stochastic.k < 20 && stochastic.d < 20) score += 10;
+    if (stochastic.k > 80 && stochastic.d > 80) score -= 10;
+  }
 
   // ADX (trend strength amplifier)
   if (adx > 25 && trend === "YÜKSELEN") score += 5;
@@ -766,8 +780,10 @@ export function runSimpleTechnicalEngine(
   else if (currentPrice > sma20 * 1.05) score -= 10;
 
   // Stochastic
-  if (stochastic.k < 20 && stochastic.d < 20) score += 5;
-  if (stochastic.k > 80 && stochastic.d > 80) score -= 5;
+  if (stochastic.k !== null && stochastic.d !== null) {
+    if (stochastic.k < 20 && stochastic.d < 20) score += 5;
+    if (stochastic.k > 80 && stochastic.d > 80) score -= 5;
+  }
 
   // ADX
   if (adx > 25 && trend === "YÜKSELEN") score += 5;

@@ -106,6 +106,34 @@ describe("market feed", () => {
     ).toThrow();
   });
 
+  it("rejects future quote timestamps and excludes future history candles", () => {
+    const future = Math.ceil(Date.now() / 1000) + 60;
+    const futureQuote = {
+      ...chart(),
+      meta: { ...chart().meta, regularMarketTime: future },
+    };
+    expect(() => parseQuote(futureQuote, "THYAO.IS")).toThrow(
+      "gelecekte",
+    );
+
+    const futureHistory = {
+      ...chart(),
+      timestamp: [1779900000, future],
+      indicators: {
+        quote: [
+          {
+            open: [99, 100],
+            high: [102, 104],
+            low: [98, 99],
+            close: [100, 103],
+            volume: [10, 20],
+          },
+        ],
+      },
+    };
+    expect(parseHistory(futureHistory)).toHaveLength(1);
+  });
+
   it("does not backfill missing candles with future prices or fabricate OHLC", () => {
     const value = chart();
     value.indicators.quote[0].close[0] = NaN;

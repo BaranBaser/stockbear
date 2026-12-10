@@ -1,3 +1,5 @@
+import { percentChange } from "./decimal";
+
 export function sessionReturn(
   history: readonly { close: number }[],
   sessions: number,
@@ -7,6 +9,6 @@ export function sessionReturn(
   const end = history.at(-1)!.close;
   const start = history[history.length - 1 - sessions].close;
   return Number.isFinite(end) && Number.isFinite(start) && start > 0 && end > 0
-    ? (end / start - 1) * 100
+    ? percentChange(start, end)
     : null;
 }

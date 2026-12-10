@@ -140,6 +140,16 @@ describe("TRY portfolio boundary and comparison horizons", () => {
       ),
     ).toBeCloseTo(21);
   });
+
+  it("computes decimal price returns without binary floating-point drift", () => {
+    expect(sessionReturn([{ close: 0.3 }, { close: 0.33 }], 1)).toBe(10);
+    expect(sessionReturn([{ close: 100 }, { close: 150 }], 1)).toBe(50);
+    expect(sessionReturn([{ close: 10 }, { close: 9.99 }], 1)).toBe(-0.1);
+    expect(sessionReturn([{ close: 9.99 }, { close: 10.01 }], 1)).toBeCloseTo(
+      0.2002002,
+      7,
+    );
+  });
 });
 describe("persistent alarm event claims", () => {
   it("claims once across reloads, preserves cooldown across new quotes, and separates alarm IDs", () => {
