@@ -14,6 +14,7 @@ export const historyInput = stockInput.extend({
   range: z
     .enum(["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "max"])
     .default("1mo"),
+  interval: z.enum(["5m", "15m", "60m", "1d"]).default("1d"),
 });
 export const batchInput = z.object({
   limit: z.number().int().min(0).max(1000).default(0),
@@ -95,6 +96,7 @@ export type HistoryPoint = {
   low: number;
   close: number;
   volume: number;
+  partial?: boolean;
 };
 
 export function parseHistory(value: unknown): HistoryPoint[] {
@@ -109,6 +111,14 @@ export function parseHistory(value: unknown): HistoryPoint[] {
         close?: unknown[];
         volume?: unknown[];
       }[];
+    };
+    meta?: {
+      currentTradingPeriod?: {
+        regular?: {
+          start?: unknown;
+          end?: unknown;
+        };
+      };
     };
   };
   const quote = raw?.indicators?.quote?.[0];
@@ -145,7 +155,27 @@ export function parseHistory(value: unknown): HistoryPoint[] {
     });
   });
   if (!rows.size) throw new Error("Geçerli geçmiş veri bulunamadı.");
-  return [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
+  const points = [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
+  const latest = points.at(-1);
+  if (latest && raw.meta && typeof raw.meta === "object") {
+    const tradingPeriod = raw.meta.currentTradingPeriod?.regular;
+    const start = tradingPeriod?.start;
+    const end = tradingPeriod?.end;
+    const latestTimestamp = Date.parse(latest.date) / 1000;
+    if (
+      typeof start === "number" &&
+      typeof end === "number" &&
+      Number.isFinite(start) &&
+      Number.isFinite(end) &&
+      start * 1000 <= Date.now() &&
+      end * 1000 > Date.now() &&
+      latestTimestamp >= start &&
+      latestTimestamp < end
+    ) {
+      latest.partial = true;
+    }
+  }
+  return points;
 }
 
 export async function collectQuotes<T extends MarketQuote>(

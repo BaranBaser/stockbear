@@ -137,7 +137,7 @@ describe("market feed", () => {
   it("does not backfill missing candles with future prices or fabricate OHLC", () => {
     const value = chart();
     value.indicators.quote[0].close[0] = NaN;
-    expect(parseHistory(value)).toEqual([
+    expect(parseHistory(value)).toMatchObject([
       {
         date: new Date(1780000000 * 1000).toISOString(),
         open: 100,
@@ -149,6 +149,18 @@ describe("market feed", () => {
     ]);
     value.indicators.quote[0].high[1] = 90;
     expect(() => parseHistory(value)).toThrow();
+  });
+
+  it("marks the provider's current session candle as partial when its period is still open", () => {
+    const value = chart() as ReturnType<typeof chart> & {
+      meta: { currentTradingPeriod?: { regular: { start: number; end: number } } };
+    };
+    const now = Math.floor(Date.now() / 1000);
+    value.timestamp = [now];
+    value.meta.currentTradingPeriod = { regular: { start: now - 60, end: now + 3600 } };
+    expect(parseHistory(value).at(-1)?.partial).toBe(true);
+    value.meta.currentTradingPeriod.regular.end = now - 1;
+    expect(Boolean(parseHistory(value).at(-1)?.partial)).toBe(false);
   });
 
   it("reports partial failures and never returns fake zero quotes", async () => {
@@ -259,6 +271,12 @@ describe("market feed", () => {
     expect(() => stockInput.parse({ symbol: "" })).toThrow();
     expect(() => stockInput.parse({ symbol: "../THYAO" })).toThrow();
     expect(() => historyInput.parse({ range: "unbounded" })).toThrow();
+    expect(historyInput.parse({ symbol: "THYAO", range: "1d", interval: "5m" })).toMatchObject({
+      symbol: "THYAO",
+      range: "1d",
+      interval: "5m",
+    });
+    expect(() => historyInput.parse({ interval: "7m" })).toThrow();
     expect(() => batchInput.parse({ limit: -1 })).toThrow();
     expect(() => batchInput.parse({ limit: 1.5 })).toThrow();
   });

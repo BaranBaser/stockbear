@@ -288,7 +288,7 @@ function RaporPage() {
                     </div>
                   </div>
                   <div className="text-center p-3 rounded-lg bg-white/5">
-                    <div className="text-xs text-slate-400">Hedef (20g)</div>
+                    <div className="text-xs text-slate-400">Hedef (20 seans)</div>
                     <div className="text-xl font-bold text-white">
                       {analysis.predictions
                         .find((p) => p.horizonDays === 20)

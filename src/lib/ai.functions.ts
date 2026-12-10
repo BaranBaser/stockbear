@@ -116,12 +116,13 @@ export const fetchStockHistory = createServerFn({ method: "GET" })
   .validator((input: unknown) => historyInput.parse(input ?? {}))
   .handler(async ({ data }) => {
     const index = INDEX_SYMBOLS.find(({ symbol }) => symbol === data.symbol);
-    return parseHistory(await yfFetch(index?.symbol ?? formatYfSymbol(data.symbol), data.range));
+    return parseHistory(await yfFetch(index?.symbol ?? formatYfSymbol(data.symbol), data.range, data.interval));
   });
 
 import { loadNews, loadCalendar } from "./content-feed";
 import { createResourceLoader, fetchJson } from "./http";
 import { scanPage } from "./technical-scan";
+export const kronosEnabled = import.meta.env.VITE_KRONOS_ENABLED === "true";
 const newsLoader = createResourceLoader(async (key: string) => {
   const feed = await loadNews(key);
   if (feed.status === "error") throw new Error(feed.error!);
@@ -203,6 +204,48 @@ export const fetchTechnicalSignals = createServerFn({ method: "GET" })
 const kronosInput = stockInput.extend({
   predDays: z.number().int().min(1).max(120).default(14),
 });
+
+export function parseKronosForecast(value: unknown, predDays: number, now = Date.now()) {
+  const candles = z.array(z.object({
+    time: z.number().finite(),
+    open: z.number().finite().positive(),
+    high: z.number().finite().positive(),
+    low: z.number().finite().positive(),
+    close: z.number().finite().positive(),
+  })).parse(value);
+  if (candles.length !== predDays) throw new Error("Kronos yanıt ufku istenen gün sayısıyla eşleşmiyor.");
+  if (candles.some((candle, index) =>
+    candle.time * 1000 <= now ||
+    candle.time * 1000 > now + predDays * 2 * 86_400_000 ||
+    (index > 0 && candle.time <= candles[index - 1].time) ||
+    candle.low > Math.min(candle.open, candle.close) ||
+    candle.high < Math.max(candle.open, candle.close) ||
+    candle.low > candle.high,
+  )) throw new Error("Kronos yanıtında vade dışı, sırasız veya geçersiz tahmin mumları var.");
+  return candles.map((candle) => ({
+    timestamp: new Date(candle.time * 1000).toISOString(),
+    open: candle.open,
+    high: candle.high,
+    low: candle.low,
+    close: candle.close,
+  }));
+}
+
+export function validateKronosInstrument(
+  meta: { symbol?: unknown; currency?: unknown } | undefined,
+  requestedSymbol: string,
+) {
+  const responseSymbol = typeof meta?.symbol === "string" ? meta.symbol : "";
+  const responseCurrency = typeof meta?.currency === "string" ? meta.currency : "";
+  const expectedSymbol = formatYfSymbol(requestedSymbol);
+  if (!responseSymbol || responseSymbol.toUpperCase() !== expectedSymbol.toUpperCase()) {
+    throw new Error("Kronos yanıt sembolü eksik veya istekle eşleşmiyor.");
+  }
+  if (responseCurrency !== "TRY") {
+    throw new Error("Kronos yanıt para birimi eksik veya TRY değil.");
+  }
+}
+
 const kronosLoader = createResourceLoader(
   async (key: string) => {
     const data = kronosInput.parse(JSON.parse(key));
@@ -225,7 +268,9 @@ const kronosLoader = createResourceLoader(
           }),
         },
         25_000,
-      )) as { forecast?: { candles?: unknown } };
+      )) as { forecast?: { candles?: unknown }; meta?: { symbol?: unknown; currency?: unknown } };
+
+      validateKronosInstrument(json.meta, data.symbol);
 
       // json format: { context: [...], forecast: { candles: [...], p10: [...], p90: [...] } }
       if (!json.forecast || !json.forecast.candles) {
@@ -236,25 +281,7 @@ const kronosLoader = createResourceLoader(
         };
       }
 
-      const candles = z
-        .array(
-          z.object({
-            time: z.number().finite(),
-            open: z.number().finite().positive(),
-            high: z.number().finite().positive(),
-            low: z.number().finite().positive(),
-            close: z.number().finite().positive(),
-          }),
-        )
-        .parse(json.forecast.candles);
-
-      const predictions = candles.map((c) => ({
-        timestamp: new Date(c.time * 1000).toISOString(),
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-      }));
+      const predictions = parseKronosForecast(json.forecast.candles, data.predDays);
 
       return {
         symbol: data.symbol,
@@ -272,4 +299,12 @@ const kronosLoader = createResourceLoader(
 );
 export const fetchKronosPrediction = createServerFn({ method: "GET" })
   .validator((input: unknown) => kronosInput.parse(input ?? {}))
-  .handler(({ data }) => kronosLoader(JSON.stringify(data)));
+  .handler(({ data }) =>
+    kronosEnabled
+      ? kronosLoader(JSON.stringify(data))
+      : Promise.resolve({
+          symbol: data.symbol,
+          error: "Kronos özelliği doğrulanmış bir sağlayıcıyla etkinleştirilmedi.",
+          predictions: [],
+        }),
+  );

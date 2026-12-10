@@ -5,6 +5,7 @@ import {
   fetchTechnicalSignals,
   fetchStockHistory,
   fetchKronosPrediction,
+  kronosEnabled,
 } from "@/lib/ai.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -143,18 +144,30 @@ function BacktestSection({ symbol }: { symbol: string }) {
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: "Yön doğruluğu", value: result.directionAccuracy },
+              { label: "Yön doğruluğu", value: result.directionAccuracy, unit: "%" },
               {
                 label: "Ortalama mutlak yüzde hata (MAPE)",
                 value: result.mape,
+                unit: "%",
               },
+              { label: "Ortalama mutlak hata (MAE, fiyat birimi)", value: result.mae, unit: "" },
+              { label: "Karekök ortalama kare hata (RMSE, fiyat birimi)", value: result.rmse, unit: "" },
+              ...(result.mase === null ? [] : [{ label: "Naif ölçekli hata (MASE)", value: result.mase, unit: "" }]),
+              { label: "Naif son-kapanış MAE (fiyat birimi)", value: result.baselineNaiveMae, unit: "" },
               {
                 label: "Strateji getirisi (masraf öncesi)",
                 value: result.strategyReturn,
+                unit: "%",
+              },
+              {
+                label: "Strateji en yüksek düşüşü",
+                value: result.maxDrawdown,
+                unit: "%",
               },
               {
                 label: "Aynı dönemde al-tut getirisi",
                 value: result.buyHoldReturn,
+                unit: "%",
               },
             ].map((metric) => (
               <div
@@ -165,7 +178,7 @@ function BacktestSection({ symbol }: { symbol: string }) {
                   {metric.label}
                 </div>
                 <div className="text-xl font-bold mt-1">
-                  {metric.value.toFixed(2)}%
+                  {metric.value.toFixed(2)}{metric.unit}
                 </div>
               </div>
             ))}
@@ -249,6 +262,7 @@ function AIEnginePage() {
     },
     staleTime: 5 * 60 * 1000,
     retry: false,
+    enabled: kronosEnabled,
   });
 
   // Combine popular stocks with all available symbols so nothing is missing
@@ -432,6 +446,7 @@ function AIEnginePage() {
           }
           kronosDays={kronosDays}
           onKronosDaysChange={setKronosDays}
+          kronosEnabled={kronosEnabled}
         />
 
         {/* BACKTEST SECTION */}

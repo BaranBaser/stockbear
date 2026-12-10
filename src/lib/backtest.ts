@@ -4,7 +4,7 @@ import {
   type AnalysisCandle,
 } from "./ml.engine";
 
-type Candle = AnalysisCandle & { open: number; date: string };
+type Candle = AnalysisCandle & { open: number; date: string; partial?: boolean };
 type Predictor = (
   past: Candle[],
   horizon: number,
@@ -34,6 +34,8 @@ export async function runWalkForwardBacktest(
   predictor: Predictor = predict,
 ) {
   validateAnalysisCandles(history);
+  if (history.some((candle) => candle.partial))
+    throw new Error("Kısmi seans mumları backtest verisine alınamaz.");
   const horizon = 5;
   const start = Math.max(50, Math.floor(history.length / 2));
   if (start + horizon >= history.length)
@@ -42,6 +44,7 @@ export async function runWalkForwardBacktest(
     history.some(
       (c, i) =>
         !Number.isFinite(Date.parse(c.date)) ||
+        Date.parse(c.date) > Date.now() ||
         (i > 0 && Date.parse(c.date) <= Date.parse(history[i - 1].date)) ||
         !Number.isFinite(c.open) ||
         c.open <= 0 ||
@@ -55,6 +58,13 @@ export async function runWalkForwardBacktest(
   let capital = 1;
   let matches = 0;
   let error = 0;
+  let absoluteError = 0;
+  let squaredError = 0;
+  let baselineNaiveError = 0;
+  let scaledError = 0;
+  let scaledErrorSamples = 0;
+  let peakCapital = 1;
+  let maxDrawdown = 0;
   for (let i = start; i + horizon < history.length; i += horizon) {
     const past = history.slice(0, i + 1);
     const predicted = await predictor(past, horizon, symbol);
@@ -67,12 +77,26 @@ export async function runWalkForwardBacktest(
     const invested = predicted > currentPrice;
     const tradeReturn = invested ? (actualAtHorizon / entryPrice - 1) * 100 : 0;
     capital *= 1 + tradeReturn / 100;
+    peakCapital = Math.max(peakCapital, capital);
+    maxDrawdown = Math.max(maxDrawdown, ((peakCapital - capital) / peakCapital) * 100);
     if (
       Math.sign(predicted - currentPrice) ===
       Math.sign(actualAtHorizon - currentPrice)
     )
       matches++;
-    error += (Math.abs(predicted - actualAtHorizon) / actualAtHorizon) * 100;
+    const absoluteForecastError = Math.abs(predicted - actualAtHorizon);
+    error += (absoluteForecastError / actualAtHorizon) * 100;
+    absoluteError += absoluteForecastError;
+    squaredError += absoluteForecastError ** 2;
+    baselineNaiveError += Math.abs(currentPrice - actualAtHorizon);
+    const naiveScale = past.slice(1).reduce(
+      (sum, candle, index) => sum + Math.abs(candle.close - past[index].close),
+      0,
+    ) / (past.length - 1);
+    if (naiveScale > 0) {
+      scaledError += absoluteForecastError / naiveScale;
+      scaledErrorSamples++;
+    }
     points.push({
       originDate: history[i].date,
       date: history[i + horizon].date,
@@ -88,7 +112,12 @@ export async function runWalkForwardBacktest(
     points,
     directionAccuracy: (matches / points.length) * 100,
     mape: error / points.length,
+    mae: absoluteError / points.length,
+    rmse: Math.sqrt(squaredError / points.length),
+    mase: scaledErrorSamples > 0 ? scaledError / scaledErrorSamples : null,
+    baselineNaiveMae: baselineNaiveError / points.length,
     strategyReturn: (capital - 1) * 100,
+    maxDrawdown,
     buyHoldReturn:
       (points[points.length - 1].actualAtHorizon / history[start + 1].open -
         1) *

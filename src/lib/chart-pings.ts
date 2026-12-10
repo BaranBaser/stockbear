@@ -1,0 +1,208 @@
+import { useSyncExternalStore } from "react";
+import { z } from "zod";
+import { percentChange, subtractDecimal } from "./decimal";
+
+const seriesSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().trim().min(1).max(32),
+  nextSequence: z.number().int().positive().default(1),
+}).strict();
+const pingSchema = z.object({
+  id: z.string().uuid(),
+  seriesId: z.string().uuid(),
+  sequence: z.number().int().positive(),
+  symbol: z.string().trim().toUpperCase().regex(/^[A-Z0-9^][A-Z0-9.^=-]{0,24}$/),
+  time: z.string().datetime({ offset: true }),
+  price: z.number().finite().positive(),
+  createdAt: z.string().datetime({ offset: true }),
+}).strict();
+const documentSchema = z.object({
+  series: z.array(seriesSchema),
+  pings: z.array(pingSchema),
+}).strict().refine((value) =>
+  new Set(value.series.map((series) => series.id)).size === value.series.length &&
+  new Set(value.pings.map((ping) => ping.id)).size === value.pings.length &&
+  value.pings.every((ping) => value.series.some((series) => series.id === ping.seriesId)) &&
+  value.pings.every((ping) => value.pings.filter((candidate) => candidate.seriesId === ping.seriesId && candidate.sequence === ping.sequence).length === 1),
+);
+
+export type ChartPing = z.infer<typeof pingSchema>;
+export type ChartPingSeries = z.infer<typeof seriesSchema>;
+export type ChartPingDocument = z.infer<typeof documentSchema>;
+type ChartPingSnapshot = { data: ChartPingDocument; ready: boolean; issue: string | null };
+type StorageAccess = () => Pick<Storage, "getItem" | "setItem">;
+type ExclusiveLock = (name: string, action: () => void) => Promise<boolean>;
+
+const emptyDocument: ChartPingDocument = { series: [], pings: [] };
+const serverSnapshot: ChartPingSnapshot = { data: emptyDocument, ready: false, issue: null };
+
+export function compareChartPings(
+  start: Pick<ChartPing, "price" | "time">,
+  end: Pick<ChartPing, "price" | "time">,
+) {
+  return {
+    priceDelta: subtractDecimal(end.price, start.price),
+    percentDelta: percentChange(start.price, end.price),
+    elapsedMilliseconds: Date.parse(end.time) - Date.parse(start.time),
+  };
+}
+
+export function createChartPingStore(
+  key: string,
+  access: StorageAccess,
+  lock: ExclusiveLock,
+  createId: () => string,
+  now: () => string = () => new Date().toISOString(),
+) {
+  let data = emptyDocument;
+  let ready = false;
+  let issue: string | null = null;
+  const listeners = new Set<() => void>();
+  let snapshot: ChartPingSnapshot = { data, ready, issue };
+  const emit = () => {
+    snapshot = { data, ready, issue };
+    listeners.forEach((listener) => listener());
+  };
+
+  const read = () => {
+    try {
+      const value = access().getItem(key);
+      data = value === null ? emptyDocument : documentSchema.parse(JSON.parse(value));
+      ready = true;
+      issue = null;
+    } catch {
+      ready = true;
+      issue = "Ping kayıtları okunamadı. Mevcut veri korunuyor.";
+    }
+    snapshot = { data, ready, issue };
+  };
+
+  const write = (next: ChartPingDocument) => {
+    try {
+      const validated = documentSchema.parse(next);
+      access().setItem(key, JSON.stringify(validated));
+      data = validated;
+      ready = true;
+      issue = null;
+      emit();
+      return true;
+    } catch {
+      issue = "Ping kaydedilemedi. Yerel depolama kullanılamıyor.";
+      emit();
+      return false;
+    }
+  };
+
+  const updateLocked = async (change: (current: ChartPingDocument) => ChartPingDocument) => {
+    let saved = false;
+    try {
+      const locked = await lock(key, () => {
+        read();
+        if (!issue) saved = write(change(data));
+      });
+      if (!locked) issue = "Bu tarayıcıda güvenli çok sekmeli ping sıralaması desteklenmiyor.";
+      if (!locked) emit();
+      return locked && saved;
+    } catch {
+      issue = "Ping işlemi güvenli biçimde kilitlenemedi.";
+      emit();
+      return false;
+    }
+  };
+
+  const reload = () => {
+    read();
+    emit();
+  };
+
+  return {
+    key,
+    getSnapshot: () => {
+      if (!ready) read();
+      return snapshot;
+    },
+    getServerSnapshot: () => serverSnapshot,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      if (listeners.size === 1 && typeof window !== "undefined") {
+        window.addEventListener("storage", onStorage);
+        window.addEventListener("stockbear:data-cleared", onDataCleared);
+      }
+      return () => {
+        listeners.delete(listener);
+        if (!listeners.size && typeof window !== "undefined") {
+          window.removeEventListener("storage", onStorage);
+          window.removeEventListener("stockbear:data-cleared", onDataCleared);
+        }
+      };
+    },
+    addSeries(name: string) {
+      return updateLocked((current) => ({
+        ...current,
+        series: [...current.series, { id: createId(), name, nextSequence: 1 }],
+      }));
+    },
+    renameSeries(id: string, name: string) {
+      return updateLocked((current) => ({
+        ...current,
+        series: current.series.map((series) => series.id === id ? { ...series, name } : series),
+      }));
+    },
+    async addPing(input: { seriesId: string; symbol: string; time: string; price: number }) {
+      return updateLocked((current) => {
+        const series = current.series.find((item) => item.id === input.seriesId);
+        if (!series) return current;
+        const sequence = series.nextSequence;
+        return {
+          ...current,
+          series: current.series.map((item) => item.id === input.seriesId
+            ? { ...item, nextSequence: sequence + 1 }
+            : item),
+          pings: [...current.pings, {
+            ...input,
+            symbol: input.symbol.trim().toUpperCase(),
+            id: createId(),
+            sequence,
+            createdAt: now(),
+          }],
+        };
+      });
+    },
+    removePing(id: string) {
+      return updateLocked((current) => ({
+        ...current,
+        pings: current.pings.filter((ping) => ping.id !== id),
+      }));
+    },
+  };
+
+  function onStorage(event: StorageEvent) {
+    if (event.key === key || event.key === null) reload();
+  }
+
+  function onDataCleared() {
+    reload();
+  }
+}
+
+const stores = new Map<string, ReturnType<typeof createChartPingStore>>();
+
+function storeFor(scope: string) {
+  const key = `stockbear.chartPings.${scope}`;
+  const current = stores.get(key);
+  if (current) return current;
+  const lock: ExclusiveLock = async (name, action) => {
+    if (typeof navigator === "undefined" || !navigator.locks) return false;
+    await navigator.locks.request(name, { mode: "exclusive" }, action);
+    return true;
+  };
+  const store = createChartPingStore(key, () => window.localStorage, lock, () => crypto.randomUUID());
+  stores.set(key, store);
+  return store;
+}
+
+export function useChartPings(scope: string) {
+  const store = storeFor(scope);
+  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
+  return { ...snapshot, store };
+}

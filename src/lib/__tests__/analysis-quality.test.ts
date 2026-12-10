@@ -88,6 +88,38 @@ describe("analysis data quality", () => {
     );
   });
 
+  it("records the observation time and the existing volatility decision gate", async () => {
+    const observations = candles(80).map((c, index) => ({
+      ...c,
+      date: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+    }));
+    const analysis = await runAIEngine(observations, "TEST");
+    expect(analysis.asOf).toBe(observations.at(-1)!.date);
+    expect(analysis.ruleVersion).toBe("baseline-v1");
+    expect(["SCORE_THRESHOLD", "HIGH_VOLATILITY_GATE"]).toContain(
+      analysis.decisionReason,
+    );
+  });
+
+  it("rejects unordered timestamped candles", async () => {
+    const observations = candles(60).map((c, index) => ({
+      ...c,
+      date: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+    }));
+    observations[20].date = observations[19].date;
+    await expect(runAIEngine(observations, "TEST")).rejects.toThrow(
+      "kronolojik",
+    );
+  });
+
+  it("rejects future-dated source candles", async () => {
+    const observations = candles(60).map((c, index) => ({
+      ...c,
+      date: new Date(Date.now() + (index + 1) * 60_000).toISOString(),
+    }));
+    await expect(runAIEngine(observations, "TEST")).rejects.toThrow("geçmişe ait");
+  });
+
   it("measures zero historical percentage error for a constant price series", async () => {
     const result = await runAIEngine(
       candles(100).map((c) => ({

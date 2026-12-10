@@ -394,6 +394,10 @@ html[data-reduce-motion="true"] *::after {
     color: #f8f8f9;
   }
 
+  .mobile-news-strip {
+    display: none;
+  }
+
   .hero-art {
     position: absolute;
     z-index: -1;
@@ -952,32 +956,68 @@ html[data-reduce-motion="true"] *::after {
       padding: 0.875rem;
     }
     .dashboard-hero {
-      min-height: 20rem;
+      min-height: 0;
+      align-items: stretch;
+      flex-direction: column;
     }
     .hero-art {
-      width: 100%;
-    }
-    .hero-art img {
-      top: 0;
-      right: 0;
-      width: 75%;
-      transform: translateY(-12%);
-      opacity: 0.8;
-      mask-image: linear-gradient(180deg, #000 28%, transparent 86%);
-    }
-    .hero-art::after {
       display: none;
     }
     .hero-copy {
       max-width: 100%;
-      padding: 1.125rem;
-      padding-top: 5rem;
-      background: linear-gradient(
-        0deg,
-        #111215 24%,
-        #111215bb 66%,
-        transparent
-      );
+      padding: 1rem;
+      background: transparent;
+    }
+    .mobile-news-strip {
+      display: grid;
+      gap: 0.5rem;
+      margin: 0 0.75rem 0.75rem;
+      padding: 0.75rem;
+      border: 1px solid #ffc40055;
+      border-radius: 0.75rem;
+      background: #242014;
+    }
+    .mobile-news-heading,
+    .mobile-news-heading > div,
+    .mobile-news-heading > a,
+    .mobile-news-item small {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .mobile-news-heading {
+      justify-content: space-between;
+      color: #ffc400;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .mobile-news-heading svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+    .mobile-news-heading > a {
+      color: #ffc400;
+      font-weight: 500;
+    }
+    .mobile-news-item {
+      display: grid;
+      gap: 0.25rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid #ffc40026;
+      color: #f1f2f4;
+      font-size: 0.75rem;
+      line-height: 1.4;
+    }
+    .mobile-news-item small,
+    .mobile-news-state {
+      color: #adb4c0;
+      font-size: 0.625rem;
+    }
+    .mobile-news-item small {
+      justify-content: space-between;
+    }
+    .dashboard-news-full {
+      display: none;
     }
     .hero-actions {
       gap: 0.5rem;

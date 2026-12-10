@@ -21,6 +21,7 @@ import { MarketCardTrend } from "@/components/MarketCardTrend";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SECTOR_MAP } from "@/lib/market-data";
 import { formatShareVolume } from "@/lib/decimal";
+import { rankTopMovers } from "@/lib/screener-rules";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchIndexes, fetchNews } from "@/lib/ai.functions";
 import { useQuery } from "@tanstack/react-query";
@@ -154,17 +155,11 @@ function Dashboard() {
   }, [displayStocks]);
 
   const gainers = useMemo(
-    () =>
-      [...displayStocks]
-        .sort((a, b) => b.changePercent - a.changePercent)
-        .slice(0, 5),
+    () => rankTopMovers(displayStocks, "gainers"),
     [displayStocks],
   );
   const losers = useMemo(
-    () =>
-      [...displayStocks]
-        .sort((a, b) => a.changePercent - b.changePercent)
-        .slice(0, 5),
+    () => rankTopMovers(displayStocks, "losers"),
     [displayStocks],
   );
   const highVolume = useMemo(
@@ -203,6 +198,22 @@ function Dashboard() {
               Piyasa Analizine Bak <Sparkles className="w-4 h-4 text-primary" />
             </Link>
           </div>
+        </div>
+        <div className="mobile-news-strip" aria-label="Güncel piyasa haberleri">
+          <div className="mobile-news-heading">
+            <div><Newspaper aria-hidden="true" /><span>Piyasa başlıkları</span></div>
+            <Link to="/haberler">Tüm haberler <ArrowRight aria-hidden="true" /></Link>
+          </div>
+          {news.slice(0, 3).map((item) => (
+            <a key={item.id} href={item.url} target="_blank" rel="noopener noreferrer" className="mobile-news-item">
+              <span>{item.title}</span>
+              <small><span>{item.source}</span><time dateTime={item.publishedAt}>{item.time}</time></small>
+            </a>
+          ))}
+          {newsQuery.isLoading && <p className="mobile-news-state" role="status">Haberler yükleniyor…</p>}
+          {!newsQuery.isLoading && news.length === 0 && (
+            <p className="mobile-news-state">{newsQuery.isError ? "Haberler alınamadı." : "Sağlayıcıdan haber gelmedi."}</p>
+          )}
         </div>
       </section>
 
@@ -288,7 +299,7 @@ function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {displayStocks.slice(0, 8).map((p) => (
+        {[...displayStocks].sort((a, b) => b.volume - a.volume).slice(0, 10).map((p) => (
                   <tr
                     key={p.symbol}
                     className="border-t border-border transition-colors"
@@ -336,7 +347,7 @@ function Dashboard() {
         </div>
 
         {/* Haberler */}
-        <div className="dashboard-panel dashboard-news">
+        <div className="dashboard-panel dashboard-news dashboard-news-full">
           <div className="dashboard-panel-heading">
             <h2>Son Haberler</h2>
             <Link to="/haberler" className="dashboard-panel-link">
@@ -424,7 +435,7 @@ function Dashboard() {
             </Link>
           </div>
           <div className="space-y-2">
-            {gainers.map((s: DisplayItem) => (
+            {gainers.slice(0, 10).map((s: DisplayItem) => (
               <Link
                 key={s.symbol}
                 to="/analiz"
@@ -467,7 +478,7 @@ function Dashboard() {
             </Link>
           </div>
           <div className="space-y-2">
-            {losers.map((s: DisplayItem) => (
+            {losers.slice(0, 10).map((s: DisplayItem) => (
               <Link
                 key={s.symbol}
                 to="/analiz"

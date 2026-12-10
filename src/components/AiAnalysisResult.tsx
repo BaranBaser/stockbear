@@ -14,15 +14,11 @@ interface AiAnalysisResultProps {
   kronosError?: string;
   kronosDays?: number;
   onKronosDaysChange?: (days: number) => void;
+  kronosEnabled?: boolean;
 }
 
 function mapHorizonToLabel(days: number) {
-  const labels: Record<number, string> = {
-    1: "1 Gün", 2: "2 Gün", 3: "3 Gün", 5: "1 Hafta",
-    7: "1,5 Hafta", 10: "2 Hafta", 15: "3 Hafta", 20: "1 Ay",
-    30: "1,5 Ay", 40: "2 Ay", 60: "3 Ay", 80: "4 Ay", 120: "6 Ay",
-  };
-  return labels[days] || `${days} Gün`;
+  return `${days} seans`;
 }
 
 function RegimeBadge({ regime }: { regime: string }) {
@@ -40,8 +36,9 @@ function RegimeBadge({ regime }: { regime: string }) {
   );
 }
 
-function DecisionCard({ decision, signalScore, currentPrice, volatility, shareCount, regime, currency }: {
+function DecisionCard({ decision, signalScore, currentPrice, volatility, shareCount, regime, currency, decisionReason, asOf, ruleVersion }: {
   decision: string; signalScore: number; currentPrice: number; volatility: number; shareCount: number; regime: string; currency: string;
+  decisionReason: AnalysisData["decisionReason"]; asOf?: string; ruleVersion: string;
 }) {
   return (
     <div className="grid md:grid-cols-4 gap-4">
@@ -71,7 +68,8 @@ function DecisionCard({ decision, signalScore, currentPrice, volatility, shareCo
       <div className="rounded-xl p-6 border border-border bg-card flex flex-col items-center justify-center text-center shadow-md">
         <div className="text-sm font-bold tracking-widest uppercase mb-2 text-muted-foreground">Analiz Kapanışıyla Toplam Değer</div>
         <div className="text-4xl font-black">{(currentPrice * shareCount).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}</div>
-        <div className="text-sm text-muted-foreground mt-2">Son günlük mumun kapanışı: {currentPrice.toFixed(2)} {currency} | Yıllık volatilite: %{volatility.toFixed(2)}. Güncel fiyat farklı olabilir.</div>
+        <div className="text-sm text-muted-foreground mt-2">Son günlük mumun kapanışı: {currentPrice.toFixed(2)} {currency}{asOf ? ` · ${new Date(asOf).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""} | Yıllık volatilite: %{volatility.toFixed(2)}.</div>
+        <div className="text-xs text-muted-foreground mt-2">{decisionReason === "HIGH_VOLATILITY_GATE" ? "Volatilite güvenlik eşiği AL kararını BEKLE olarak sınırladı." : "Karar eşikleri: 60 ve üzeri AL, 40 ve altı SAT, arası BEKLE."} Kural {ruleVersion}.</div>
       </div>
 
       <div className="rounded-xl p-6 border border-border bg-card flex flex-col items-center justify-center text-center shadow-md">
@@ -249,7 +247,7 @@ function ProjectionChart({ predictions, currentPrice, shareCount }: { prediction
   );
 }
 
-export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kronosPredictions, kronosLoading = false, kronosError, kronosDays = 14, onKronosDaysChange }: AiAnalysisResultProps) {
+export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kronosPredictions, kronosLoading = false, kronosError, kronosDays = 14, onKronosDaysChange, kronosEnabled = false }: AiAnalysisResultProps) {
   if (isLoading) {
     return (
       <div className="py-20 flex flex-col items-center justify-center text-muted-foreground animate-pulse border border-border bg-card rounded-xl">
@@ -268,7 +266,7 @@ export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kron
   }
 
   const currency = analysis.currency;
-  const keyHorizons = [5, 15, 30, 60, 80, 120];
+  const keyHorizons = [1, 5, 15, 30, 60, 80, 120];
   const filteredPredictions = keyHorizons.map((target) => {
     return analysis.predictions.reduce((best, p) => {
       const diff = Math.abs(p.horizonDays - target);
@@ -286,6 +284,9 @@ export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kron
         shareCount={shareCount}
         regime={analysis.regime}
         currency={analysis.currency}
+        decisionReason={analysis.decisionReason}
+        asOf={analysis.asOf}
+        ruleVersion={analysis.ruleVersion}
       />
 
       {/* Advanced Indicators Row */}
@@ -294,17 +295,22 @@ export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kron
           <Activity className="w-4 h-4 text-primary" />
           <div className="font-semibold text-sm">İleri Teknik Göstergeler</div>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
           <IndicatorGauge label="Stochastic %K" value={analysis.indicators.stochastic.k} min={0} max={100} warnLow={20} warnHigh={80} />
           <IndicatorGauge label="Stochastic %D" value={analysis.indicators.stochastic.d} min={0} max={100} warnLow={20} warnHigh={80} />
           <IndicatorGauge label="ADX" value={analysis.indicators.adx} min={0} max={60} warnHigh={40} />
           <IndicatorGauge label="CCI" value={analysis.indicators.cci} min={-200} max={200} warnLow={-100} warnHigh={100} />
           <IndicatorGauge label="OBV" value={analysis.indicators.obv} min={-1e9} max={1e9} />
           <IndicatorGauge label="ATR" value={analysis.indicators.atr} min={0} max={analysis.currentPrice * 0.1} unit={` ${currency}`} />
+          <IndicatorGauge label="MFI (14)" value={analysis.indicators.mfi} min={0} max={100} warnLow={20} warnHigh={80} />
+          <IndicatorGauge label="RVOL (20)" value={analysis.indicators.rvol} min={0} max={3} unit="×" warnHigh={1.5} />
+          <IndicatorGauge label="Supertrend (10,3)" value={analysis.indicators.supertrend?.value ?? null} min={analysis.currentPrice * 0.8} max={analysis.currentPrice * 1.2} unit={` ${currency}`} />
+          <IndicatorGauge label="Ichimoku Tenkan (9)" value={analysis.indicators.ichimoku?.tenkan ?? null} min={analysis.currentPrice * 0.8} max={analysis.currentPrice * 1.2} unit={` ${currency}`} />
+          <IndicatorGauge label="Ichimoku Kijun (26)" value={analysis.indicators.ichimoku?.kijun ?? null} min={analysis.currentPrice * 0.8} max={analysis.currentPrice * 1.2} unit={` ${currency}`} />
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <div className="bg-secondary/40 rounded-lg p-3 border border-border/50 flex justify-between items-center">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase">VWAP</span>
+            <span className="text-[10px] font-bold text-muted-foreground uppercase">Bar hacim ağırlıklı fiyat¹</span>
             <span className="text-xs font-black">{analysis.indicators.vwap.toFixed(2)} {currency}</span>
           </div>
           <div className="bg-secondary/40 rounded-lg p-3 border border-border/50 flex justify-between items-center">
@@ -314,33 +320,37 @@ export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kron
             </span>
           </div>
         </div>
+        <p className="mt-2 text-[10px] text-muted-foreground">¹ Oturum anahtarı verisi bulunmadığından seans VWAP’ı değil, verilen mum aralığının tipik fiyat/hacim proxy’sidir.</p>
       </div>
 
-      {/* Kronos AI Foundation Model Tahminleri */}
+      {/* Harici Kronos sağlayıcısının deneysel tahminleri */}
       <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
         <div className="flex items-center gap-2 mb-4">
           <Sparkles className="w-5 h-5 text-amber-500" />
-          <div className="font-semibold text-sm">🧠 Kronos AI Tahmini (Foundation Model)</div>
+          <div className="font-semibold text-sm">Kronos tahmini</div>
           <div className="ml-auto flex items-center gap-1 bg-secondary/30 rounded-lg p-1 border border-border">
             {[5, 14, 30].map(days => (
               <button
                 key={days}
                 onClick={() => onKronosDaysChange?.(days)}
+                disabled={!kronosEnabled || !onKronosDaysChange}
                 className={`px-3 py-1 text-xs rounded-md transition-colors ${kronosDays === days ? "bg-amber-500 text-white font-bold" : "text-muted-foreground hover:bg-secondary"}`}
               >
-                {days} Gün
+                {days} seans
               </button>
             ))}
           </div>
         </div>
         <p className="text-xs text-muted-foreground mb-3">
-          12 milyar K-line kaydı üzerinde eğitilmiş Transformer modeli. OHLCV verilerini doğrudan anlayarak gelecek fiyat tahminleri üretir.
+          Harici Kronos sağlayıcısından dönen deneysel tahminlerdir. Veri kaynağı ve geçmiş doğruluğu bu ekranda doğrulanmıyor.
         </p>
 
-        {kronosLoading ? (
+        {!kronosEnabled ? (
+          <div className="text-sm text-muted-foreground py-6 text-center">Kronos, doğrulanmış sağlayıcı yapılandırması bulunmadığından devre dışı.</div>
+        ) : kronosLoading ? (
           <div className="text-muted-foreground animate-pulse text-sm py-6 text-center">
             <Sparkles className="w-6 h-6 mx-auto mb-2 opacity-50" />
-            Kronos Foundation Model tahmini hesaplanıyor...
+            Kronos sağlayıcısından tahmin alınıyor...
           </div>
         ) : kronosError ? (
           <div className="text-xs text-muted-foreground py-4 text-center bg-secondary/30 rounded-lg">

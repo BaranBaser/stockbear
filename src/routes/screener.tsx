@@ -1,6 +1,7 @@
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
 import { formatShareVolume } from "@/lib/decimal";
+import { format52WeekRange, isNear52WeekHigh, isNear52WeekLow, isWithinChangeRange } from "@/lib/screener-rules";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { Filter, RefreshCw, TrendingUp, TrendingDown, BarChart3, Target, Activity } from "lucide-react";
@@ -32,8 +33,8 @@ function ScreenerPage() {
   const navigate = Route.useNavigate();
   const [preset, setPresetState] = useState<FilterPreset>((urlPreset as FilterPreset) || "hepsi");
   const [sector, setSectorState] = useState(urlSector || "Tümü");
-  const [minChange, setMinChange] = useState(-10);
-  const [maxChange, setMaxChange] = useState(10);
+  const [minChange, setMinChange] = useState(Number.NEGATIVE_INFINITY);
+  const [maxChange, setMaxChange] = useState(Number.POSITIVE_INFINITY);
   const [maxPE, setMaxPE] = useState(30);
   const [minPE, setMinPE] = useState(0);
   const [minVolume, setMinVolume] = useState(0);
@@ -44,6 +45,7 @@ function ScreenerPage() {
   const [near52Low, setNear52Low] = useState(false);
   const [near52High, setNear52High] = useState(false);
   const [sortBy, setSortBy] = useState<"changePercent" | "volume" | "price" | "pe">((urlSort as "changePercent" | "volume" | "price" | "pe") || "changePercent");
+  const invalidChangeRange = minChange > maxChange;
 
   const applyFilter = (newPreset: FilterPreset, newSector: string, newSort: "changePercent" | "volume" | "price" | "pe") => {
     setPresetState(newPreset);
@@ -72,18 +74,18 @@ function ScreenerPage() {
     if (preset === "düşükFk") arr = arr.filter((s) => s.pe > 0 && s.pe < 8);
     if (preset === "yüksekHacim") arr = arr.filter((s) => s.volume > 1e9);
     if (preset === "yükselen") arr = arr.filter((s) => s.changePercent > 0);
-    if (preset === "52Hdüşük") arr = arr.filter((s) => s.low52 > 0 && s.price < s.low52 * 1.15);
+    if (preset === "52Hdüşük") arr = arr.filter((s) => isNear52WeekLow(s.price, s.low52));
 
     // Manuel filtreler
     if (sector !== "Tümü") arr = arr.filter((s) => s.sector === sector);
-    arr = arr.filter((s) => s.changePercent >= minChange && s.changePercent <= maxChange);
+    arr = arr.filter((s) => isWithinChangeRange(s.changePercent, minChange, maxChange));
     // This provider does not supply P/E data.
     arr = arr.filter((s) => s.volume >= minVolume * 1e6);
     arr = arr.filter((s) => s.price >= minPrice && s.price <= maxPrice);
     if (onlyGainers) arr = arr.filter((s) => s.changePercent > 0);
     if (onlyLosers) arr = arr.filter((s) => s.changePercent < 0);
-    if (near52Low) arr = arr.filter((s) => s.low52 > 0 && s.price < s.low52 * 1.15);
-    if (near52High) arr = arr.filter((s) => s.high52 > 0 && s.price > s.high52 * 0.85);
+    if (near52Low) arr = arr.filter((s) => isNear52WeekLow(s.price, s.low52));
+    if (near52High) arr = arr.filter((s) => isNear52WeekHigh(s.price, s.high52));
 
     // Sıralama
     arr.sort((a, b) => {
@@ -101,8 +103,8 @@ function ScreenerPage() {
 
   const resetFilters = () => {
     applyFilter("hepsi", "Tümü", "changePercent");
-    setMinChange(-10);
-    setMaxChange(10);
+    setMinChange(Number.NEGATIVE_INFINITY);
+    setMaxChange(Number.POSITIVE_INFINITY);
     setMaxPE(30);
     setMinPE(0);
     setMinVolume(0);
@@ -157,7 +159,7 @@ function ScreenerPage() {
           { k: "düşükFk", l: "Düşük F/K (<8)", icon: Target },
           { k: "yüksekHacim", l: "Yüksek Hacim (>1 Mlr lot)", icon: Activity },
           { k: "yükselen", l: "Yükselenler", icon: TrendingUp },
-          { k: "52Hdüşük", l: "52H Düşüğünde", icon: TrendingDown },
+          { k: "52Hdüşük", l: "52H düşüğünden <%15", icon: TrendingDown },
           { k: "teknoloji", l: "Teknoloji", icon: Filter },
           { k: "bankacılık", l: "Bankacılık", icon: Filter },
         ] as const).map((p) => (
@@ -210,11 +212,12 @@ function ScreenerPage() {
               </div>
 
               <div>
-                <label className="text-xs text-muted-foreground">Değişim: {minChange}% — {maxChange}%</label>
+                <label className="text-xs text-muted-foreground">Değişim aralığı, boş değer sınır koymaz</label>
                 <div className="flex gap-2 mt-1">
-                  <input type="range" min={-10} max={10} step={0.5} value={minChange} onChange={(e) => setMinChange(+e.target.value)} aria-label="Minimum değişim" className="w-1/2 accent-primary" />
-                  <input type="range" min={-10} max={10} step={0.5} value={maxChange} onChange={(e) => setMaxChange(+e.target.value)} aria-label="Maksimum değişim" className="w-1/2 accent-primary" />
+                  <input type="number" value={Number.isFinite(minChange) ? minChange : ""} onChange={(e) => { const parsed = Number(e.target.value); setMinChange(e.target.value === "" ? Number.NEGATIVE_INFINITY : Number.isFinite(parsed) ? parsed : minChange); }} aria-label="Minimum değişim" placeholder="Sınır yok" className="w-1/2 bg-secondary border border-border rounded-lg px-2 py-1.5 text-xs" />
+                  <input type="number" value={Number.isFinite(maxChange) ? maxChange : ""} onChange={(e) => { const parsed = Number(e.target.value); setMaxChange(e.target.value === "" ? Number.POSITIVE_INFINITY : Number.isFinite(parsed) ? parsed : maxChange); }} aria-label="Maksimum değişim" placeholder="Sınır yok" className="w-1/2 bg-secondary border border-border rounded-lg px-2 py-1.5 text-xs" />
                 </div>
+                {minChange > maxChange && <p role="alert" className="mt-1 text-xs text-destructive">Minimum değişim, maksimum değerden büyük olamaz.</p>}
               </div>
 
               <div>
@@ -241,11 +244,11 @@ function ScreenerPage() {
                 </label>
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={near52Low} onChange={(e) => { setNear52Low(e.target.checked); setNear52High(false); }} className="accent-primary" />
-                  52 Hafta Düşüğünde
+                  52H düşüğünden &lt;%15
                 </label>
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={near52High} onChange={(e) => { setNear52High(e.target.checked); setNear52Low(false); }} className="accent-primary" />
-                  52 Hafta Zirvesinde
+                  52H zirvesinden &lt;%15
                 </label>
               </div>
 
@@ -262,7 +265,7 @@ function ScreenerPage() {
 
             <div className="pt-4 border-t border-border mt-4">
               <div className="text-center">
-                <div className="text-3xl font-bold text-primary">{filtered.length}</div>
+                <div className="text-3xl font-bold text-primary">{invalidChangeRange ? "—" : filtered.length}</div>
                 <div className="text-xs text-muted-foreground">hisse eşleşti</div>
               </div>
             </div>
@@ -295,11 +298,11 @@ function ScreenerPage() {
                   <th className="text-right font-normal">Değişim</th>
                   <th className="text-right font-normal">Hacim</th>
                   <th className="text-right font-normal">F/K</th>
-                  <th className="text-right font-normal">52H</th>
+                  <th className="text-right font-normal">52 hafta<br />Dip / Zirve</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((s) => (
+                {!invalidChangeRange && filtered.map((s) => (
                   <tr key={s.symbol} className="border-b border-border hover:bg-secondary/40 transition-colors">
                     <td className="p-3">
                       <Link to="/analiz" search={{ symbol: s.symbol }} className="font-semibold hover:text-primary">{s.symbol}</Link>
@@ -314,10 +317,11 @@ function ScreenerPage() {
                     </td>
                     <td className="text-right text-muted-foreground text-xs">{formatShareVolume(s.volume)}</td>
                     <td className="text-right text-xs">{s.pe > 0 ? s.pe.toFixed(1) : "-"}</td>
-                    <td className="text-right text-xs text-muted-foreground">{s.low52} - {s.high52}</td>
+                    <td className="text-right text-xs text-muted-foreground">{format52WeekRange(s.low52, s.high52)}</td>
                   </tr>
                 ))}
-                {filtered.length === 0 && !isLoading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground text-sm">Eşleşen hisse bulunamadı.</td></tr>}
+                {invalidChangeRange && <tr><td colSpan={7} className="p-8 text-center text-destructive text-sm">Minimum değişim, maksimum değerden büyük olamaz.</td></tr>}
+                {!invalidChangeRange && filtered.length === 0 && !isLoading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground text-sm">Eşleşen hisse bulunamadı.</td></tr>}
               </tbody>
             </table>
           </div>

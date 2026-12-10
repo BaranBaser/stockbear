@@ -12,6 +12,11 @@ import {
   calcATR,
   calcOBV,
   calcVWAP,
+  calcMFI,
+  calcRVOL,
+  calcDonchian,
+  calcSupertrend,
+  calcIchimoku,
   calcVolatility,
   findSupportResistance,
   detectRegime,
@@ -87,6 +92,10 @@ describe("calcRSI", () => {
 
   it("yeterli veri yoksa 50 döndürür", () => {
     expect(calcRSI([10, 11, 12])).toBe(50);
+  });
+
+  it("sabit fiyatlarda nötr 50 döndürür", () => {
+    expect(calcRSI(Array(15).fill(100))).toBe(50);
   });
 });
 
@@ -274,6 +283,47 @@ describe("calcVWAP", () => {
     expect(vwap).toBeGreaterThan(90);
     expect(vwap).toBeLessThan(120);
   });
+
+  it("skips invalid and zero-volume bars instead of letting them distort the value", () => {
+    expect(calcVWAP([100, 1000, 110], [10, 0, 10], [102, 1100, 112], [98, 900, 108])).toBe(105);
+    expect(calcVWAP([100, 1000], [10, 10], [102, 900], [98, 1100])).toBe(100);
+  });
+});
+
+describe("volume, money-flow and price-channel indicators", () => {
+  it("calculates relative volume against prior bars and rejects missing baselines", () => {
+    expect(calcRVOL([10, 20, 30], 2)).toBe(2);
+    expect(calcRVOL([0, 0, 100], 2)).toBeNull();
+    expect(calcRVOL([10], 2)).toBeNull();
+  });
+
+  it("computes MFI endpoints and returns unavailable for incomplete inputs", () => {
+    const rising = Array.from({ length: 15 }, (_, index) => 100 + index);
+    expect(calcMFI(rising, rising.map((value) => value + 1), rising.map((value) => value - 1), Array(15).fill(100))).toBe(100);
+    const falling = [...rising].reverse();
+    expect(calcMFI(falling, falling.map((value) => value + 1), falling.map((value) => value - 1), Array(15).fill(100))).toBe(0);
+    expect(calcMFI([100], [101], [99], [100])).toBeNull();
+  });
+
+  it("returns Donchian bounds from the selected lookback", () => {
+    expect(calcDonchian([10, 12, 11], [8, 9, 7], 2)).toEqual({ upper: 12, lower: 7, middle: 9.5 });
+    expect(calcDonchian([10], [8], 2)).toBeNull();
+  });
+
+  it("returns a Supertrend value and Ichimoku midpoints only after their warmup", () => {
+    const closes = Array.from({ length: 60 }, (_, index) => 100 + index);
+    const highs = closes.map((close) => close + 2);
+    const lows = closes.map((close) => close - 2);
+    expect(calcSupertrend(closes, highs, lows)).toMatchObject({ direction: "UP" });
+    expect(calcSupertrend(closes.slice(0, 11), highs.slice(0, 11), lows.slice(0, 11))).toBeNull();
+    const reversal = [
+      ...closes.slice(0, 21),
+      ...Array.from({ length: 12 }, (_, index) => 75 - index),
+    ];
+    expect(calcSupertrend(reversal, reversal.map((close) => close + 1), reversal.map((close) => close - 1))?.direction).toBe("DOWN");
+    expect(calcIchimoku(highs, lows)).not.toBeNull();
+    expect(calcIchimoku(highs.slice(0, 51), lows.slice(0, 51))).toBeNull();
+  });
 });
 
 describe("calcVolatility", () => {
@@ -291,6 +341,17 @@ describe("calcVolatility", () => {
 });
 
 describe("findSupportResistance", () => {
+  it("separates observed swing levels from Fibonacci projections", () => {
+    const closes = Array.from({ length: 60 }, (_, i) => 100 + Math.sin(i / 2) * 10);
+    const levels = findSupportResistance(closes);
+    expect(levels.supports).toEqual([...levels.observedSupports, ...levels.projectedSupports].sort((a, b) => b - a).slice(0, 3));
+    expect(levels.resistances).toEqual([...levels.observedResistances, ...levels.projectedResistances].sort((a, b) => a - b).slice(0, 3));
+    expect(levels.observedSupports.every((level) => level > 0 && level < closes.at(-1)!)).toBe(true);
+    expect(levels.observedResistances.every((level) => level > closes.at(-1)!)).toBe(true);
+    expect(levels.projectedSupports.every((level) => level > 0 && level < closes.at(-1)!)).toBe(true);
+    expect(levels.projectedResistances.every((level) => level > closes.at(-1)!)).toBe(true);
+  });
+
   it("destek ve direnç seviyeleri bulur", () => {
     const closes = generatePrices(100, 60);
     const { supports, resistances } = findSupportResistance(closes);
@@ -304,16 +365,6 @@ describe("findSupportResistance", () => {
     const { supports } = findSupportResistance(closes);
     for (const s of supports) {
       expect(s).toBeLessThan(currentPrice);
-    }
-  });
-
-  it("pozitif fiyat varlıklarında destekleri pozitif, tekil ve yakından uzağa sıralar", () => {
-    const closes = Array.from({ length: 80 }, (_, i) => 100 + Math.sin(i / 2) * 10);
-    const { supports } = findSupportResistance(closes);
-    expect(supports.every((level) => level > 0)).toBe(true);
-    expect(new Set(supports).size).toBe(supports.length);
-    for (let i = 1; i < supports.length; i++) {
-      expect(supports[i - 1]).toBeGreaterThanOrEqual(supports[i]);
     }
   });
 

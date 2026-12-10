@@ -362,9 +362,15 @@ export function clearAppCache(
 export function clearAppData(
   storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem">,
 ) {
-  const keys = Object.values(DATA_KEYS).filter(
+  const dataKeys = Object.values(DATA_KEYS).filter(
     (key) => storage.getItem(key) !== null,
   );
+  const pingKeys = Array.from({ length: storage.length }, (_, index) => storage.key(index))
+    .filter((key): key is string => key?.startsWith("stockbear.chartPings.") === true);
+  const keys = [...new Set([...dataKeys, ...pingKeys])];
   keys.forEach((key) => storage.removeItem(key));
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("stockbear:data-cleared"));
+  }
   return keys.length + clearAppCache(storage);
 }

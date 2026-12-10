@@ -30,6 +30,8 @@ import {
   fetchSingleStock,
   fetchStockHistory,
   fetchSingleAiAnalysis,
+  parseKronosForecast,
+  validateKronosInstrument,
 } from "../ai.functions";
 const chart = (symbol: string) => ({
   meta: {
@@ -50,6 +52,70 @@ beforeEach(() => {
 });
 
 describe("market server functions", () => {
+  it("validates MGROS, THYAO and KTLEV quote, history and analysis through synthetic fixtures", async () => {
+    const symbols = ["MGROS", "THYAO", "KTLEV"];
+    const closes = Array.from({ length: 60 }, (_, index) => 100 + index * 0.25);
+    provider.mockImplementation(async (providerSymbol: string) => {
+      const base = chart(providerSymbol);
+      return {
+        ...base,
+        meta: { ...base.meta, currency: "TRY" },
+        timestamp: closes.map((_, index) => 1770000000 + index * 86_400),
+        indicators: { quote: [{
+          open: closes,
+          close: closes,
+          high: closes.map((close) => close + 2),
+          low: closes.map((close) => close - 2),
+          volume: closes.map(() => 1000),
+        }] },
+      };
+    });
+    for (const symbol of symbols) {
+      const quote = await fetchSingleStock({ data: { symbol } });
+      const history = await fetchStockHistory({ data: { symbol, range: "3mo" } });
+      const analysis = await fetchSingleAiAnalysis({ data: { symbol, dataCount: 50 } });
+      expect(quote.currency).toBe("TRY");
+      expect(history).toHaveLength(60);
+      expect(analysis.symbol).toBe(symbol);
+      expect(analysis.analysis.currentPrice).toBe(closes.at(-1));
+      expect(analysis.analysis.asOf).toBe(history.at(-1)!.date);
+    }
+  });
+
+  it("runs the first 50 BIST quote requests through the synthetic provider fixture", async () => {
+    provider.mockImplementation(async (providerSymbol: string) => ({
+      ...chart(providerSymbol),
+      meta: { ...chart(providerSymbol).meta, currency: "TRY" },
+    }));
+    const result = await fetchBistData({ data: { limit: 50 } });
+    expect(result.requestedCount).toBe(50);
+    expect(result.stocks.length + result.unavailableSymbols.length).toBe(50);
+    expect(result.stocks.map((quote) => quote.symbol)).toEqual(BIST_SYMBOLS.slice(0, 50));
+    expect(result.stocks.every((quote) => quote.currency === "TRY")).toBe(true);
+    expect(result.source).toBe("Yahoo Finance");
+  });
+
+  it("validates Kronos output horizon, future target sequence, and OHLC geometry", () => {
+    const base = Date.parse("2026-12-10T12:00:00Z");
+    const forecast = [1, 2].map((day) => ({
+      time: (base + day * 86_400_000) / 1000,
+      open: 100,
+      high: 102,
+      low: 99,
+      close: 101,
+    }));
+    expect(parseKronosForecast(forecast, 2, base)).toHaveLength(2);
+    expect(() => parseKronosForecast(forecast.slice(0, 1), 2, base)).toThrow("ufku");
+    expect(() => parseKronosForecast([...forecast].reverse(), 2, base)).toThrow("sırasız");
+    expect(() => parseKronosForecast([{ ...forecast[0], low: 103 }, forecast[1]], 2, base)).toThrow("geçersiz");
+  });
+  it("requires matching Kronos instrument and currency metadata", () => {
+    expect(() => validateKronosInstrument({ symbol: "MGROS.IS", currency: "TRY" }, "MGROS")).not.toThrow();
+    expect(() => validateKronosInstrument(undefined, "MGROS")).toThrow("sembolü eksik");
+    expect(() => validateKronosInstrument({ symbol: "THYAO.IS", currency: "TRY" }, "MGROS")).toThrow("eşleşmiyor");
+    expect(() => validateKronosInstrument({ symbol: "MGROS.IS" }, "MGROS")).toThrow("para birimi eksik");
+    expect(() => validateKronosInstrument({ symbol: "MGROS.IS", currency: "USD" }, "MGROS")).toThrow("TRY değil");
+  });
   it("passes actual candle ranges and provider currency into the AI engine", async () => {
     const closes = Array.from({ length: 80 }, (_, i) => 100 + i / 10);
     provider.mockResolvedValue({
@@ -72,6 +138,8 @@ describe("market server functions", () => {
       data: { symbol: "AAPL", dataCount: 60 },
     });
     expect(result.analysis.currency).toBe("USD");
+    expect(result.analysis.ruleVersion).toBe("baseline-v1");
+    expect(result.analysis.asOf).toBe(new Date((1770000000 + 79 * 86400) * 1000).toISOString());
     expect(result.analysis.indicators.atr).toBeCloseTo(15, 8);
     provider.mockRejectedValue(new Error("offline"));
     await expect(
@@ -119,6 +187,11 @@ describe("market server functions", () => {
     ).rejects.toThrow();
   });
 
+  it("passes the requested intraday interval independently from the history range", async () => {
+    await fetchStockHistory({ data: { symbol: "MGROS", range: "1d", interval: "5m" } });
+    expect(provider).toHaveBeenCalledWith("MGROS.IS", "1d", "5m");
+  });
+
   it("requests market card history with the provider's exact index, FX and commodity symbols", async () => {
     const symbols = [
       "XU100.IS",
@@ -134,7 +207,7 @@ describe("market server functions", () => {
       ),
     );
     expect(provider.mock.calls).toEqual(
-      symbols.map((symbol) => [symbol, "1mo"]),
+      symbols.map((symbol) => [symbol, "1mo", "1d"]),
     );
   });
 });

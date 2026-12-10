@@ -229,6 +229,7 @@ describe("local user data", () => {
     const storage = memoryStorage({
       [DATA_KEYS.portfolio]: "[]",
       [DATA_KEYS.watchlist]: '["THYAO"]',
+      "stockbear.chartPings.guest": '{"series":[],"pings":[]}',
       [DATA_KEYS.alarms]: "[]",
       [DATA_KEYS.alarmHistory]: "[]",
       "stockbear.profile": "profile",
@@ -241,6 +242,7 @@ describe("local user data", () => {
     expect(storage.getItem("another-app")).toBe("keep");
     clearAppData(storage);
     expect(storage.getItem(DATA_KEYS.watchlist)).toBeNull();
+    expect(storage.getItem("stockbear.chartPings.guest")).toBeNull();
     expect(storage.getItem("stockbear.profile")).toBe("profile");
     expect(storage.getItem("another-app")).toBe("keep");
     expect(storage.clear).not.toHaveBeenCalled();

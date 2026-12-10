@@ -1,10 +1,24 @@
 // ml.engine.ts
 // Kapsamlı Algoritmik ve Matematiksel Karar Motoru (LLM veya dış API kullanılmaz)
 
-export type AnalysisCandle = { close: number; high: number; low: number; volume: number };
+export type AnalysisCandle = { close: number; high: number; low: number; volume: number; date?: string };
+export const SIGNAL_RULE_VERSION = "baseline-v1";
 export function validateAnalysisCandles(history: AnalysisCandle[]) {
   if (history.length < 50) throw new Error("Analiz için en az 50 geçerli günlük mum gerekir.");
   if (history.some(c => ![c.close, c.high, c.low, c.volume].every(Number.isFinite) || c.close <= 0 || c.low <= 0 || c.low > c.close || c.high < c.close || c.volume < 0)) throw new Error("Geçersiz OHLCV verisi.");
+  if (
+    history.some(
+      (c, i) =>
+        c.date !== undefined &&
+        (!Number.isFinite(Date.parse(c.date)) ||
+          Date.parse(c.date) > Date.now() ||
+          (i > 0 &&
+            history[i - 1].date !== undefined &&
+            Date.parse(c.date) <= Date.parse(history[i - 1].date!))),
+    )
+  ) {
+    throw new Error("Analiz mumları için geçmişe ait, geçerli ve kronolojik zaman damgaları gerekir.");
+  }
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -39,6 +53,9 @@ export interface KronosPrediction {
 }
 
 export interface EngineResult {
+  asOf?: string;
+  ruleVersion: string;
+  decisionReason: "SCORE_THRESHOLD" | "HIGH_VOLATILITY_GATE";
   currency: string;
   decision: "AL" | "SAT" | "BEKLE";
   signalScore: number;
@@ -59,6 +76,10 @@ export interface EngineResult {
     obv: number;
     vwap: number;
     atr: number;
+    mfi: number | null;
+    rvol: number | null;
+    supertrend: { value: number; direction: "UP" | "DOWN" } | null;
+    ichimoku: { tenkan: number; kijun: number; spanA: number; spanB: number } | null;
   };
   regime: "TRENDING_UP" | "TRENDING_DOWN" | "RANGING" | "HIGH_VOLATILITY";
   riskManagement: {
@@ -69,6 +90,10 @@ export interface EngineResult {
   };
   supportLevels: number[];
   resistanceLevels: number[];
+  observedSupportLevels: number[];
+  observedResistanceLevels: number[];
+  projectedSupportLevels: number[];
+  projectedResistanceLevels: number[];
   interpolatedPredictions?: HorizonPrediction[];
   basePredictions?: HorizonPrediction[];
   kronosPredictions?: KronosPrediction[];
@@ -130,7 +155,7 @@ export function calcRSI(closes: number[], period = 14): number {
     avgGain = (avgGain * (period - 1) + gain) / period;
     avgLoss = (avgLoss * (period - 1) + loss) / period;
   }
-  if (avgLoss === 0) return 100;
+  if (avgLoss === 0) return avgGain === 0 ? 50 : 100;
   const rs = avgGain / avgLoss;
   return 100 - (100 / (1 + rs));
 }
@@ -360,7 +385,7 @@ export function calcOBV(closes: number[], volumes: number[]): number {
   return obv;
 }
 
-/** Volume Weighted Average Price */
+/** Volume-weighted typical-price proxy over the supplied bars, without a session reset. */
 export function calcVWAP(
   closes: number[],
   volumes: number[],
@@ -370,19 +395,144 @@ export function calcVWAP(
   if (closes.length === 0) return 0;
   let cumPV = 0;
   let cumV = 0;
+  let lastValidClose = 0;
   for (let i = 0; i < closes.length; i++) {
+    if (
+      !Number.isFinite(closes[i]) ||
+      closes[i] <= 0 ||
+      !Number.isFinite(highs[i]) ||
+      !Number.isFinite(lows[i]) ||
+      lows[i] <= 0 ||
+      highs[i] < lows[i] ||
+      closes[i] < lows[i] ||
+      closes[i] > highs[i]
+    ) continue;
+    lastValidClose = closes[i];
+    if (!Number.isFinite(volumes[i]) || volumes[i] <= 0) continue;
     const tp = (highs[i] + lows[i] + closes[i]) / 3;
     cumPV += tp * volumes[i];
     cumV += volumes[i];
   }
-  return cumV > 0 ? cumPV / cumV : closes[closes.length - 1];
+  return cumV > 0 ? cumPV / cumV : lastValidClose;
+}
+
+export function calcMFI(
+  closes: number[],
+  highs: number[],
+  lows: number[],
+  volumes: number[],
+  period = 14,
+): number | null {
+  if (period < 1 || closes.length < period + 1 ||
+    highs.length !== closes.length || lows.length !== closes.length || volumes.length !== closes.length) return null;
+  let positiveFlow = 0;
+  let negativeFlow = 0;
+  const start = closes.length - period - 1;
+  for (let index = start + 1; index < closes.length; index++) {
+    const values = [closes[index], highs[index], lows[index], volumes[index], closes[index - 1], highs[index - 1], lows[index - 1]];
+    if (!values.every(Number.isFinite) || volumes[index] < 0 || lows[index] <= 0 || highs[index] < lows[index] || closes[index] < lows[index] || closes[index] > highs[index]) return null;
+    const typical = (highs[index] + lows[index] + closes[index]) / 3;
+    const previousTypical = (highs[index - 1] + lows[index - 1] + closes[index - 1]) / 3;
+    const flow = typical * volumes[index];
+    if (typical > previousTypical) positiveFlow += flow;
+    else if (typical < previousTypical) negativeFlow += flow;
+  }
+  if (positiveFlow === 0 && negativeFlow === 0) return 50;
+  if (negativeFlow === 0) return 100;
+  if (positiveFlow === 0) return 0;
+  const ratio = positiveFlow / negativeFlow;
+  return 100 - 100 / (1 + ratio);
+}
+
+export function calcRVOL(volumes: number[], period = 20): number | null {
+  if (period < 1 || volumes.length < period + 1) return null;
+  const current = volumes.at(-1)!;
+  const previous = volumes.slice(-period - 1, -1);
+  if (!Number.isFinite(current) || current < 0 || previous.some((value) => !Number.isFinite(value) || value < 0)) return null;
+  const average = previous.reduce((sum, volume) => sum + volume, 0) / period;
+  return average > 0 ? current / average : null;
+}
+
+export function calcDonchian(
+  highs: number[],
+  lows: number[],
+  period = 20,
+): { upper: number; lower: number; middle: number } | null {
+  if (period < 1 || highs.length !== lows.length || highs.length < period) return null;
+  const recentHighs = highs.slice(-period);
+  const recentLows = lows.slice(-period);
+  if ([...recentHighs, ...recentLows].some((value) => !Number.isFinite(value) || value <= 0)) return null;
+  const upper = Math.max(...recentHighs);
+  const lower = Math.min(...recentLows);
+  return { upper, lower, middle: (upper + lower) / 2 };
+}
+
+export function calcSupertrend(
+  closes: number[], highs: number[], lows: number[], period = 10, multiplier = 3,
+): { value: number; direction: "UP" | "DOWN" } | null {
+  if (period < 1 || !Number.isFinite(multiplier) || multiplier <= 0 ||
+    closes.length < period + 2 || highs.length !== closes.length || lows.length !== closes.length) return null;
+  let upper = 0;
+  let lower = 0;
+  let direction: "UP" | "DOWN" = "UP";
+  for (let index = period; index < closes.length; index++) {
+    const high = highs[index];
+    const low = lows[index];
+    const close = closes[index];
+    if (![high, low, close].every(Number.isFinite) || high < low || close < low || close > high) return null;
+    const atr = calcATR(closes.slice(0, index + 1), highs.slice(0, index + 1), lows.slice(0, index + 1), period);
+    const midpoint = (high + low) / 2;
+    const basicUpper = midpoint + multiplier * atr;
+    const basicLower = midpoint - multiplier * atr;
+    const previousClose = closes[index - 1];
+    const previousUpper = upper;
+    const previousLower = lower;
+    upper = index === period || basicUpper < previousUpper || previousClose > previousUpper ? basicUpper : previousUpper;
+    lower = index === period || basicLower > previousLower || previousClose < previousLower ? basicLower : previousLower;
+    if (index > period && direction === "DOWN" && close > previousUpper) direction = "UP";
+    else if (index > period && direction === "UP" && close < previousLower) direction = "DOWN";
+  }
+  return { value: direction === "UP" ? lower : upper, direction };
+}
+
+export function calcIchimoku(
+  highs: number[], lows: number[], tenkanPeriod = 9, kijunPeriod = 26, spanBPeriod = 52,
+): { tenkan: number; kijun: number; spanA: number; spanB: number } | null {
+  if (highs.length !== lows.length || spanBPeriod < 1 || highs.length < spanBPeriod ||
+    [tenkanPeriod, kijunPeriod, spanBPeriod].some((period) => period < 1)) return null;
+  const midpoint = (period: number) => {
+    const rangeHighs = highs.slice(-period);
+    const rangeLows = lows.slice(-period);
+    if ([...rangeHighs, ...rangeLows].some((value) => !Number.isFinite(value) || value <= 0)) return null;
+    return (Math.max(...rangeHighs) + Math.min(...rangeLows)) / 2;
+  };
+  const tenkan = midpoint(tenkanPeriod);
+  const kijun = midpoint(kijunPeriod);
+  const spanB = midpoint(spanBPeriod);
+  if (tenkan === null || kijun === null || spanB === null) return null;
+  return { tenkan, kijun, spanA: (tenkan + kijun) / 2, spanB };
 }
 
 // ─── Support / Resistance (swing-point detection) ────────────────────────────
 
 /** Detect support and resistance levels using swing points with Fibonacci fallback */
-export function findSupportResistance(closes: number[]): { supports: number[]; resistances: number[] } {
-  if (closes.length < 20) return { supports: [], resistances: [] };
+export function findSupportResistance(closes: number[]): {
+  supports: number[];
+  resistances: number[];
+  observedSupports: number[];
+  observedResistances: number[];
+  projectedSupports: number[];
+  projectedResistances: number[];
+} {
+  const empty = {
+    supports: [],
+    resistances: [],
+    observedSupports: [],
+    observedResistances: [],
+    projectedSupports: [],
+    projectedResistances: [],
+  };
+  if (closes.length < 20) return empty;
 
   const swingLows: number[] = [];
   const swingHighs: number[] = [];
@@ -402,15 +552,19 @@ export function findSupportResistance(closes: number[]): { supports: number[]; r
 
   const currentPrice = closes[closes.length - 1];
 
-  const supports = swingLows
-    .filter((s) => s < currentPrice)
+  const observedSupports = [...new Set(swingLows
+    .filter((s) => Number.isFinite(s) && s > 0 && s < currentPrice))]
     .sort((a, b) => b - a)
     .slice(0, 3);
 
-  const resistances = swingHighs
-    .filter((r) => r > currentPrice)
+  const observedResistances = [...new Set(swingHighs
+    .filter((r) => Number.isFinite(r) && r > currentPrice))]
     .sort((a, b) => a - b)
     .slice(0, 3);
+  const supports = [...observedSupports];
+  const resistances = [...observedResistances];
+  const projectedSupports: number[] = [];
+  const projectedResistances: number[] = [];
 
   // Fallback: Fibonacci retracements
   if (supports.length < 3) {
@@ -422,6 +576,7 @@ export function findSupportResistance(closes: number[]): { supports: number[]; r
       const level = currentPrice - range * fib;
       if (level < currentPrice && !supports.includes(level)) {
         supports.push(level);
+        projectedSupports.push(level);
         if (supports.length >= 3) break;
       }
     }
@@ -435,6 +590,7 @@ export function findSupportResistance(closes: number[]): { supports: number[]; r
       const level = currentPrice + range * fib;
       if (level > currentPrice && !resistances.includes(level)) {
         resistances.push(level);
+        projectedResistances.push(level);
         if (resistances.length >= 3) break;
       }
     }
@@ -449,7 +605,20 @@ export function findSupportResistance(closes: number[]): { supports: number[]; r
     .sort((a, b) => a - b)
     .slice(0, 3);
 
-  return { supports: uniqueSupports, resistances: uniqueResistances };
+  return {
+    supports: uniqueSupports,
+    resistances: uniqueResistances,
+    observedSupports,
+    observedResistances,
+    projectedSupports: projectedSupports
+      .filter((level) => Number.isFinite(level) && level > 0 && level < currentPrice)
+      .sort((a, b) => b - a)
+      .slice(0, 3),
+    projectedResistances: projectedResistances
+      .filter((level) => Number.isFinite(level) && level > currentPrice)
+      .sort((a, b) => a - b)
+      .slice(0, 3),
+  };
 }
 
 // ─── Regime Detection ────────────────────────────────────────────────────────
@@ -683,6 +852,10 @@ export async function runAIEngine(
   const cci = calcCCI(closes, highs, lows, 20);
   const obv = calcOBV(closes, volumes);
   const vwap = calcVWAP(closes, volumes, highs, lows);
+  const mfi = calcMFI(closes, highs, lows, volumes, 14);
+  const rvol = calcRVOL(volumes, 20);
+  const supertrend = calcSupertrend(closes, highs, lows, 10, 3);
+  const ichimoku = calcIchimoku(highs, lows, 9, 26, 52);
   const atr = calcATR(closes, highs, lows, 14);
   const volatility = calcVolatility(closes);
   const regime = detectRegime(closes, volatility);
@@ -691,7 +864,14 @@ export async function runAIEngine(
   const trend: "YÜKSELEN" | "DÜŞEN" | "YATAY" = sma20 > sma50 ? "YÜKSELEN" : sma20 < sma50 * 0.95 ? "DÜŞEN" : "YATAY";
 
   // Support / resistance
-  const { supports, resistances } = findSupportResistance(closes);
+  const {
+    supports,
+    resistances,
+    observedSupports,
+    observedResistances,
+    projectedSupports,
+    projectedResistances,
+  } = findSupportResistance(closes);
 
   // Predictions
   const horizons = [1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 60, 80, 120];
@@ -751,17 +931,18 @@ export async function runAIEngine(
   if (score >= 60) decision = "AL";
   else if (score <= 40) decision = "SAT";
 
-  // Regime adjustments
-  if (regime === "HIGH_VOLATILITY" && decision === "AL") decision = "BEKLE";
-
-  // Safety: high volatility overrides
-  if (decision === "AL" && volatility > 25) decision = "BEKLE";
+  const volatilityGateApplied =
+    decision === "AL" && (regime === "HIGH_VOLATILITY" || volatility > 25);
+  if (volatilityGateApplied) decision = "BEKLE";
 
   const signalScore = Math.max(0, Math.min(100, score));
 
   const riskManagement = computeRiskManagement(currentPrice, supports, resistances, atr);
 
   return {
+    asOf: slicedHistory.at(-1)?.date,
+    ruleVersion: SIGNAL_RULE_VERSION,
+    decisionReason: volatilityGateApplied ? "HIGH_VOLATILITY_GATE" : "SCORE_THRESHOLD",
     decision,
     signalScore,
     currency,
@@ -782,11 +963,19 @@ export async function runAIEngine(
       obv,
       vwap,
       atr,
+      mfi,
+      rvol,
+      supertrend,
+      ichimoku,
     },
     regime,
     riskManagement,
     supportLevels: supports,
     resistanceLevels: resistances,
+    observedSupportLevels: observedSupports,
+    observedResistanceLevels: observedResistances,
+    projectedSupportLevels: projectedSupports,
+    projectedResistanceLevels: projectedResistances,
     interpolatedPredictions: predictions,
     basePredictions,
   };

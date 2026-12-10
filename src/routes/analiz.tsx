@@ -7,13 +7,13 @@ import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
 import { searchShares } from "@/lib/catalog";
 import { stocks, findStock, SECTOR_MAP } from "@/lib/market-data";
 import { useServerFn } from "@tanstack/react-start";
-import { fetchSingleStock, fetchStockHistory, fetchSingleAiAnalysis, fetchKronosPrediction } from "@/lib/ai.functions";
+import { fetchSingleStock, fetchStockHistory, fetchSingleAiAnalysis, fetchKronosPrediction, kronosEnabled } from "@/lib/ai.functions";
 import { useQuery } from "@tanstack/react-query";
 import { TrendingUp, TrendingDown, Star, RefreshCw, BarChart3, Activity, Clock, Target, Zap, Search, Brain } from "lucide-react";
 import { useWatchlist } from "@/lib/storage";
 import { z } from "zod";
 import { useMemo, useState } from "react";
-import { calcRSI, calcSMA, calcEMA, calcBollinger, calcMACD, findSupportResistance, calcStochastic, calcADX, calcCCI, calcATR, calcOBV, calcVWAP, calcVolatility, detectRegime } from "@/lib/ml.engine";
+import { calcRSI, calcSMA, calcEMA, calcBollinger, calcMACD, findSupportResistance, calcStochastic, calcWilliamsR, calcADX, calcCCI, calcATR, calcOBV, calcVWAP, calcMFI, calcRVOL, calcDonchian, calcVolatility, detectRegime } from "@/lib/ml.engine";
 import { AiAnalysisResult } from "@/components/AiAnalysisResult";
 
 export const Route = createFileRoute("/analiz")({
@@ -80,7 +80,7 @@ function AnalizPage() {
         throw e;
       }
     },
-    enabled: showAiAnalysis,
+    enabled: showAiAnalysis && kronosEnabled,
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
@@ -118,8 +118,19 @@ function AnalizPage() {
     const sma50 = calcSMA(closes, 50);
     const ema12 = calcEMA(closes, 12);
     const ema26 = calcEMA(closes, 26);
-    const { supports, resistances } = findSupportResistance(closes);
+    const {
+      supports,
+      resistances,
+      observedSupports,
+      observedResistances,
+      projectedSupports,
+      projectedResistances,
+    } = findSupportResistance(closes);
     const stochastic = calcStochastic(closes, highs, lows, 14, 3);
+    const williamsR = calcWilliamsR(closes, highs, lows, 14);
+    const mfi = calcMFI(closes, highs, lows, volumes, 14);
+    const rvol = calcRVOL(volumes, 20);
+    const donchian = calcDonchian(highs, lows, 20);
     const adx = calcADX(closes, highs, lows, 14);
     const cci = calcCCI(closes, highs, lows, 20);
     const atr = calcATR(closes, highs, lows, 14);
@@ -149,8 +160,9 @@ function AnalizPage() {
 
     return {
       rsi, macd, bollinger, sma20, sma50, ema12, ema26,
-      stochastic, adx, cci, atr, obv, vwap,
-      supports, resistances,
+      stochastic, williamsR, mfi, rvol, donchian, adx, cci, atr, obv, vwap,
+      supports, resistances, observedSupports, observedResistances,
+      projectedSupports, projectedResistances,
       priceChange5d, priceChange1m, volatility, regime,
       rsiSignal, macdSignal, bollingerSignal, trendSignal, overallSignal,
       stochasticSignal, adxSignal, cciSignal,
@@ -276,6 +288,7 @@ function AnalizPage() {
               kronosError={kronosError instanceof Error ? kronosError.message : undefined}
               kronosDays={kronosDays}
               onKronosDaysChange={setKronosDays}
+              kronosEnabled={kronosEnabled}
             />
           </div>
         </div>
@@ -351,6 +364,10 @@ function AnalizPage() {
                   { name: "SMA 20", value: `${technicals.sma20.toFixed(2)} TL`, signal: stock.price > technicals.sma20 ? "Üzerinde" : "Altında" },
                   { name: "SMA 50", value: `${technicals.sma50.toFixed(2)} TL`, signal: stock.price > technicals.sma50 ? "Üzerinde" : "Altında" },
                   { name: "Stochastic %K", value: technicals.stochastic.k?.toFixed(1) ?? "Hesaplanamıyor", signal: technicals.stochasticSignal },
+                  { name: "Williams %R (14)", value: technicals.williamsR === null ? "Hesaplanamıyor" : technicals.williamsR.toFixed(1), signal: technicals.williamsR === null ? "NÖTR" : technicals.williamsR < -80 ? "AL" : technicals.williamsR > -20 ? "SAT" : "NÖTR" },
+                  { name: "MFI (14)", value: technicals.mfi?.toFixed(1) ?? "Hesaplanamıyor", signal: technicals.mfi === null ? "NÖTR" : technicals.mfi < 20 ? "AL" : technicals.mfi > 80 ? "SAT" : "NÖTR" },
+                  { name: "RVOL (20)", value: technicals.rvol?.toFixed(2) ?? "Hesaplanamıyor", signal: technicals.rvol === null ? "NÖTR" : technicals.rvol > 1.5 ? "YÜKSEK" : "NORMAL" },
+                  { name: "Donchian 20", value: technicals.donchian ? `${technicals.donchian.lower.toFixed(2)}–${technicals.donchian.upper.toFixed(2)}` : "Hesaplanamıyor", signal: "NÖTR" },
                   { name: "ADX", value: technicals.adx.toFixed(1), signal: technicals.adxSignal },
                   { name: "CCI", value: technicals.cci.toFixed(0), signal: technicals.cciSignal },
                   { name: "Yıllık volatilite", value: `${technicals.volatility.toFixed(1)}%`, signal: technicals.volatility > 40 ? "YÜKSEK" : technicals.volatility < 20 ? "DÜŞÜK" : "NORMAL" },
@@ -399,7 +416,7 @@ function AnalizPage() {
                   <div className="space-y-1">
                     {technicals.resistances.slice(0, 3).map((r, i) => (
                       <div key={i} className="flex items-center justify-between p-2 rounded bg-destructive/10 text-xs">
-                        <span className="text-destructive font-medium">R{i + 1}</span>
+                        <span className="text-destructive font-medium">{technicals.observedResistances.includes(r) ? "R" : "Fib."}{technicals.observedResistances.includes(r) ? i + 1 : ""}</span>
                         <span className="font-semibold">{r.toFixed(2)} TL</span>
                       </div>
                     ))}
@@ -410,13 +427,16 @@ function AnalizPage() {
                   <div className="space-y-1">
                     {technicals.supports.slice(0, 3).map((s, i) => (
                       <div key={i} className="flex items-center justify-between p-2 rounded bg-[color:var(--success)]/10 text-xs">
-                        <span className="text-[color:var(--success)] font-medium">S{i + 1}</span>
+                        <span className="text-[color:var(--success)] font-medium">{technicals.observedSupports.includes(s) ? "S" : "Fib."}{technicals.observedSupports.includes(s) ? i + 1 : ""}</span>
                         <span className="font-semibold">{s.toFixed(2)} TL</span>
                       </div>
                     ))}
                   </div>
                 </div>
               </div>
+              {(technicals.projectedSupports.length > 0 || technicals.projectedResistances.length > 0) && (
+                <p className="mt-3 text-[10px] text-muted-foreground">Fib. seviyeleri fiyat hareketinden türetilen projeksiyonlardır. S/R seviyeleri gözlenen salınım noktalarıdır.</p>
+              )}
             </div>
           )}
         </div>
