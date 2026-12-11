@@ -1,151 +1,157 @@
-# stockbear
+# StockBear
 
-Yapay zeka destekli BIST hisse analiz platformu. Zaman damgalı Yahoo Finance verileri (gecikmeli olabilir), makine öğrenmesi tabanlı teknik analiz ve profesyonel raporlama.
+StockBear, BIST ve uluslararası yatırım araçlarını aramak, fiyat geçmişini incelemek, teknik sinyalleri karşılaştırmak ve takip listesi oluşturmak için geliştirilmiş bir finansal analiz betasıdır. Katalog kapsamı, bağlı fiyat kaynağı ve her aracın desteklediği varlık türleri aşağıda ayrı gösterilir.
 
-## Tech Stack
+## Hızlı başlangıç
 
-- **Frontend**: TanStack Start (React 19 + Vite + Nitro)
-- **Analiz**: TypeScript teknik analiz motoru ve harici Kronos servisi
-- **Styling**: Tailwind CSS v4
-- **Charts**: Recharts, lightweight-charts
-- **Auth**: Supabase Auth (e-posta/şifre, PKCE)
-- **Deploy**: Vercel; ayrıca Docker/Render paketi
-
-## Kurulum
+Node.js **24.x** ve npm gerekir.
 
 ```bash
-npm install
+npm ci
+npm run dev
 ```
 
-## Geliştirme
-
-```bash
-npm run dev          # Varsayılan: http://localhost:3000
-```
-
-## Build
+[Yerel geliştirme adresini açın](http://localhost:3000). Üretim derlemesini yerelde denemek için:
 
 ```bash
 npm run build
-npm run preview
+HOST=127.0.0.1 PORT=3000 npm start
 ```
 
-## Test
+PowerShell'de port ve adresi `$env:PORT='3000'; $env:HOST='127.0.0.1'` ile ayarlayabilirsiniz. TanStack Start sunucu fonksiyonları ve Nitro çalıştırıcısı gerekir. Yalnız `.output/public` klasörüyle tam uygulama çalışmaz.
+
+## Uygulamayı deneme
+
+1. Ana sayfada yatırım aramasına **AAPL** veya **altın** yazın. Sonuçta varlığın borsasını, türünü ve para birimini kontrol edin.
+2. **AI Karar Motoru → Sinyal Analizi** bölümünde **Nasdaq** veya **Değerli metaller** evrenini seçin. **Tara** ile bir sayfa hesaplanır. İsterseniz NVDA, GC veya SI ile aramayı daraltın. AL, SAT ve BEKLE sonuçları ayrı filtrelenebilir.
+3. Hesaplanmış bir sinyalin sembolüne tıklayın. Açılan sayfada **Analizi başlat** düğmesi tekil ensemble analizini çalıştırır.
+4. **Teknik Grafik** ekranında AAPL veya altını seçin. Zaman aralığını değiştirin ve SMA, EMA, Bollinger, RSI veya hacim katmanını açın.
+5. **Karşılaştır → Çoklu varlık karşılaştırması** bölümünde AAPL, NVDA, THYAO ve QQQ seçin. Grafikte ortak işlem günleri 100 başlangıç seviyesine normalleştirilir. Varlıkların son fiyatları kendi para biriminde gösterilir.
+6. **Takibe ekle** ile bir katalog varlığını saklayın. Takip sayfasını yenilediğinizde kayıt aynı tarayıcı ve oturum kapsamında görünür.
+
+## Ekranlar ve desteklenen işlemler
+
+| Ekran | Mevcut davranış |
+| --- | --- |
+| Ana Sayfa ve Piyasa | Kalıcı katalog kimliğiyle keşif, BIST piyasa özeti, filtrelenebilir fiyat tablosu, sağlayıcı zamanları ve kısmi veri durumları. Piyasa bölümünde de ortak sinyal tablosu bulunur. |
+| Sinyal Analizi | Katalog evreni ve arama ile sayfalı hafif teknik tarama. Ham ve nihai karar, kapanış, veri tarihi, birim, mum ve gösterge sayısı. Veri hatası, yöntem desteği olmayan kayıt ve yetersiz geçmiş ayrı gösterilir. |
+| AI Karar Motoru | BIST, uygun Nasdaq hissesi ve BYF, metal vadeli serileri ve Bitcoin için günlük fiyatlardan teknik değerlendirme ve ensemble projeksiyonu. Veri kaynağı, gözlem sayısı ve puan katkıları gösterilir. |
+| Varlık Analizi ve Teknik Grafik | BIST analiz ekranı teknik göstergeler içerir. Katalog analizi fiyat geçmişini ve ilgili araçlara geçişi sunar. Teknik Grafik, sağlayıcı OHLC verisi bulunan katalog varlıklarında ortak mum grafiğini, SMA, EMA, Bollinger, RSI ve hacim katmanlarını kullanır. |
+| Karşılaştırma | Eski hisse radar görünümü ve en fazla dört araçla çoklu karşılaştırma. Çoklu grafikte ortak tarih aralığı ve yerel para biriminde yüzde getiri kullanılır. |
+| Takip Listesi | BIST kodları ve BIST dışı katalog kimlikleri yerelde saklanır. Katalog kartından analiz ve grafiğe gidilebilir. |
+| Portföy | TRY değerlenebilen BIST pozisyonlarında adet, ortalama maliyet, kâr/zarar, sektör dağılımı ve CSV. Risk hesabı ortak getiri aralıklarını kullanır. |
+| Screener, Alarm ve Rapor | BIST tarama ve filtreleri, sayfa açıkken çalışan fiyat alarmları, hisse analiz raporu PNG/PDF dışa aktarma. |
+| Simülasyon | Uygun katalog varlıkları için gerçek günlük kapanış serisi. Ayrı alım-satım pratiği, kurgusal fiyat senaryosunu açıkça etiketler. |
+| Haber, Takvim ve Ayarlar | Sağlayıcı/publisher kaynaklı haber ve takvim; hesap, güvenlik, tema, hareket tercihi, bildirimler ve yerel yedek. |
+
+## Katalog ve veri kaynakları
+
+| Varlık sınıfı | Aranabilir kayıt | Kaynak veya bağlanan seri |
+| --- | ---: | --- |
+| BIST payı | 614 | Yerel başlangıç kataloğu, Yahoo Finance `.IS` eşlemesi |
+| Nasdaq hissesi | 3.483 | Nasdaq Trader Nasdaq Listed, uygun Yahoo Finance eşlemesi |
+| Nasdaq BYF | 1.302 | Nasdaq Trader Nasdaq Listed, uygun Yahoo Finance eşlemesi |
+| Değerli metal vadelisi | 4 | CME ürün tanımları, Yahoo `GC=F`, `SI=F`, `PL=F`, `PA=F` |
+| Döviz çifti | 8 | ECB temelli katalog kimlikleri |
+| Endeks | 3 | Nasdaq, S&P DJI ve Borsa İstanbul tanımları |
+| Kripto | 1 | Bitcoin katalog kimliği ve Yahoo `BTC-USD` serisi |
+| Türkiye fonu | 1 | KAP, TCD |
+| Eurobond | 1 | LuxSE, `US900123DD96` |
+| **Toplam** | **5.417** | Aranabilir kimlik sayısı |
+
+Nasdaq listesi 4 Aralık 2026 tarihli. Kaynak, filtreler ve dosya özeti [Belgeler](#belgeler) bölümünde listelenir.
+
+Metal kayıtları **USD/troy ons** olarak gösterilen vadeli serilerdir. Gram/TL, spot ve vadeli kontrat ayrı ürünlerdir. Bitcoin fiyat serisinin gösterilen sağlayıcısı Yahoo Finance'tır. Fiyat, mum veya referans kayıtlarının tamamı için piyasa kapsaması iddia edilmez.
+
+Eksik hacim, gün içi aralık, 52 haftalık aralık ve sağlayıcıdan gelmeyen diğer opsiyonel değerler ayrı gösterilir. Hacim sıfırsa sıfır olarak korunur. Hacim yoksa OBV veya VWAP uydurulmaz. Piyasa Özeti, fiyatı bulunan hisse satırlarında sağlayıcının fiyat zamanını (`asOf`) İstanbul saatiyle gösterir. Yenilenemeyen bir satırda önceki fiyat tutuluyorsa aynı zaman korunur ve “Yenilenemedi” etiketi eklenir. Ana sayfadaki “Son güncelleme” başarılı sorgu zamanıdır. Sağlayıcının endeks ve kur fiyat zamanları veri bilgisi düğmesinden görülebilir.
+
+## Analiz ve hesaplama yöntemleri
+
+- **Toplu teknik sinyal.** En az 50 geçerli günlük mum, hafif teknik puan ve volatilite filtresi kullanır. Sayfada 12 kayıt, istek başına dört paralel sağlayıcı çağrısı ve kısa süreç içi önbellek vardır. Başarısız kayıt sonuçta kalır. Aynı sayfa yeniden taranabilir.
+- **Tekil AI.** Ridge Regression, Momentum, Mean Reversion ve EMA projeksiyonları birleştirilir. Ham teknik puan, gösterge katkısı, risk kuralı ve nihai karar ayrı gösterilir. Hisse ve metal serileri için 252, Bitcoin için 365 günlük yıllıklandırma varsayılır. Tahmin ufku serinin gözlem adımıdır.
+- **Göstergeler ve risk.** RSI Wilder yöntemiyle hesaplanır. Sabit seride 50, yetersiz geçmişte eksik sonuç gösterilir. Portföy volatilitesi, aynı başlangıç ve bitiş tarihlerine sahip getiri aralıklarının ağırlıklı örneklem varyansından elde edilir.
+- **Karşılaştırma.** Ortak kapanış tarihleri kullanılır. Her seri aynı başlangıç tarihinde 100’e çekilir. Grafik kur dönüşümü veya toplam getiri varsaymaz.
+- **Geçmiş test ve Kronos.** Mevcut hisse akışında geçmiş test, her tahmin anında yalnız o tarihe kadar bilinen veriyi kullanır. İşlem maliyeti, kayma, vergi ve temettü dahil değildir. Kronos ayrı harici servistir. Dahili ensemble çalışması Kronos'a bağlı değildir.
+- **Tahmin yorumu.** Teknik puan başarı olasılığı değildir. Projeksiyon bantları sezgiseldir. Yeterli değerlendirme örneği olmayan ufuklarda hata puanı üretilemez. Sonuçlar yatırım tavsiyesi değildir.
+
+| Teknik Grafik katmanı veya tarama | İlk sonuç için en az geçerli mum |
+| --- | ---: |
+| SMA 20 | 20 |
+| SMA 50 | 50 |
+| EMA 12 | 12 |
+| Bollinger (20) | 20 |
+| Wilder RSI (14) | 15 (14 kapanış değişimi) |
+| Toplu teknik sinyal | 50 günlük mum |
+
+Tablo, Teknik Grafik katmanlarının çizime başladığı noktayı ve toplu taramanın kabul eşiğini gösterir.
+
+## Hesap, gizlilik ve yerel kayıtlar
+
+| Değişken | Kullanım |
+| --- | --- |
+| `VITE_SUPABASE_URL` | Hesap işlemleri için Supabase proje adresi |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Yayınlanabilir istemci anahtarı |
+| `VITE_AUTH_EMAIL_READY` | Gerçek e-posta teslimi ve yönlendirmeler doğrulanınca `true`. Varsayılan `false`. |
+
+`.env.example` kökteki yapılandırma şablonudur. `VITE_` değişkenleri istemciye açıktır. Supabase servis rolü, gizli anahtar veya SMTP parolası için kullanılmaz.
+
+Portföy, takip, alarmlar ve alarm geçmişi bu tarayıcıda misafir veya giriş yapılan hesap alanında saklanır. Hesap belirlenene kadar kayıtlar gösterilmez. Hesap değişince eski finansal sorgu önbelleği temizlenir. Bu yerel ayrım, cihazı yöneten kişiye veya aynı kaynağın JavaScript koduna karşı şifreli bir kasa sağlamaz.
+
+**Ayarlar → Veri ve yedekler** bölümünden etkin kaydın JSON yedeği alınabilir. Eski, sahibi bilinmeyen kayıtlar korunur. Bunları ayrı yedekleyebilir veya açık onayla, dolu olmayan hedef kayıt grubuna kopyalayabilirsiniz. Kayıt sıfırlama etkin hesap/misafir alanını hedefler. Yedeklere parolalar ve oturum anahtarları dahil edilmez.
+
+### Yasal ve veri sorumlusu
+
+- **Veri sorumlusunun adı veya ticaret unvanı:** [DOLDURULACAK]
+- **Veriyle ilgili başvurular için iletişim:** [DOLDURULACAK]
+- **KVKK aydınlatma metni bağlantısı:** [DOLDURULACAK]
+
+Bu alanların doğrulanması ve yayımlanması `DOC-KVKK` göreviyle izlenir.
+
+## Mimari ve test
+
+- **UI ve sunucu:** React 19, TanStack Start/Router, Vite, Nitro, Tailwind CSS.
+- **Veri ve hesaplama:** `src/lib/asset-catalog*`, `asset-history.server.ts`, `catalog-signals.server.ts`, `market-feed.ts`, `ml.engine.ts`.
+- **Grafik, rapor ve depolama:** Lightweight Charts, Recharts, html2canvas, jsPDF, Supabase Auth, tarayıcı depolaması.
+- **Dağıtım:** GitHub Actions ve Vercel. Docker ve Render alternatifleri de bulunur.
 
 ```bash
-npx vitest run
+node scripts/check-secrets.mjs
+npx tsc --noEmit
+npm run lint:check
+npm test
+npm audit --audit-level=moderate
+npm run build
+npm run smoke
 ```
 
-## Tip Kontrolü
+V6 katalog fazı (Aralık 2026) için test, tip kontrolü, lint, audit, build ve smoke geçti. Tarayıcıda Nasdaq ve metal taraması, gümüş ve Bitcoin AI sonucu, AAPL, altın ve THYAO mum grafiği doğrulandı. Güncel sayılar ve doğrulama kanıtları [Belgeler](#belgeler) bölümündeki `TEST_EVIDENCE.md` ve `BROWSER_VERIFICATION.md` dosyalarındadır.
 
-```bash
-node_modules/.bin/tsc --noEmit
-```
+## Belgeler
 
-## Ortam Değişkenleri
+| Konum | Belge ve amacı |
+| --- | --- |
+| Depo kökü | [`.env.example`](.env.example) ortam şablonu |
+| Depo kökü | [`AUTH_SETUP.md`](AUTH_SETUP.md) Supabase Auth ve e-posta kurulumu |
+| Depo kökü | [`DEPLOYMENT.md`](DEPLOYMENT.md) dağıtım yöntemleri ve tarihsel yayın notları |
+| `docs/` | [`stockbear-kapsam.md`](docs/stockbear-kapsam.md) katalog kaynağı, filtreler ve dosya özeti |
+| `docs/development/` | [`PROVIDER_COVERAGE.md`](docs/development/PROVIDER_COVERAGE.md) sağlayıcı ve fiyat kapsamı |
+| `docs/development/` | [`TASK_REGISTER.md`](docs/development/TASK_REGISTER.md) açık görevler ve kabul durumları |
+| `docs/development/` | [`TEST_EVIDENCE.md`](docs/development/TEST_EVIDENCE.md) tarihli otomatik test sonuçları |
+| `docs/development/` | [`BROWSER_VERIFICATION.md`](docs/development/BROWSER_VERIFICATION.md) tarayıcı doğrulaması |
 
-`.env` dosyası oluşturun (`.env.example` şablon olarak kullanılabilir):
+## Yayın ve lisans
 
-| Değişken | Açıklama | Zorunlu |
-|----------|----------|---------|
-| `VITE_SUPABASE_URL` | Supabase proje URL'si | Hesap işlemleri için |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Yalnızca yayınlanabilir istemci anahtarı | Hesap işlemleri için |
-| `VITE_AUTH_EMAIL_READY` | Mail gönderimi ve dönüşler doğrulandıktan sonra `true` | Varsayılan `false` |
+Üretim adresi [StockBear](https://stockbear-theta.vercel.app/). Bu README, [PR #3](https://github.com/BaranBaser/stockbear/pull/3) içindeki `codex/multi-asset-catalog` çalışma dalını açıklar. Vercel önizlemeleri oturum gerektirebilir. Uzak commit ve kontroller PR üzerinden takip edilir.
 
-`service_role`, Supabase secret key veya SMTP şifresini `VITE_` değişkenlerine
-koymayın. SMTP bilgileri yalnızca Supabase yönetim panelinde tutulur. E-posta
-gönderimi doğrulanana kadar kayıt ve şifre sıfırlama butonları kapalıdır;
-giriş ve mevcut oturum işlemleri ayrı çalışır. Kurulum: [AUTH_SETUP.md](AUTH_SETUP.md).
+Depo herkese açıktır. Açık kaynak lisansı ilan edilmemiştir. Piyasa verisinin kullanımı ve yeniden dağıtımı sağlayıcının koşullarına tabidir.
 
-Ayarlar; Hesap, Güvenlik, Görünüm, Bildirimler, Veri ve yedekler, Gelişmiş
-bölümlerine ayrılmıştır. Açık/koyu/sistem teması, yazı boyutu, kompakt görünüm ve
-hareket azaltma anında uygulanır. Yedekler oturum anahtarı içermez. “Hakkında”
-bölümü kullanıcı isteğiyle kaldırılmıştır.
+## Eksikler ve bilinen hatalar
 
-## Mimari
-
-```
-stockbear/
-├── src/
-│   ├── routes/          # Sayfa bileşenleri (TanStack Router)
-│   ├── components/      # Yeniden kullanılabilir bileşenler
-│   ├── lib/             # Yardımcı fonksiyonlar, API çağrıları, ML motoru
-│   └── assets/          # Görseller
-├── Dockerfile           # Production build
-└── render.yaml          # Render deploy config
-```
-
-## Özellikler
-
-- **Fiyat Verisi**: Yahoo Finance fiyatları, sağlayıcı zamanı, kısmi sonuç ve yenileme hatası gösterimi
-- **Teknik Analiz**: RSI, MACD, Bollinger Bantları, Stokastik, ADX, CCI, ATR, OBV, VWAP
-- **AI Sinyalleri**: Ridge Regression, Momentum, Mean Reversion, EMA modelleri ile AL/SAT/BEKLE sinyalleri
-- **Portföy Takibi**: Pozisyon ekleme, kâr/zarar hesaplama, sektör dağılımı
-- **Hisse Karşılaştırma**: 2-4 hisse arasında karşılaştırmalı analiz
-- **Haberler**: Yahoo Finance haberleri, duygu analizi ile
-- **Alarm Sistemi**: Fiyat alarmı, tarayıcı bildirimleri
-- **Grafik**: TradingView tarzı candlestick grafik
-- **Screener**: Filtreleme ile hisse tarama
-- **Rapor**: PNG/PDF olarak profesyonel analiz raporu
-- **Çevrimiçi beta**: İnternet bağlantısı gerekir. Doğrulanmamış PWA/çevrimdışı destek bu sürümde kapalıdır.
-
-## Lisans
-
-Bu özel depoda henüz bir LICENSE dosyası bulunmuyor. Açık kaynak lisansı ilan edilmemiştir.
-
-## Beta geliştirme durumu
-
-`npm run build` Windows ve Linux üzerinde Node tabanlı build komutunu kullanır.
-Yerel üretim sürümünü başlatmak için önce build alın, sonra `npm start` çalıştırın.
-PowerShell üzerinde özel port için `$env:PORT='4321'; $env:HOST='127.0.0.1'; npm start` kullanılabilir.
-
-Fiyatlar ve grafikler servis hatasında örnek veriye dönmez. Son başarılı fiyatlar
-sayfa açıkken sorgu önbelleğinde tutulur ve kendi sağlayıcı zamanlarıyla gösterilir;
-tarayıcı kapalıyken fiyat takibi yapılmaz. Hacim lot/adet cinsindedir.
-F/K ve piyasa değeri bu fiyat servisinden sağlanmadığı için örnek sayılar kullanılmaz.
-
-`npm test` birim ve sunucu handler testlerini HTTP taşımasından ayrı çalıştırır.
-Fixture testleri canlı sağlayıcı kontrolünün yerini tutmaz.
-
-Yayın kapsamı ve kalan kontroller için [RELEASE_PLAN.md](RELEASE_PLAN.md).
-Analiz hesaplarının birim testleri geçmektedir; modelin gelecekteki başarısı için kalibrasyon yapılmamıştır. PWA beta kapsamından çıkarılmıştır.
-
-Node.js 24 kullanın. Kilit dosyasındaki sürümlerle kurulum için `npm ci`, derlemeden
-sonra üretim sunucusunun temel HTTP kontrolleri için `npm run smoke` çalıştırın.
-GitHub Actions aynı kurulum, tip kontrolü, test, bağımlılık taraması, derleme ve
-HTTP kontrollerini çalıştıracak şekilde ayarlanmıştır; uzak çalışması henüz yapılmadı.
-Dağıtım ve geri dönüş adımları: [DEPLOYMENT.md](DEPLOYMENT.md).
-
-## Cihazdaki kayıtlar ve yedekleme
-
-Portföy, takip listesi, alarmlar ve alarm geçmişi bu tarayıcıda saklanır;
-hesaplar veya cihazlar arasında senkronize edilmez. Aynı sayfadaki bileşenler
-ortak kayıtları kullanır; diğer sekmelerdeki değişiklikler depolama olaylarıyla
-yenilenir. Aynı anda farklı sekmelerden yazmak işlem garantisi sağlamaz.
-
-Bozuk kayıtlar otomatik silinmez veya üzerlerine yazılmaz. Ekrandaki uyarıdan
-mevcut ham kaydı yedekleyebilir ve yeniden okumayı deneyebilirsiniz. Depolama
-dolu veya kapalıysa başarısız değişiklik kaydedilmiş gibi gösterilmez.
-Mevcut dizi biçimindeki kayıtlar desteklenmeye devam eder.
-
-Ayarlar → Veri & Önbellek bölümündeki **Önbelleği Temizle** kişisel kayıtları
-korur. **Kayıtları Sıfırla** onaydan sonra dört kayıt grubunu ve yerel önbelleği
-siler; takip listesi varsayılan üç hisseye döner. Tercihler ve başka uygulamaların
-verileri korunur. Önce **Dışa Aktar** ile yedek alın. Otomatik yedekten geri
-yükleme henüz yoktur. Alarmlar yalnızca alarm sayfası açıkken kontrol edilir.
-
-## Analiz ve geçmiş test metodolojisi
-
-- Ana analiz ve teknik tarama en az 50 geçerli günlük OHLCV mumu kullanır. Gün içi yüksek/düşük fiyatlar kapanıştan türetilmez.
-- Yıllık volatilite, son en fazla 60 günlük logaritmik getirinin örnek standart sapmasının `sqrt(252)` ile çarpılmasıdır. 252 işlem günü varsayılır.
-- Teknik puan 0–100 arası yön puanıdır; başarı olasılığı değildir. Gelecek fiyat bantları sezgisel aralıklardır, kalibre edilmiş güven aralıkları değildir.
-- MAPE, geçmiş tahminlerin ortalama mutlak yüzde hatasıdır. Yeterli geçmiş değerlendirme noktası olmayan ufuklarda hata puanı yerine eksik test bilgisi gösterilir.
-- Backtest her tahmin için yalnızca o tarihe kadar bilinen mumları kullanır. Beş işlem günlük çakışmayan dönemlerde yükseliş tahmininde sonraki seansın açılışında alım, hedef günün kapanışında çıkış varsayılır; aksi halde nakitte beklenir. Al-tut getirisi aynı başlangıç/bitiş aralığıyla karşılaştırılır. Komisyon, kayma, vergi ve temettü dahil değildir.
-- Doğrulanmış başarı oranı olmadan Kelly pozisyon yüzdesi veya dönemleri uyuşmayan verilerden Sharpe oranı üretilmez.
-- AI tablosu ve analiz kartları fiyatın sağlayıcı para birimini taşır.
-
-PWA kaydı ve manifest bağlantısı kaldırılmıştır. `/sw.js`, eski kayıtların
-güncelleme kontrolünde kendilerini kaldırmaları için yalnızca bir emeklilik worker'ı
-sunar; istekleri yakalamaz ve kullanıcı kayıtlarını silmez. Eski worker ile açık
-kalmış sekmelerin yeniden yüklenmesi gerekebilir. PWA daha sonra gerçek Chrome/Edge
-kurulum ve çevrimdışı testleri tamamlanarak ayrı bir sürümde açılabilir.
+- **Katalog kapsamı:** BIST’in resmî tam evreni, NYSE ve NYSE American, geniş TEFAS, Eurobond ve kripto kapsamı doğrulanmadı. Katalogdaki tüm araçlar fiyat, alarm, grafik veya AI desteği anlamına gelmiyor.
+- **Fiyat ve tarih:** TCD, katalogdaki Eurobond ve ECB döviz çiftleri için bağlı doğrulanmış günlük geçmiş yok. Metal vadeli serisinden gram/TL veya spot fiyat türetilmiyor. Eurobond temiz/kirli fiyatı, YTM, duration ve spread sistemi açık. LuxSE tarihsel dağıtımının lisans şartları var. [LuxSE tarihsel veri](https://www.luxse.com/market-data-services/market-data-products/historical-data)
+- **Tam özellik eşitliği:** BIST dışı gelişmiş Analiz ekranı, geniş Screener, fiyat alarmı, portföy muhasebesi, rapor, gerçek alım-satım pratiği, Kronos ve backtest kapsamları tamamlanmadı. V6 katalog fazı (Aralık 2026) kapsamında Teknik Grafik’te ayrı MACD, ATR ve destek/direnç katmanları bulunmuyor.
+- **Ölçüm ve performans:** Katalogdaki tüm varlıklarda fiyat sağlanabilirliği ölçülmedi. Tarama sınırları süreç içi. Dağıtık rate limiting, sağlayıcı yedeği, kesin seans kapanış takvimi ve panel kapandıktan sonra tarama devamı açık.
+- **Kullanıcı verisi:** Bulut eşitleme, iki gerçek Supabase hesabıyla uçtan uca kabul testi, otomatik yedek geri yükleme ve eşzamanlı sekme yazım garantisi açık. Alarmlar yalnız ilgili sayfa açıkken kontrol edilir.
+- **Android, PWA ve çevrimdışı çalışma:** Bu dalda uygulama manifesti, aktif uygulama service worker kaydı veya TWA/Bubblewrap yapılandırması bulunmuyor. `public/sw.js` yalnızca eski worker kaydını kaldırır ve çevrimdışı önbellek sağlamaz. PWA + TWA + Bubblewrap, Android dağıtım hedefidir. Kurulum, çevrimdışı çalışma ve Android paketleme açık iş olarak izlenir.
+- **Beta ve yayın:** Çok sayfalı PDF yerleşimi açık. Önceki Netlify Preview derlemeyi tamamladı, dağıtım aşamasında başarısız oldu. Ayrıntılı hata satırı erişilebilir günlükte doğrulanamadı. Vercel Preview ve production ayrı ortamlardır. [Netlify kaydı](https://app.netlify.com/projects/eloquent-pixie-d61eb0/deploys/6b169fe93544c916f1300abe)
+- **Kalite takibi:** Kalan görevler ve doğrulama düzeyi `TASK_REGISTER.md` dosyasındadır. Ticari veri dağıtım hakları tüm kaynaklar için teyit edilmedi.

@@ -11,8 +11,17 @@ import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
 import { stocks, findStock } from "@/lib/market-data";
 import { Play, RotateCcw, Beaker } from "lucide-react";
 import { useState, useReducer } from "react";
+import { SharePicker } from "@/components/SharePicker";
+import { CatalogHistory } from "@/components/CatalogHistory";
+import type { Asset } from "@/lib/asset-catalog";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { readCatalogAsset } from "@/lib/asset-catalog.functions";
 
 export const Route = createFileRoute("/simulasyon")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    asset: typeof search.asset === "string" && search.asset.length <= 160 ? search.asset : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Simülasyon — stockbear" },
@@ -27,6 +36,33 @@ export const Route = createFileRoute("/simulasyon")({
 });
 
 function SimPage() {
+  const { asset: assetId } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const read = useServerFn(readCatalogAsset);
+  const selected = useQuery({
+    queryKey: ["catalog-asset", assetId],
+    queryFn: () => read({ data: assetId! }),
+    enabled: Boolean(assetId),
+  });
+  const asset = selected.data;
+  const setAsset = (entry: Asset) => void navigate({ search: { asset: entry.id } });
+  const [mode, setMode] = useState<"history" | "practice">("history");
+  return <AppShell>
+    <PageHeader title="Simülasyon" subtitle="Yatırım araçlarının fiyat geçmişini inceleyin veya alım satım pratiği yapın." />
+    <div className="flex flex-wrap gap-2" aria-label="Simülasyon modu">
+      <button type="button" aria-pressed={mode === "history"} className="rounded-lg border border-border px-3 py-2 aria-pressed:border-primary" onClick={() => setMode("history")}>Fiyat geçmişi</button>
+      <button type="button" aria-pressed={mode === "practice"} className="rounded-lg border border-border px-3 py-2 aria-pressed:border-primary" onClick={() => setMode("practice")}>Alım satım pratiği</button>
+    </div>
+    {mode === "history" && <div className="space-y-3">
+      <SharePicker label="Simülasyon için yatırım aracı ara" onAsset={setAsset} />
+      {assetId && !asset && <p role="status">{selected.isPending ? "Yatırım aracı yükleniyor…" : "Yatırım aracı bulunamadı."}</p>}
+      {asset && <CatalogHistory key={asset.id} asset={asset} />}
+    </div>}
+    <div hidden={mode !== "practice"} className="space-y-4"><PracticeSimulation /></div>
+  </AppShell>;
+}
+
+function PracticeSimulation() {
   const [state, dispatch] = useReducer(
     simulationReducer,
     undefined,
@@ -50,7 +86,7 @@ function SimPage() {
   const reset = () => dispatch({ type: "reset" });
 
   return (
-    <AppShell>
+    <>
       <PageHeader
         title="Simülasyon"
         subtitle="Sabit, kurgusal fiyat senaryosu ile pratik yapın. Canlı piyasa fiyatı değildir; komisyon ve vergi içermez."
@@ -242,6 +278,6 @@ function SimPage() {
           </table>
         </div>
       </div>
-    </AppShell>
+    </>
   );
 }

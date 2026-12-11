@@ -19,6 +19,8 @@ export function alarmEvent(
   now = Date.now(),
 ) {
   if (!alarm.active || alarmQuoteIssue(quote, now) || !quote) return null;
+  const createdAt = Date.parse(alarm.createdAt);
+  if (!Number.isFinite(createdAt) || Date.parse(quote.asOf) < createdAt) return null;
   if (
     !(alarm.type === "above"
       ? quote.price >= alarm.targetPrice

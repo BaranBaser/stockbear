@@ -56,7 +56,6 @@ export function MarketCardTrend({
         <span
           className="market-tile-chart"
           role="img"
-          tabIndex={0}
           aria-label={`${name} · Son ${candles.length} günlük mum kapanışı · ${summary}`}
         >
           <Sparkline

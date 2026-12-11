@@ -13,9 +13,9 @@ Bu bölüm aşağıdaki tarihsel planın güncel devamıdır.
   gelişmiş bağlantı kontrolleri. Hakkında kaldırıldı. Sağ üstte Giriş yap/Kayıt ol,
   oturum açınca Hesabım menüsü ve bu cihazdan Çıkış yap bulunur.
 - Firebase kaldırıldı; ayrı Supabase projesi ve Brevo SMTP kullanılır.
-  [AUTH_SETUP.md](AUTH_SETUP.md) hesap/proje geçişini, kullanıcı tarafından
+  [AUTH_SETUP.md](../../AUTH_SETUP.md) hesap/proje geçişini, kullanıcı tarafından
   doğrulanan mail kaydını ve henüz canlıda denenmeyen şifre sıfırlamayı anlatır.
-  [DEPLOYMENT.md](DEPLOYMENT.md) Vercel/Docker yayın yolunu belgeler.
+  [DEPLOYMENT.md](../../DEPLOYMENT.md) Vercel/Docker yayın yolunu belgeler.
 - Yayın adresi: https://stockbear-bay.vercel.app. Yeni sürüm
   `dpl_3HsyArSXArqcY9NRWWS9T4HorcEW` ile promote edildi. Canlı 15 sayfa/40 varlık
   smoke ve tarayıcıda giriş/kayıt bağlantıları geçti; konsol hata kaydı boş.
@@ -50,7 +50,7 @@ Amaç: Kullanıcı bir BIST hissesini bulabilsin, kaynağı ve zamanı belli fiy
 - GitHub Actions için aynı test/build/audit/smoke adımları eklendi; uzak CI henüz çalıştırılmadı. GitHub push, merge veya dağıtım yapılmadı.
 - Vercel ortamında yanlışlıkla Node sunucu paketi seçilmesi düzeltildi: `VERCEL=1` ile Vercel preset'i, normal yerel/Docker build ile Node preset'i seçilir. Vercel build yerelde v3 çıktı, Node 24 sunucu fonksiyonu ve SSR yönlendirmesi üretti. Bu platformda yayın yapılmış olduğunu göstermez.
 - Linux paketinde gerçek THYAO analizi ve Kronos yanıtı alındı; kalibre edilmemiş teknik puan ve MAPE açıklamaları görünür. Güncel fiyat ile analizde kullanılan son günlük kapanışın farklı olabildiği görüldüğü için analiz kartının fiyat etiketi açıkça günlük kapanış olarak düzeltildi.
-- **Kalan dış kontrol:** Vercel bağlantısı yeniden oturum açmayı istedi. Mevcut yayın projesi, barındırılan önizlemede sağlayıcı erişimi, alan adı ve üretime geri dönüş hedefi doğrulanmadı. Bu bilgiler tamamlanmadan üretim yayını doğrulanmış sayılmaz. Adımlar: [DEPLOYMENT.md](DEPLOYMENT.md).
+- **Kalan dış kontrol:** Vercel bağlantısı yeniden oturum açmayı istedi. Mevcut yayın projesi, barındırılan önizlemede sağlayıcı erişimi, alan adı ve üretime geri dönüş hedefi doğrulanmadı. Bu bilgiler tamamlanmadan üretim yayını doğrulanmış sayılmaz. Adımlar: [DEPLOYMENT.md](../../DEPLOYMENT.md).
 
 ## Yerel kayıt güvenliği — 13 Kasım 2026
 

@@ -20,8 +20,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { getRouter } from "../../router";
 describe("request router isolation", () => {
   it("concurrently loads two request URLs without sharing private query data", async () => {
-    const alice = getRouter(),
-      bob = getRouter();
+    const [alice, bob] = await Promise.all([getRouter(), getRouter()]);
     expect(alice).not.toBe(bob);
     alice.update({
       context: alice.options.context,

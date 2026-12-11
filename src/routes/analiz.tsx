@@ -1,113 +1,152 @@
+import { compareOptionalNumber, formatOptionalNumber } from "@/lib/optional-financial-value";
 import { LocalDataNotice } from "@/components/LocalDataNotice";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
-import { searchShares } from "@/lib/catalog";
+import { SharePicker } from "@/components/SharePicker";
+import { assetLabels, assetPriceMismatchMessages, assetPriceUnit, assetSessionsPerYear, supportsCatalogAI, type Asset } from "@/lib/asset-catalog";
+import { analyzeCatalogAsset, readAssetHistory, readAssetQuote, resolveAnalysisAsset } from "@/lib/asset-catalog.functions";
+import { useNavigate } from "@tanstack/react-router";
 import { stocks, findStock, SECTOR_MAP } from "@/lib/market-data";
 import { useServerFn } from "@tanstack/react-start";
-import { fetchSingleStock, fetchStockHistory, fetchSingleAiAnalysis, fetchKronosPrediction } from "@/lib/ai.functions";
+import { fetchSingleAiAnalysis, fetchKronosPrediction } from "@/lib/ai.functions";
+import type { HistoryPoint } from "@/lib/market-feed";
 import { useQuery } from "@tanstack/react-query";
-import { TrendingUp, TrendingDown, Star, RefreshCw, BarChart3, Activity, Clock, Target, Zap, Search, Brain } from "lucide-react";
+import { TrendingUp, TrendingDown, Star, RefreshCw, BarChart3, Activity, Clock, Target, Zap, Brain } from "lucide-react";
 import { useWatchlist } from "@/lib/storage";
 import { z } from "zod";
 import { useMemo, useState } from "react";
-import { calcRSI, calcSMA, calcEMA, calcBollinger, calcMACD, findSupportResistance, calcStochastic, calcADX, calcCCI, calcATR, calcOBV, calcVWAP, calcVolatility, detectRegime } from "@/lib/ml.engine";
+import { calcRSI, calcSMA, calcEMA, calcBollinger, calcMACD, findSupportResistance, calcStochastic, calcADX, calcCCI, calcATR, calcOBV, calcVWAP, calcVolatility, detectRegime, classifyTechnicalTrend } from "@/lib/ml.engine";
 import { AiAnalysisResult } from "@/components/AiAnalysisResult";
+import { CatalogSnapshotDate } from "@/components/CatalogSnapshotDate";
 
 export const Route = createFileRoute("/analiz")({
-  validateSearch: z.object({ symbol: z.string().optional() }),
-  component: AnalizPage,
+  validateSearch: z.object({ symbol: z.string().max(120).optional(), asset: z.string().max(160).optional() }),
+  component: AnalizRoute,
 });
 
-function AnalizPage() {
-  const { symbol } = Route.useSearch();
-  const selectedSymbol = (symbol || "THYAO").toUpperCase();
-  const staticStock = findStock(selectedSymbol);
-  const watch = useWatchlist();
-  const [timeRange, setTimeRange] = useState("1mo");
+function AnalizRoute() {
+  const { asset: id, symbol } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const resolveAsset = useServerFn(resolveAnalysisAsset);
+  const matches = useQuery({
+    queryKey: ["analysis-asset", id, symbol],
+    queryFn: () => resolveAsset({ data: { id, symbol } }),
+    staleTime: 60_000,
+  });
+  const choices = matches.data ?? [];
+  if (choices.length === 1) return <AnalizPage key={choices[0].id} asset={choices[0]} />;
+  return <AppShell>
+    <PageHeader title="Varlık Analizi" subtitle={symbol ?? id ?? "Analiz için varlık seçin"} />
+    <SharePicker label="Analiz için yatırım aracı ara" onAsset={(asset) => void navigate({ search: { asset: asset.id } })} />
+    <p role="status">{matches.isPending ? "Varlık yükleniyor…" : matches.isError ? "Katalog alınamadı." :
+      choices.length ? "Bu sembol birden fazla varlığa ait. Piyasayı seçin." : "Katalog kaydı bulunamadı."}</p>
+    {matches.isError && <button className="underline" onClick={() => void matches.refetch()}>Tekrar dene</button>}
+    {choices.map((asset) => <Link key={asset.id} to="/analiz" search={{ asset: asset.id }} className="block underline">
+      {asset.name} · {asset.market} · {assetLabels[asset.kind]}
+    </Link>)}
+  </AppShell>;
+}
 
-  const fetchSingle = useServerFn(fetchSingleStock);
-  const fetchHistory = useServerFn(fetchStockHistory);
+const emptyHistory: HistoryPoint[] = [];
+const ranges = [
+  { k: "5d", l: "5G" }, { k: "1mo", l: "1A" }, { k: "3mo", l: "3A" },
+  { k: "6mo", l: "6A" }, { k: "1y", l: "1Y" }, { k: "2y", l: "2Y" },
+] as const;
+
+function AnalizPage({ asset }: { asset: Asset }) {
+  const selectedSymbol = asset.symbol;
+  const isBist = asset.kind === "bist_pay";
+  const staticStock = isBist ? findStock(selectedSymbol) : undefined;
+  const trackedKey = isBist ? selectedSymbol : asset.id;
+  const priceLabel = asset.kind === "endeks" ? "puan" : [
+    asset.currency, assetPriceUnit(asset) === "troy ons" ? "/ troy ons" : "",
+  ].filter(Boolean).join(" ");
+  const watch = useWatchlist();
+  const [timeRange, setTimeRange] = useState<(typeof ranges)[number]["k"]>("3mo");
+
+  const fetchSingle = useServerFn(readAssetQuote);
+  const fetchHistory = useServerFn(readAssetHistory);
+  const fetchCatalogAi = useServerFn(analyzeCatalogAsset);
 
   const fetchAi = useServerFn(fetchSingleAiAnalysis);
   const fetchKronos = useServerFn(fetchKronosPrediction);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showSearch, setShowSearch] = useState(false);
+  const navigate = useNavigate();
   const [showAiAnalysis, setShowAiAnalysis] = useState(false);
   const [shareCount, setShareCount] = useState(1);
   const [kronosDays, setKronosDays] = useState(14);
 
-  const { data: liveStock, isLoading: loadingLive, isError: priceError, isFetching: priceFetching, refetch: refreshPrice } = useQuery({
-    queryKey: ["stock-live", selectedSymbol],
-    queryFn: () => fetchSingle({ data: { symbol: selectedSymbol } }),
+  const { data: quoteResult, isLoading: loadingLive, isError: quoteError, isFetching: priceFetching, refetch: refreshPrice } = useQuery({
+    queryKey: ["analysis-quote", asset.id],
+    queryFn: () => fetchSingle({ data: asset.id }),
+    enabled: Boolean(asset.providerSymbol),
     retry: false,
     refetchInterval: 120_000,
     staleTime: 60_000,
     throwOnError: false,
   });
 
-  const { data: history = [], isLoading: historyLoading, isError: historyError, refetch: refreshHistory } = useQuery({
-    queryKey: ["stock-history", selectedSymbol, timeRange],
-    queryFn: () => fetchHistory({ data: { symbol: selectedSymbol, range: timeRange } }),
+  const { data: historyResult, isLoading: historyLoading, isError: historyQueryError, refetch: refreshHistory } = useQuery({
+    queryKey: ["catalog-history", asset.id, timeRange],
+    queryFn: () => fetchHistory({ data: { id: asset.id, range: timeRange } }),
+    enabled: Boolean(asset.providerSymbol),
     retry: false,
     staleTime: 300_000,
     throwOnError: false,
   });
 
-  const market = useBistData();
+  const liveStock = quoteResult?.status === "ready" ? quoteResult.quote : undefined;
+  const priceError = quoteError || quoteResult?.status === "unavailable";
+  const priceMismatch = quoteResult?.status === "unavailable" ? quoteResult.reason : undefined;
+  const history = historyResult?.status === "ready" ? historyResult.points : emptyHistory;
+  const historyError = historyQueryError || historyResult?.status === "unavailable";
+  const historyMismatch = historyResult?.status === "unavailable" ? historyResult.reason : undefined;
+  const market = useBistData(0, isBist);
   const liveData = market.stocks;
 
   const { data: aiData, isLoading: loadingAi, isError: analysisError, refetch: refreshAnalysis } = useQuery({
-    queryKey: ["ai-analysis", selectedSymbol],
+    queryKey: ["analysis-ai", asset.id],
     queryFn: async () => {
-      return fetchAi({ data: { symbol: selectedSymbol } });
+      if (isBist) return fetchAi({ data: { symbol: selectedSymbol } });
+      const result = await fetchCatalogAi({ data: asset.id });
+      if (result.status !== "ready") throw new Error("Analiz için yeterli veri bulunamadı.");
+      return result;
     },
-    enabled: showAiAnalysis,
+    enabled: showAiAnalysis && supportsCatalogAI(asset),
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: kronosData, isLoading: kronosLoading, error: kronosError } = useQuery({
+  const { data: kronosData, isLoading: kronosLoading, isError: kronosError } = useQuery({
     queryKey: ["kronos-analysis", selectedSymbol, kronosDays],
-    queryFn: async () => {
-      try {
-        const res = await fetchKronos({ data: { symbol: selectedSymbol, predDays: kronosDays } });
-        if (res.error) throw new Error(res.error);
-        return res.predictions;
-      } catch (e) {
-        console.warn("fetchKronos error:", e);
-        throw e;
-      }
-    },
-    enabled: showAiAnalysis,
+    queryFn: () => fetchKronos({ data: { symbol: selectedSymbol, predDays: kronosDays } }),
+    enabled: showAiAnalysis && isBist,
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
 
   const popularStocks = useMemo(() => {
     const source = liveData;
-    return source.length ? [...source].sort((a, b) => b.volume - a.volume).slice(0, 15) : stocks.slice(0, 15);
-  }, [liveData]);
+    if (!isBist) return [];
+    return source.length ? [...source].sort((a, b) => compareOptionalNumber(a.volume, b.volume, false)).slice(0, 15) : stocks.slice(0, 15);
+  }, [isBist, liveData]);
 
-  const searchResults = useMemo(() => {
-    if (!searchQuery) return [];
-    return searchShares(searchQuery).slice(0, 10);
-  }, [searchQuery]);
 
   const stock = {
-    symbol: selectedSymbol, name: liveStock?.name ?? staticStock?.name ?? selectedSymbol,
-    sector: SECTOR_MAP[selectedSymbol] || staticStock?.sector || "Diğer", price: liveStock?.price ?? 0,
-    change: liveStock?.changePercent ?? 0, volume: liveStock?.volume ?? 0,
-    high52: liveStock?.high52 ?? 0, low52: liveStock?.low52 ?? 0, pe: 0, marketCap: 0,
+    symbol: selectedSymbol, name: asset.name === selectedSymbol ? liveStock?.name ?? asset.name : asset.name,
+    sector: isBist ? SECTOR_MAP[selectedSymbol] || staticStock?.sector || "Diğer" : asset.market,
+    price: liveStock?.price ?? history.at(-1)?.close,
+    change: liveStock?.changePercent ?? 0, volume: liveStock?.volume ?? null,
+    high52: liveStock?.high52 ?? null, low52: liveStock?.low52 ?? null, pe: liveStock?.pe ?? null,
   };
 
   // Gerçek teknik hesaplamalar
   const technicals = useMemo(() => {
     if (history.length < 50) return null;
     const closes = history.map((h) => h.close).filter(Boolean) as number[];
-    const highs = history.map((h) => h.high ?? h.close * 1.01).filter(Boolean) as number[];
-    const lows = history.map((h) => h.low ?? h.close * 0.99).filter(Boolean) as number[];
-    const volumes = history.map((h) => h.volume ?? 0) as number[];
+    const highs = history.map((h) => h.high);
+    const lows = history.map((h) => h.low);
+    const volumes = history.map((h) => h.volume);
     if (closes.length < 5) return null;
 
     const rsi = calcRSI(closes);
@@ -128,14 +167,14 @@ function AnalizPage() {
     const price = closes[closes.length - 1];
     const priceChange5d = closes.length >= 5 && closes[closes.length - 5] !== 0 ? ((price - closes[closes.length - 5]) / closes[closes.length - 5]) * 100 : 0;
     const priceChange1m = closes.length >= 20 && closes[closes.length - 20] !== 0 ? ((price - closes[closes.length - 20]) / closes[closes.length - 20]) * 100 : 0;
-    const volatility = calcVolatility(closes);
+    const volatility = calcVolatility(closes, assetSessionsPerYear(asset));
     const regime = detectRegime(closes, volatility);
 
     // Sinyal hesaplama
-    const rsiSignal = rsi < 30 ? "AL" : rsi > 70 ? "SAT" : "NÖTR";
-    const macdSignal = macd.hist > 0 ? "AL" : "SAT";
+    const rsiSignal = rsi === null ? "VERİ YOK" : rsi < 30 ? "AL" : rsi > 70 ? "SAT" : "NÖTR";
+    const macdSignal = macd.hist > 0 ? "AL" : macd.hist < 0 ? "SAT" : "NÖTR";
     const bollingerSignal = price < bollinger.lower ? "AL" : price > bollinger.upper ? "SAT" : "NÖTR";
-    const trendSignal = sma20 > sma50 ? "YÜKSELEN" : "DÜŞEN";
+    const trendSignal = closes.length >= 50 ? classifyTechnicalTrend(sma20, sma50) : "VERİ YOK";
     const stochasticSignal = stochastic.k < 20 ? "AL" : stochastic.k > 80 ? "SAT" : "NÖTR";
     const adxSignal = adx > 25 ? "GÜÇLÜ TREND" : "ZAYIF";
     const cciSignal = cci < -100 ? "AL" : cci > 100 ? "SAT" : "NÖTR";
@@ -144,9 +183,10 @@ function AnalizPage() {
     const signals = [rsiSignal, macdSignal, bollingerSignal, stochasticSignal, cciSignal];
     const alCount = signals.filter((s) => s === "AL").length;
     const satCount = signals.filter((s) => s === "SAT").length;
-    const overallSignal = alCount > satCount ? "AL" : satCount > alCount ? "SAT" : "NÖTR";
+    const overallSignal = alCount > satCount ? "AL" : satCount > alCount ? "SAT" : "BEKLE";
 
     return {
+      close: price,
       rsi, macd, bollinger, sma20, sma50, ema12, ema26,
       stochastic, adx, cci, atr, obv, vwap,
       supports, resistances,
@@ -154,51 +194,51 @@ function AnalizPage() {
       rsiSignal, macdSignal, bollingerSignal, trendSignal, overallSignal,
       stochasticSignal, adxSignal, cciSignal,
     };
-  }, [history]);
+  }, [asset, history]);
 
   const color = stock.change >= 0 ? "oklch(0.72 0.19 145)" : "oklch(0.65 0.22 25)";
 
   const chartData = history.map(h => h.close);
 
-  const ranges = [
-    { k: "5d", l: "5G" },
-    { k: "1mo", l: "1A" },
-    { k: "3mo", l: "3A" },
-    { k: "6mo", l: "6A" },
-    { k: "1y", l: "1Y" },
-    { k: "2y", l: "2Y" },
-  ];
 
   return (
     <AppShell>
       <LocalDataNotice status={watch.storage} label="Takip listesi" />
       <PageHeader
-        title="Hisse Analiz"
-        subtitle={`${stock.symbol} — ${stock.name}`}
+        title={isBist ? "Hisse Analiz" : "Varlık Analizi"}
+        subtitle={`${stock.symbol} — ${stock.name} · ${asset.market}`}
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {liveStock && (
               <span className="text-xs text-muted-foreground flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-[color:var(--success)] animate-pulse" />
                 Sağlayıcı verisi
               </span>
             )}
-            <button onClick={() => watch.toggle(stock.symbol)} className="inline-flex items-center gap-2 bg-secondary border border-border rounded-lg px-3 py-2 text-sm hover:border-primary/40">
-              <Star className={`w-4 h-4 ${watch.has(stock.symbol) ? "fill-primary text-primary" : "text-muted-foreground"}`} />
-              {watch.has(stock.symbol) ? "Takipten Çıkar" : "Takibe Al"}
+            {asset.providerSymbol && <Link to="/grafik" search={{ asset: asset.id }} className="rounded-lg border border-border px-3 py-2 text-sm">Grafiği aç</Link>}
+            <button disabled={!watch.storage.ready || Boolean(watch.storage.issue)} onClick={() => watch.toggle(trackedKey)} className="inline-flex items-center gap-2 bg-secondary border border-border rounded-lg px-3 py-2 text-sm hover:border-primary/40">
+              <Star className={`w-4 h-4 ${watch.has(trackedKey) ? "fill-primary text-primary" : "text-muted-foreground"}`} />
+              {watch.has(trackedKey) ? "Takipten Çıkar" : "Takibe Al"}
             </button>
-            <button 
+            {supportsCatalogAI(asset) && <button
               onClick={() => setShowAiAnalysis(!showAiAnalysis)}
               className={`inline-flex items-center gap-2 border rounded-lg px-3 py-2 text-sm transition-colors ${showAiAnalysis ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border hover:border-primary/40 text-primary"}`}
             >
               <Brain className="w-4 h-4" />
               AI Analiz
-            </button>
+            </button>}
           </div>
         }
       />
 
-      <MarketDataStatus isLoading={loadingLive} isFetching={priceFetching} isError={priceError} hasData={!!liveStock} asOf={liveStock?.asOf} onRetry={() => refreshPrice()} />
+      {asset.providerSymbol
+        ? <MarketDataStatus isLoading={loadingLive} isFetching={priceFetching} isError={priceError} hasData={!!liveStock} asOf={liveStock?.asOf} onRetry={() => refreshPrice()} />
+        : <p role="status" className="text-sm text-muted-foreground">Bu katalog kaydına bağlı fiyat serisi yok.</p>}
+      {priceMismatch && <p role="status" className="text-sm text-muted-foreground">{assetPriceMismatchMessages[priceMismatch]}</p>}
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <a href={asset.source} target="_blank" rel="noreferrer" className="text-sm underline">Katalog kaynağı</a>
+        <CatalogSnapshotDate date={asset.date} />
+      </div>
       {/* Hızlı seçim ve Arama */}
       <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between mb-4">
         <div className="flex flex-wrap gap-2 flex-1">
@@ -208,34 +248,10 @@ function AnalizPage() {
             </Link>
           ))}
         </div>
-        <div className="relative w-full lg:w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input
-            type="text"
-            aria-label="Hisse ara"
-            placeholder="Hisse ara (Bulanık Arama)..."
-            value={searchQuery}
-            onFocus={() => setShowSearch(true)}
-            onBlur={() => setTimeout(() => setShowSearch(false), 200)}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-secondary border border-border rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-primary/60"
-          />
-          {showSearch && searchResults.length > 0 && (
-            <div className="absolute top-full mt-2 left-0 right-0 bg-card border border-border rounded-lg shadow-lg overflow-hidden z-50 max-h-64 overflow-y-auto">
-              {searchResults.map((res) => (
-                <Link
-                  key={res.symbol}
-                  to="/analiz"
-                  search={{ symbol: res.symbol }}
-                  className="flex flex-col px-4 py-2 hover:bg-secondary cursor-pointer border-b border-border last:border-0"
-                  onClick={() => { setSearchQuery(""); setShowSearch(false); }}
-                >
-                  <span className="font-semibold text-sm">{res.symbol}</span>
-                  <span className="text-xs text-muted-foreground truncate">{res.name}</span>
-                </Link>
-              ))}
-            </div>
-          )}
+        <div className="w-full lg:w-96">
+          <SharePicker label="Analiz için yatırım aracı ara" onAsset={(asset) => void navigate({
+            to: "/analiz", search: { asset: asset.id },
+          })} />
         </div>
       </div>
 
@@ -250,7 +266,7 @@ function AnalizPage() {
               
               {/* PORTFÖY ADEDİ GİRİŞİ */}
               <div className="flex items-center gap-4 bg-secondary/30 px-4 py-2 rounded-lg border border-border">
-                <label htmlFor="shareCount" className="text-sm font-semibold text-muted-foreground">Portföydeki Adet:</label>
+                <label htmlFor="shareCount" className="text-sm font-semibold text-muted-foreground">Miktar {assetPriceUnit(asset) && `(${assetPriceUnit(asset)})`}</label>
                 <div className="flex items-center gap-2">
                   <input 
                     id="shareCount"
@@ -270,28 +286,29 @@ function AnalizPage() {
               analysis={aiData?.analysis || null}
               shareCount={shareCount}
               isLoading={loadingAi}
-              kronosPredictions={kronosData || []}
+              kronosPredictions={kronosData?.predictions}
+              kronosModel={kronosData?.status === "ready" ? kronosData.model : undefined}
               kronosLoading={kronosLoading}
-              kronosError={kronosError instanceof Error ? kronosError.message : undefined}
+              kronosError={kronosError || kronosData?.status === "unavailable" ? "Sağlayıcı yanıtı kullanılamadı." : undefined}
               kronosDays={kronosDays}
-              onKronosDaysChange={setKronosDays}
+              onKronosDaysChange={isBist && kronosData?.status !== "disabled" ? setKronosDays : undefined}
             />
           </div>
         </div>
       )}
 
-      {liveStock && <div className="grid lg:grid-cols-3 gap-4">
+      {asset.providerSymbol && <div className="grid lg:grid-cols-3 gap-4">
         {/* Sol kolon — Grafik ve temel bilgiler */}
         <div className="lg:col-span-2 space-y-4">
           <div className="rounded-xl border border-border bg-card p-5">
             <div className="flex items-start justify-between mb-4">
               <div>
-                <div className="text-xs text-muted-foreground">{SECTOR_MAP[stock.symbol] || stock.sector}</div>
-                <div className="text-3xl font-bold mt-1">{stock.price.toFixed(2)} <span className="text-lg text-muted-foreground">TL</span></div>
-                <div className={`text-sm flex items-center gap-1 mt-1 ${stock.change >= 0 ? "text-[color:var(--success)]" : "text-destructive"}`}>
+                <div className="text-xs text-muted-foreground">{liveStock ? stock.sector : stock.price === undefined ? stock.sector : "Son tamamlanan kapanış"}</div>
+                <div className="text-3xl font-bold mt-1">{stock.price?.toLocaleString("tr-TR", { maximumFractionDigits: asset.kind === "doviz" ? 4 : 2 }) ?? "—"} <span className="text-lg text-muted-foreground">{priceLabel}</span></div>
+                {liveStock && <div className={`text-sm flex items-center gap-1 mt-1 ${stock.change >= 0 ? "text-[color:var(--success)]" : "text-destructive"}`}>
                   {stock.change >= 0 ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
                   {stock.change >= 0 ? "+" : ""}{stock.change.toFixed(2)}% bugün
-                </div>
+                </div>}
               </div>
               {loadingLive && <RefreshCw className="w-4 h-4 animate-spin text-muted-foreground" />}
             </div>
@@ -308,7 +325,8 @@ function AnalizPage() {
               ))}
             </div>
 
-            <MarketDataStatus isLoading={historyLoading} isError={historyError} hasData={history.length > 0} asOf={history.at(-1)?.date} onRetry={() => refreshHistory()} label="Son mum zamanı" />
+            <MarketDataStatus isLoading={historyLoading} isError={historyError} hasData={history.length > 0} asOf={history.at(-1)?.date} onRetry={() => refreshHistory()} label="Son tamamlanmış mum başlangıcı" />
+            {historyMismatch && historyMismatch !== priceMismatch && <p role="status" className="text-sm text-muted-foreground">{assetPriceMismatchMessages[historyMismatch]}</p>}
             {chartData.length > 1 && <Sparkline data={chartData} color={color} height={260} width={800} />}
 
             {history.length > 0 && (
@@ -320,10 +338,13 @@ function AnalizPage() {
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-border">
               {[
-                { l: "Hacim", v: `${(stock.volume / 1e6).toFixed(2)} Mn lot` },
-                { l: "Piyasa Değeri", v: "Veri sağlanmıyor" },
-                { l: "F/K Oranı", v: "Veri sağlanmıyor" },
-                { l: "52H Aralığı", v: `${stock.low52} - ${stock.high52}` },
+                { l: "Hacim", v: formatOptionalNumber(
+                  asset.kind === "endeks" || asset.kind === "doviz" ? null : stock.volume,
+                  (n) => `${(n / 1e6).toFixed(2)} Mn${isBist ? " lot" : ""}`,
+                ) },
+                { l: "Piyasa Değeri", v: formatOptionalNumber(liveStock?.marketCap ?? null, (n) => `${n.toLocaleString("tr-TR")} ${asset.currency ?? ""}`) },
+                { l: "F/K Oranı", v: formatOptionalNumber(stock.pe, (n) => n.toFixed(1)) },
+                { l: "52H Aralığı", v: `${stock.low52 ?? "—"} - ${stock.high52 ?? "—"}` },
               ].map((k) => (
                 <div key={k.l}><div className="text-xs text-muted-foreground">{k.l}</div><div className="text-sm font-semibold mt-1">{k.v}</div></div>
               ))}
@@ -338,23 +359,23 @@ function AnalizPage() {
                 <Activity className="w-4 h-4 text-primary" />
                 <div className="font-semibold text-sm">Teknik Göstergeler</div>
                 <div className={`ml-auto text-xs font-bold px-2 py-1 rounded ${technicals.overallSignal === "AL" ? "bg-[color:var(--success)]/20 text-[color:var(--success)]" : technicals.overallSignal === "SAT" ? "bg-destructive/20 text-destructive" : "bg-muted text-muted-foreground"}`}>
-                  GENEL: {technicals.overallSignal}
+                  {asset.kind === "endeks" ? "TEKNİK GÖRÜNÜM" : "GENEL"}: {technicals.overallSignal}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {[
-                  { name: "RSI (14)", value: technicals.rsi.toFixed(1), signal: technicals.rsiSignal },
+                  { name: "RSI (14)", value: technicals.rsi?.toFixed(1) ?? "—", signal: technicals.rsiSignal },
                   { name: "MACD", value: technicals.macd.hist > 0 ? `+${technicals.macd.hist.toFixed(2)}` : technicals.macd.hist.toFixed(2), signal: technicals.macdSignal },
-                  { name: "Bollinger", value: stock.price < technicals.bollinger.lower ? "Alt Bant" : stock.price > technicals.bollinger.upper ? "Üst Bant" : "Orta", signal: technicals.bollingerSignal },
-                  { name: "Trend (SMA)", value: technicals.trendSignal, signal: technicals.sma20 > technicals.sma50 ? "AL" : "SAT" },
-                  { name: "SMA 20", value: `${technicals.sma20.toFixed(2)} TL`, signal: stock.price > technicals.sma20 ? "Üzerinde" : "Altında" },
-                  { name: "SMA 50", value: `${technicals.sma50.toFixed(2)} TL`, signal: stock.price > technicals.sma50 ? "Üzerinde" : "Altında" },
+                  { name: "Bollinger", value: technicals.close < technicals.bollinger.lower ? "Alt Bant" : technicals.close > technicals.bollinger.upper ? "Üst Bant" : "Orta", signal: technicals.bollingerSignal },
+                  { name: "Trend (SMA)", value: technicals.trendSignal, signal: technicals.trendSignal === "YÜKSELEN" ? "AL" : technicals.trendSignal === "DÜŞEN" ? "SAT" : "NÖTR" },
+                  { name: "SMA 20", value: `${technicals.sma20.toFixed(2)} ${priceLabel}`, signal: technicals.close > technicals.sma20 ? "Üzerinde" : "Altında" },
+                  { name: "SMA 50", value: `${technicals.sma50.toFixed(2)} ${priceLabel}`, signal: technicals.close > technicals.sma50 ? "Üzerinde" : "Altında" },
                   { name: "Stochastic %K", value: technicals.stochastic.k.toFixed(1), signal: technicals.stochasticSignal },
                   { name: "ADX", value: technicals.adx.toFixed(1), signal: technicals.adxSignal },
                   { name: "CCI", value: technicals.cci.toFixed(0), signal: technicals.cciSignal },
                   { name: "Yıllık volatilite", value: `${technicals.volatility.toFixed(1)}%`, signal: technicals.volatility > 40 ? "YÜKSEK" : technicals.volatility < 20 ? "DÜŞÜK" : "NORMAL" },
                   { name: "Değişim (5G)", value: `${technicals.priceChange5d >= 0 ? "+" : ""}${technicals.priceChange5d.toFixed(2)}%`, signal: technicals.priceChange5d > 0 ? "POZİTİF" : "NEGATİF" },
-                  { name: "ATR", value: `${technicals.atr.toFixed(2)} TL`, signal: technicals.atr > stock.price * 0.03 ? "YÜKSEK" : "NORMAL" },
+                  { name: "ATR", value: `${technicals.atr.toFixed(2)} ${priceLabel}`, signal: technicals.atr > technicals.close * 0.03 ? "YÜKSEK" : "NORMAL" },
                 ].map((g) => (
                   <div key={g.name} className="flex items-center justify-between p-2.5 rounded-lg bg-secondary/40">
                     <span className="text-xs text-muted-foreground">{g.name}</span>
@@ -399,7 +420,7 @@ function AnalizPage() {
                     {technicals.resistances.slice(0, 3).map((r, i) => (
                       <div key={i} className="flex items-center justify-between p-2 rounded bg-destructive/10 text-xs">
                         <span className="text-destructive font-medium">R{i + 1}</span>
-                        <span className="font-semibold">{r.toFixed(2)} TL</span>
+                        <span className="font-semibold">{r.toFixed(2)} {priceLabel}</span>
                       </div>
                     ))}
                   </div>
@@ -410,7 +431,7 @@ function AnalizPage() {
                     {technicals.supports.slice(0, 3).map((s, i) => (
                       <div key={i} className="flex items-center justify-between p-2 rounded bg-[color:var(--success)]/10 text-xs">
                         <span className="text-[color:var(--success)] font-medium">S{i + 1}</span>
-                        <span className="font-semibold">{s.toFixed(2)} TL</span>
+                        <span className="font-semibold">{s.toFixed(2)} {priceLabel}</span>
                       </div>
                     ))}
                   </div>
@@ -429,13 +450,13 @@ function AnalizPage() {
             </div>
             <div className="space-y-2">
               {[
-                { l: "Günün Açılışı", v: history.length > 0 && history.at(-1)?.open != null ? `${history.at(-1)!.open.toFixed(2)} TL` : "-" },
-                { l: "Gün İçi En Yüksek", v: history.length > 0 ? `${history.at(-1)!.high.toFixed(2)} TL` : "-" },
-                { l: "Gün İçi En Düşük", v: history.length > 0 ? `${history.at(-1)!.low.toFixed(2)} TL` : "-" },
-                { l: "52 Hafta Yüksek", v: `${stock.high52} TL` },
-                { l: "52 Hafta Düşük", v: `${stock.low52} TL` },
-                { l: "52H Orta Nokta", v: `${((stock.high52 + stock.low52) / 2).toFixed(2)} TL` },
-                { l: "Fiyat / 52H Yüksek", v: stock.high52 > 0 ? `${((stock.price / stock.high52) * 100).toFixed(1)}%` : "—" },
+                { l: "Son Mum Açılışı", v: formatOptionalNumber(history.at(-1)?.open ?? null, (n) => `${n.toFixed(2)} ${priceLabel}`) },
+                { l: "Gün İçi En Yüksek", v: formatOptionalNumber(liveStock?.high ?? null, (n) => `${n.toFixed(2)} ${priceLabel}`) },
+                { l: "Gün İçi En Düşük", v: formatOptionalNumber(liveStock?.low ?? null, (n) => `${n.toFixed(2)} ${priceLabel}`) },
+                { l: "52 Hafta Yüksek", v: formatOptionalNumber(stock.high52, (n) => `${n} ${priceLabel}`) },
+                { l: "52 Hafta Düşük", v: formatOptionalNumber(stock.low52, (n) => `${n} ${priceLabel}`) },
+                { l: "52H Orta Nokta", v: stock.high52 === null || stock.low52 === null ? "—" : `${((stock.high52 + stock.low52) / 2).toFixed(2)} ${priceLabel}` },
+                { l: "Fiyat / 52H Yüksek", v: stock.price !== undefined && stock.high52 !== null && stock.high52 > 0 ? `${((stock.price / stock.high52) * 100).toFixed(1)}%` : "—" },
               ].map((item) => (
                 <div key={item.l} className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">{item.l}</span>
@@ -446,7 +467,7 @@ function AnalizPage() {
           </div>
 
           {/* Sektör bilgisi */}
-          <div className="rounded-xl border border-border bg-card p-5">
+          {isBist && <div className="rounded-xl border border-border bg-card p-5">
             <div className="flex items-center gap-2 mb-3">
               <Zap className="w-4 h-4 text-primary" />
               <div className="font-semibold text-sm">Sektör Analizi</div>
@@ -454,8 +475,8 @@ function AnalizPage() {
             <div className="space-y-2">
               {[
                 { l: "Sektör", v: SECTOR_MAP[stock.symbol] || stock.sector },
-                { l: "F/K Oranı", v: stock.pe > 0 ? `${stock.pe.toFixed(1)}` : "-" },
-                { l: "Değerlendirme", v: stock.pe > 0 && stock.pe < 10 ? "Değerli" : stock.pe >= 10 && stock.pe < 20 ? "Normal" : stock.pe >= 20 ? "Pahalı" : "-" },
+                { l: "F/K Oranı", v: formatOptionalNumber(stock.pe, (n) => n.toFixed(1)) },
+                { l: "Değerlendirme", v: stock.pe === null ? "—" : stock.pe > 0 && stock.pe < 10 ? "Değerli" : stock.pe >= 10 && stock.pe < 20 ? "Normal" : stock.pe >= 20 ? "Pahalı" : "-" },
               ].map((item) => (
                 <div key={item.l} className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">{item.l}</span>
@@ -463,7 +484,7 @@ function AnalizPage() {
                 </div>
               ))}
             </div>
-          </div>
+          </div>}
 
           {/* Uyarı */}
           <div className="rounded-xl border border-primary/30 p-5" style={{ background: "linear-gradient(135deg, oklch(0.22 0.05 82 / 0.3), oklch(0.18 0.01 260))" }}>

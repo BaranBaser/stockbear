@@ -204,6 +204,7 @@ describe("persistent alarm event claims", () => {
     expect(alarmEvent(alarm, quote(), now)?.quoteAsOf).toBe(
       "2026-11-13T10:00:00Z",
     );
+    expect(alarmEvent({ ...alarm, createdAt: "2026-11-13T10:00:01Z" }, quote(), now)).toBeNull();
     for (const q of [
       undefined,
       quote("USD"),

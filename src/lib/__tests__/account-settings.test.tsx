@@ -43,6 +43,9 @@ const state = {
   loading: false,
   recovery: false,
   error: null,
+  guestFallback: false,
+  continueAsGuest: vi.fn(),
+  retrySession: vi.fn(),
   finishRecovery: vi.fn(),
 };
 beforeEach(() => vi.clearAllMocks());

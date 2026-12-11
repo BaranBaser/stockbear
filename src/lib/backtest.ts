@@ -21,17 +21,11 @@ export type BacktestPoint = {
   tradeReturn: number;
 };
 
-const predict: Predictor = async (past, horizon, symbol) => {
-  const result = await runAIEngine(past, symbol, past.length);
-  const forecast = result.predictions.find((p) => p.horizonDays === horizon);
-  if (!forecast) throw new Error("Tahmin ufku bulunamadı.");
-  return forecast.expectedPrice;
-};
-
 export async function runWalkForwardBacktest(
   history: Candle[],
   symbol: string,
-  predictor: Predictor = predict,
+  predictor?: Predictor,
+  options?: { currency: string; sessionsPerYear: 252 | 365 },
 ) {
   validateAnalysisCandles(history);
   const horizon = 5;
@@ -57,7 +51,15 @@ export async function runWalkForwardBacktest(
   let error = 0;
   for (let i = start; i + horizon < history.length; i += horizon) {
     const past = history.slice(0, i + 1);
-    const predicted = await predictor(past, horizon, symbol);
+    let predicted: number;
+    if (predictor) {
+      predicted = await predictor(past, horizon, symbol);
+    } else {
+      const result = await runAIEngine(past, symbol, past.length, options?.currency, options?.sessionsPerYear);
+      const forecast = result.predictions.find((p) => p.horizonDays === horizon);
+      if (!forecast) throw new Error("Tahmin ufku bulunamadı.");
+      predicted = forecast.expectedPrice;
+    }
     if (!Number.isFinite(predicted) || predicted <= 0)
       throw new Error("Geçersiz backtest tahmini.");
     const currentPrice = history[i].close;

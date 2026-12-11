@@ -2,10 +2,11 @@ import { normalizeBistSymbol } from "@/lib/instruments";
 import { canValueTryPortfolio } from "@/lib/portfolio-policy";
 import { LocalDataNotice } from "@/components/LocalDataNotice";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
-import type { MarketQuote } from "@/lib/market-feed";
+import type { HistoryPoint, MarketQuote } from "@/lib/market-feed";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
-import { usePortfolio } from "@/lib/storage";
+import { SharePicker } from "@/components/SharePicker";
+import { useAccountDataScope, usePortfolio } from "@/lib/storage";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchSingleStock, fetchStockHistory } from "@/lib/ai.functions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,7 +21,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { calcVolatility } from "@/lib/ml.engine";
+import { annualizedPortfolioVolatility } from "@/lib/quant/portfolio-risk";
 
 export const Route = createFileRoute("/portfoy")({
   head: () => ({
@@ -53,6 +54,7 @@ const PIE_COLORS = [
 const EMPTY_PRICES: Record<string, MarketQuote> = {};
 
 function PortfoyPage() {
+  const scope = useAccountDataScope();
   const { items, add, remove, storage } = usePortfolio();
   const [formError, setFormError] = useState("");
   const [adding, setAdding] = useState(false);
@@ -60,7 +62,7 @@ function PortfoyPage() {
   const fetchSingle = useServerFn(fetchSingleStock);
 
   const priceClient = useQueryClient();
-  const priceKey = ["portfolio-prices", items.map((i) => i.symbol).join(",")];
+  const priceKey = ["account-data", scope, "portfolio-prices", items.map((i) => i.symbol).join(",")];
   type Prices = {
     quotes: Record<string, MarketQuote>;
     unavailableSymbols: string[];
@@ -101,16 +103,15 @@ function PortfoyPage() {
 
   const fetchHistory = useServerFn(fetchStockHistory);
   const { data: histories = {} } = useQuery({
-    queryKey: ["portfolio-histories", items.map((i) => i.symbol).join(",")],
+    queryKey: ["account-data", scope, "portfolio-histories", items.map((i) => i.symbol).join(",")],
     queryFn: async () => {
-      const result: Record<string, number[]> = {};
+      const result: Record<string, HistoryPoint[]> = {};
       for (const item of items) {
         try {
           const h = await fetchHistory({
             data: { symbol: item.symbol, range: "3mo" },
           });
-          if (h && h.length > 0)
-            result[item.symbol] = h.map((d: { close: number }) => d.close);
+          if (h && h.length > 0) result[item.symbol] = h;
         } catch (e) {
           console.warn("History fetch error:", item.symbol, e);
         }
@@ -118,6 +119,7 @@ function PortfoyPage() {
       return result;
     },
     staleTime: 300_000,
+    enabled: scope !== null && items.length > 0,
     throwOnError: false,
   });
 
@@ -171,29 +173,16 @@ function PortfoyPage() {
   }, [rows]);
 
   const riskMetrics = useMemo(() => {
-    if (
-      rows.length === 0 ||
-      rows.some(
-        (row) => !histories[row.symbol] || histories[row.symbol].length < 50,
-      )
-    )
-      return null;
-    const totalValue = rows.reduce((s, r) => s + r.value, 0);
-    const weights = rows.map((r) => r.value / totalValue);
-    const volatilities = rows.map((r) => {
-      const closes = histories[r.symbol];
-      return calcVolatility(closes);
-    });
-    const portfolioVolatility = weights.reduce(
-      (s, w, i) => s + w * volatilities[i],
-      0,
-    );
+    if (!allPricesAvailable || rows.length === 0) return null;
+    const portfolioVolatility = annualizedPortfolioVolatility(rows.map((row) => ({
+      value: row.value, history: histories[row.symbol] ?? [],
+    })));
     const maxPos = rows.reduce(
       (max, r) => (r.value > max.value ? r : max),
       rows[0],
     );
     return { portfolioVolatility, maxPos };
-  }, [rows, histories]);
+  }, [rows, histories, allPricesAvailable]);
 
   const exportCsv = () => {
     if (!allPricesAvailable) return;
@@ -253,7 +242,7 @@ function PortfoyPage() {
 
   return (
     <AppShell>
-      <LocalDataNotice status={storage} label="Portföy" />
+      <LocalDataNotice status={storage} label="Portföy" showLocation />
       <PageHeader
         title="Portföyüm"
         subtitle="Pozisyonlarınızı takip edin, kâr/zarar analizi yapın."
@@ -345,6 +334,7 @@ function PortfoyPage() {
           <label htmlFor="pfSymbol" className="text-xs text-muted-foreground">
             Hisse (Örn: THYAO)
           </label>
+          <SharePicker label="Portföy için hisse ara" onSelect={(symbol) => setForm((current) => ({ ...current, symbol }))} />
           <input
             id="pfSymbol"
             value={form.symbol}
@@ -535,10 +525,12 @@ function PortfoyPage() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="rounded-lg border border-border bg-secondary/40 p-4">
                   <div className="text-xs text-muted-foreground">
-                    Ağırlıklı yıllık volatilite (yaklaşık)
+                    Yıllık portföy volatilitesi
                   </div>
                   <div className="text-xl font-bold mt-1">
-                    %{riskMetrics.portfolioVolatility.toFixed(2)}
+                    {riskMetrics.portfolioVolatility === null
+                      ? "Hesaplanamıyor"
+                      : "%" + riskMetrics.portfolioVolatility.toFixed(2)}
                   </div>
                 </div>
                 <div className="rounded-lg border border-border bg-secondary/40 p-4">

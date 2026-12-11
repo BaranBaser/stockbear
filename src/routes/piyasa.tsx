@@ -1,6 +1,9 @@
-import { catalogDate, catalogNotice, searchShares } from "@/lib/catalog";
+import { compareOptionalNumber, formatOptionalNumber } from "@/lib/optional-financial-value";
+import { catalogDate, catalogNotice, searchShares, shares } from "@/lib/catalog";
+import { AssetSearchResults } from "@/components/AssetSearch";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
+import { rankMarketQuotes, type MarketRanking } from "@/lib/market-rankings";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { TrendingUp, TrendingDown, RefreshCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter, AlertCircle } from "lucide-react";
@@ -9,6 +12,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useMemo, useState } from "react";
 
 export const Route = createFileRoute("/piyasa")({
+  validateSearch: (search: Record<string, unknown>): { asset?: string } => ({
+    asset: typeof search.asset === "string" && search.asset.length <= 160 ? search.asset : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Piyasa Verileri - stockbear" },
@@ -21,7 +27,8 @@ export const Route = createFileRoute("/piyasa")({
 type SortKey = "symbol" | "sector" | "price" | "changePercent" | "volume" | "high52" | "low52";
 
 function PiyasaPage() {
-  const [tab, setTab] = useState<"all" | "gainers" | "losers" | "volume">("all");
+  const { asset } = Route.useSearch();
+  const [tab, setTab] = useState<"all" | MarketRanking>("all");
   const [search, setSearch] = useState("");
   const [sectorFilter, setSectorFilter] = useState("Tümü");
   const [sortKey, setSortKey] = useState<SortKey | null>("symbol");
@@ -32,14 +39,16 @@ function PiyasaPage() {
   const liveData = market.stocks;
   const { isLoading, refetch, isFetching, isError } = market;
 
-  const displayData = liveData.map(d => ({ ...d, pe: 0, marketCap: 0 }));
+  const displayData = liveData;
+  const latest = market.latestStocks;
+  const latestSymbols = useMemo(() => new Set(latest.map(({ symbol }) => symbol)), [latest]);
 
-  const catalogMatches = search.trim() ? searchShares(search) : [];
+  const catalogMatches = useMemo(() => search.trim() ? searchShares(search) : [], [search]);
   const missingQuotes = catalogMatches.filter(({ symbol }) => !liveData.some((quote) => quote.symbol === symbol));
   const sectors = ["Tümü", ...Array.from(new Set(displayData.map((s) => s.sector)))];
 
   const filtered = useMemo(() => {
-    let arr = [...displayData];
+    let arr = tab === "all" ? [...displayData] : rankMarketQuotes(latest, tab);
 
     // Arama filtresi
     if (search) {
@@ -52,15 +61,10 @@ function PiyasaPage() {
       arr = arr.filter((s) => s.sector === sectorFilter);
     }
 
-    // Tab filtresi
-    if (tab === "gainers") arr = arr.filter((s) => s.changePercent > 0);
-    if (tab === "losers") arr = arr.filter((s) => s.changePercent < 0);
-    if (tab === "volume") arr = [...arr].sort((a, b) => b.volume - a.volume);
-
     // Sıralama
     if (sortKey) {
       arr.sort((a, b) => {
-        let av: number | string, bv: number | string;
+        let av: number | string | null, bv: number | string | null;
         switch (sortKey) {
           case "symbol": av = a.symbol; bv = b.symbol; return sortAsc ? av.localeCompare(bv as string) : (bv as string).localeCompare(av as string);
           case "sector": av = a.sector; bv = b.sector; return sortAsc ? av.localeCompare(bv as string) : (bv as string).localeCompare(av as string);
@@ -71,12 +75,12 @@ function PiyasaPage() {
           case "low52": av = a.low52; bv = b.low52; break;
           default: return 0;
         }
-        return sortAsc ? (av as number) - (bv as number) : (bv as number) - (av as number);
+        return compareOptionalNumber(av as number | null, bv as number | null, sortAsc);
       });
     }
 
     return arr;
-  }, [tab, search, sectorFilter, sortKey, sortAsc, displayData, catalogMatches]);
+  }, [tab, search, sectorFilter, sortKey, sortAsc, displayData, latest, catalogMatches]);
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -93,16 +97,18 @@ function PiyasaPage() {
     return sortAsc ? <ArrowUp className="w-3 h-3 text-primary" /> : <ArrowDown className="w-3 h-3 text-primary" />;
   };
 
-  const gainers = displayData.filter((s) => s.changePercent > 0).length;
-  const losers = displayData.filter((s) => s.changePercent < 0).length;
-  const totalVol = displayData.reduce((a, b) => a + b.volume, 0);
-  const avgChange = displayData.length > 0 ? displayData.reduce((a, b) => a + b.changePercent, 0) / displayData.length : 0;
+  const latestDate = latest[0]?.asOf;
+  const gainers = latest.filter((s) => s.changePercent > 0).length;
+  const losers = latest.filter((s) => s.changePercent < 0).length;
+  const knownVolumes = latest.flatMap((entry) => entry.volume === null ? [] : [entry.volume]);
+  const totalVol = knownVolumes.length ? knownVolumes.reduce((a, b) => a + b, 0) : null;
+  const avgChange = latest.length ? latest.reduce((a, b) => a + b.changePercent, 0) / latest.length : null;
 
   return (
     <AppShell>
       <PageHeader
         title="Piyasa Özeti"
-        subtitle={`${displayData.length} hisse — sağlayıcı fiyatları, sektör analizi ve detaylı tablo.`}
+        subtitle="BIST fiyatları, işlem adetleri ve çoklu varlık kataloğu."
         action={
           <button onClick={() => refetch()} disabled={isFetching} className="bg-secondary border border-border rounded-lg px-4 py-2 text-sm inline-flex items-center gap-2 hover:border-primary/40 disabled:opacity-50">
             <RefreshCw className={`w-4 h-4 ${isFetching ? "animate-spin" : ""}`} />
@@ -112,14 +118,17 @@ function PiyasaPage() {
       />
 
       <MarketDataStatus {...market} hasData={liveData.length > 0} onRetry={() => refetch()} label="En eski fiyat zamanı" />
+      <p className="text-xs text-muted-foreground">
+        {latestDate ? <>Özet veri tarihi: <time dateTime={latestDate}>{new Date(latestDate).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</time> (İstanbul)</> : "Özet için fiyat verisi yok."}
+      </p>
       {/* Özet kartları */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
-          { label: "Toplam Hisse", value: displayData.length.toString(), sub: "BIST" },
-          { label: "Yükselen", value: gainers.toString(), sub: "adet", up: true },
-          { label: "Düşen", value: losers.toString(), sub: "adet", up: false },
-          { label: "Toplam Hacim", value: `${(totalVol / 1e9).toFixed(1)} Mlr lot`, sub: "günlük" },
-          { label: "Ort. Değişim", value: `${avgChange >= 0 ? "+" : ""}${avgChange.toFixed(2)}%`, sub: "ortalama", up: avgChange >= 0 },
+          { label: "BIST Katalog Kaydı", value: shares.length.toString(), sub: `${latest.length} kayıt özet kapsamındadır` },
+          { label: "Yükselen", value: latestDate ? gainers.toString() : "—", sub: "adet", up: latestDate ? true : undefined },
+          { label: "Düşen", value: latestDate ? losers.toString() : "—", sub: "adet", up: latestDate ? false : undefined },
+          { label: "Toplam İşlem Adedi", value: formatOptionalNumber(totalVol, (n) => `${(n / 1e9).toFixed(1)} Mlr lot`), sub: `${knownVolumes.length}/${latest.length} hacim kaydı` },
+          { label: "Ort. Değişim", value: formatOptionalNumber(avgChange, (n) => `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`), sub: "ortalama", up: avgChange === null ? undefined : avgChange >= 0 },
         ].map((k) => (
           <div key={k.label} className="relative overflow-hidden rounded-xl border border-border bg-card p-4">
             <div className="relative z-10">
@@ -137,10 +146,11 @@ function PiyasaPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
             type="text"
-            placeholder="Hisse ara... (THY, ASELS, Garanti)"
+            placeholder="Yatırım aracı ara (TSKB, AAPL, gümüş)"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Hisse ara"
+            aria-label="Piyasa kataloğunda ara"
+            maxLength={120}
             className="w-full bg-secondary border border-border rounded-lg pl-10 pr-4 py-2.5 text-sm focus:border-primary/60 focus:outline-none"
           />
         </div>
@@ -158,13 +168,17 @@ function PiyasaPage() {
               <div className="grid grid-cols-1 gap-1">
                 {[
                   { k: "all", l: `Tümü (${displayData.length})` },
-                  { k: "gainers", l: `Yükselen (${gainers})` },
-                  { k: "losers", l: `Düşen (${losers})` },
+                  { k: "gainers", l: "Yükselen" },
+                  { k: "losers", l: "Düşen" },
                   { k: "volume", l: "En Yüksek Hacim" },
                 ].map((t) => (
                   <button
                     key={t.k}
-                    onClick={() => setTab(t.k as typeof tab)}
+                    onClick={() => {
+                      setTab(t.k as typeof tab);
+                      setSortKey(t.k === "all" ? "symbol" : null);
+                      setSortAsc(true);
+                    }}
                     className={`px-3 py-2 rounded-lg text-sm text-left transition-colors ${tab === t.k ? "bg-primary text-primary-foreground font-medium" : "hover:bg-secondary text-muted-foreground"}`}
                   >
                     {t.l}
@@ -199,6 +213,7 @@ function PiyasaPage() {
           ))}
         </ul>
       )}
+      <AssetSearchResults query={search} selected={asset} />
       {/* Tablo */}
       {isLoading && (
         <div className="rounded-xl border border-border bg-card p-8 text-center">
@@ -250,8 +265,15 @@ function PiyasaPage() {
               {filtered.map((s) => (
                 <tr key={s.symbol} className="border-b border-border hover:bg-secondary/40 transition-colors">
                   <td className="p-3">
-                    <Link to="/analiz" search={{ symbol: s.symbol }} className="font-semibold hover:text-primary">{s.symbol}</Link>
-                    <div className="text-xs text-muted-foreground truncate max-w-[120px]">{s.name}</div><div className="text-[10px] text-muted-foreground">{new Date(s.asOf).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}{market.unavailableSymbols.includes(s.symbol) ? " · Yenilenemedi" : ""}</div>
+                    <Link to="/analiz" search={{ symbol: s.symbol }} className="inline-block font-semibold hover:text-primary">
+                      {s.symbol}
+                      <span className="block max-w-[120px] truncate text-xs font-normal text-muted-foreground">{s.name}</span>
+                    </Link>
+                    <div className="text-[10px] text-muted-foreground">
+                      {new Date(s.asOf).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}
+                      {isError || market.unavailableSymbols.includes(s.symbol) ? " · Yenilenemedi" : ""}
+                      {latestDate && !latestSymbols.has(s.symbol) && !market.unavailableSymbols.includes(s.symbol) ? " · Önceki veri günü" : ""}
+                    </div>
                   </td>
                   <td className="text-muted-foreground text-xs">{s.sector}</td>
                   <td className="text-right font-medium">{typeof s.price === "number" ? s.price.toFixed(2) : s.price} TL</td>
@@ -261,9 +283,9 @@ function PiyasaPage() {
                       {s.changePercent >= 0 ? "+" : ""}{typeof s.changePercent === "number" ? s.changePercent.toFixed(2) : s.changePercent}%
                     </span>
                   </td>
-                  <td className="text-right text-muted-foreground text-xs">{(s.volume / 1e6).toFixed(0)} Mn</td>
-                  <td className="text-right text-muted-foreground text-xs">{s.low52 || "—"}</td>
-                  <td className="text-right text-muted-foreground text-xs">{s.high52 || "—"}</td>
+                  <td className="text-right text-muted-foreground text-xs">{formatOptionalNumber(s.volume, (n) => `${(n / 1e6).toFixed(0)} Mn`)}</td>
+                  <td className="text-right text-muted-foreground text-xs">{s.low52 ?? "—"}</td>
+                  <td className="text-right text-muted-foreground text-xs">{s.high52 ?? "—"}</td>
                   <td className="text-right pr-3">
                     <div className="w-20 inline-block">
                       <Link to="/grafik" search={{ symbol: s.symbol }} className="text-xs text-primary underline">Grafiği aç</Link>
@@ -272,7 +294,7 @@ function PiyasaPage() {
                 </tr>
               ))}
               {filtered.length === 0 && !isLoading && (
-                <tr><td colSpan={8} className="p-8 text-center text-muted-foreground text-sm">{isError ? "Piyasa verisi alınamadı." : "Aramanızla eşleşen hisse bulunamadı."}</td></tr>
+                <tr><td colSpan={8} className="p-8 text-center text-muted-foreground text-sm">{isError ? "Piyasa verisi alınamadı." : tab === "all" ? "Aramanızla eşleşen hisse bulunamadı." : "Bu görünüm için son veri gününde eşleşen hisse yok."}</td></tr>
               )}
             </tbody>
           </table>

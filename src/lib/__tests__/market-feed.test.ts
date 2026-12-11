@@ -4,11 +4,14 @@ import {
   parseQuote,
   parseHistory,
   collectQuotes,
+  latestQuoteDay,
   retainPreviousQuotes,
   stockInput,
   historyInput,
   batchInput,
 } from "../market-feed";
+import { compareOptionalNumber } from "../optional-financial-value";
+import { rankMarketQuotes } from "../market-rankings";
 
 const chart = (symbol = "THYAO.IS") => ({
   meta: {
@@ -35,6 +38,36 @@ const chart = (symbol = "THYAO.IS") => ({
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+it("keeps the latest Istanbul quote day and excludes failed refreshes", () => {
+  const quotes = [
+    { symbol: "OLD", asOf: "2026-12-06T20:59:00Z" },
+    { symbol: "FIRST", asOf: "2026-12-06T21:00:00Z" },
+    { symbol: "LAST", asOf: "2026-12-07T15:00:00Z" },
+    { symbol: "RETAINED", asOf: "2026-12-07T16:00:00Z" },
+  ];
+  expect(latestQuoteDay(quotes, ["RETAINED"])).toEqual(quotes.slice(1, 3));
+  expect(latestQuoteDay(quotes, quotes.map(({ symbol }) => symbol))).toEqual([]);
+});
+
+it("ranks the common quote day with directional movers and known volumes only", () => {
+  const quotes = [
+    { symbol: "DOWN", changePercent: -3, volume: 0 },
+    { symbol: "FLAT", changePercent: 0, volume: 20 },
+    { symbol: "UP", changePercent: 4, volume: null },
+    { symbol: "NEXT", changePercent: 2, volume: 5 },
+    { symbol: "OLD", changePercent: 98, volume: 500 },
+    { symbol: "RETAINED", changePercent: -99, volume: 900 },
+  ].map((quote) => ({
+    ...quote,
+    asOf: quote.symbol === "OLD" ? "2026-12-04T15:00:00Z" : "2026-12-07T15:00:00Z",
+  }));
+  const latest = latestQuoteDay(quotes, ["RETAINED"]);
+  expect(rankMarketQuotes(latest, "gainers").map(({ symbol }) => symbol)).toEqual(["UP", "NEXT"]);
+  expect(rankMarketQuotes(latest, "losers").map(({ symbol }) => symbol)).toEqual(["DOWN"]);
+  expect(rankMarketQuotes(latest, "volume").map(({ symbol }) => symbol)).toEqual(["FLAT", "NEXT", "DOWN"]);
+  expect(rankMarketQuotes(latest.filter(({ symbol }) => symbol === "DOWN"), "gainers")).toEqual([]);
 });
 
 describe("market feed", () => {
@@ -86,6 +119,24 @@ describe("market feed", () => {
     expect(quote.volume).toBe(0);
     expect(quote.asOf).toBe(new Date(1780000000 * 1000).toISOString());
     expect(quote.source).toBe("Yahoo Finance");
+  });
+
+  it("distinguishes missing quote and candle volume from a reported zero", () => {
+    const missing = chart();
+    const quote = parseQuote({ ...missing, meta: { ...missing.meta, regularMarketVolume: null } });
+    expect(quote.volume).toBeNull();
+    expect(quote.high52).toBeNull();
+    expect(quote.low52).toBeNull();
+    expect(quote.marketCap).toBeNull();
+    expect(quote.pe).toBeNull();
+    const candle = missing.indicators.quote[0];
+    expect(parseHistory({ ...missing, indicators: { quote: [{ ...candle, volume: [0, null] }] } })
+      .map(({ volume }) => volume)).toEqual([0, null]);
+  });
+
+  it("sorts reported zero ahead of missing volume in either direction", () => {
+    expect([null, 9, 0].sort((a, b) => compareOptionalNumber(a, b, true))).toEqual([0, 9, null]);
+    expect([null, 9, 0].sort((a, b) => compareOptionalNumber(a, b, false))).toEqual([9, 0, null]);
   });
 
   it("rejects mismatched symbols, invalid prices and missing timestamps", () => {

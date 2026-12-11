@@ -5,7 +5,7 @@ import { z } from "zod";
 import {
   createYahooClient,
   parseQuote,
-  parseHistory,
+  parseCompletedHistory,
   collectQuotes,
   stockInput,
   historyInput,
@@ -28,8 +28,8 @@ type IndexData = {
   change: number;
   changePercent: number;
   prevClose: number;
-  high: number;
-  low: number;
+  high: number | null;
+  low: number | null;
 };
 
 const INDEX_SYMBOLS: { name: string; symbol: string }[] = [
@@ -65,7 +65,7 @@ export const fetchIndexes = createServerFn({ method: "GET" })
           prevClose: meta.prevClose,
           high: meta.high,
           low: meta.low,
-        } as IndexData;
+        } satisfies IndexData;
       }),
     );
     const indexes = results
@@ -87,7 +87,7 @@ import { BIST_SYMBOLS, GLOBAL_SYMBOLS } from "./instruments";
 export { BIST_SYMBOLS, GLOBAL_SYMBOLS } from "./instruments";
 
 function formatYfSymbol(sym: string): string {
-  if (GLOBAL_SYMBOLS.includes(sym)) return sym;
+  if (GLOBAL_SYMBOLS.includes(sym) || INDEX_SYMBOLS.some(({ symbol }) => symbol === sym)) return sym;
   return sym.includes(".") ? sym : `${sym}.IS`;
 }
 
@@ -115,12 +115,12 @@ export const fetchSingleStock = createServerFn({ method: "GET" })
 export const fetchStockHistory = createServerFn({ method: "GET" })
   .validator((input: unknown) => historyInput.parse(input ?? {}))
   .handler(async ({ data }) => {
-    const index = INDEX_SYMBOLS.find(({ symbol }) => symbol === data.symbol);
-    return parseHistory(await yfFetch(index?.symbol ?? formatYfSymbol(data.symbol), data.range));
+    const symbol = formatYfSymbol(data.symbol);
+    return parseCompletedHistory(await yfFetch(symbol, data.range), symbol);
   });
 
 import { loadNews, loadCalendar } from "./content-feed";
-import { createResourceLoader, fetchJson } from "./http";
+import { createResourceLoader } from "./http";
 import { scanPage } from "./technical-scan";
 const newsLoader = createResourceLoader(async (key: string) => {
   const feed = await loadNews(key);
@@ -153,8 +153,9 @@ export const fetchSingleAiAnalysis = createServerFn({ method: "GET" })
       .parse(input ?? {}),
   )
   .handler(async ({ data }) => {
-    const chart = await yfFetch(formatYfSymbol(data.symbol), "5y");
-    const history = parseHistory(chart);
+    const providerSymbol = formatYfSymbol(data.symbol);
+    const chart = await yfFetch(providerSymbol, "5y");
+    const history = parseCompletedHistory(chart, providerSymbol);
     const analysis = await runAIEngine(
       history,
       data.symbol,
@@ -182,7 +183,7 @@ const scanLoader = createResourceLoader(async (key: string) => {
     universe,
     async (fullSymbol) => {
       const chart = await yfFetch(fullSymbol, "3mo");
-      const history = parseHistory(chart);
+      const history = parseCompletedHistory(chart, fullSymbol);
       if (history.length < 50) throw new Error("Yeterli geçmiş yok.");
       const symbol = fullSymbol.replace(/\.IS$/, "");
       const analysis = runSimpleTechnicalEngine(history, symbol);
@@ -206,70 +207,22 @@ const kronosInput = stockInput.extend({
 const kronosLoader = createResourceLoader(
   async (key: string) => {
     const data = kronosInput.parse(JSON.parse(key));
-    try {
-      const yfSym = formatYfSymbol(data.symbol);
-      const KRONOS_API =
-        "https://demolifted-kronos-market-forecast.hf.space/api/predict";
-
-      const json = (await fetchJson(
-        KRONOS_API,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            provider: "yahoo",
-            symbol: yfSym,
-            interval: "1d",
-            horizon: data.predDays,
-            model: "small", // "small" model is faster
-          }),
-        },
-        25_000,
-      )) as { forecast?: { candles?: unknown } };
-
-      // json format: { context: [...], forecast: { candles: [...], p10: [...], p90: [...] } }
-      if (!json.forecast || !json.forecast.candles) {
-        return {
-          symbol: data.symbol,
-          error: "Beklenmeyen API yanıtı",
-          predictions: [],
-        };
-      }
-
-      const candles = z
-        .array(
-          z.object({
-            time: z.number().finite(),
-            open: z.number().finite().positive(),
-            high: z.number().finite().positive(),
-            low: z.number().finite().positive(),
-            close: z.number().finite().positive(),
-          }),
-        )
-        .parse(json.forecast.candles);
-
-      const predictions = candles.map((c) => ({
-        timestamp: new Date(c.time * 1000).toISOString(),
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-      }));
-
-      return {
-        symbol: data.symbol,
-        model: "Kronos-small",
-        predictions,
-      };
-    } catch (e) {
-      const errorMsg = e instanceof Error ? e.message : String(e);
-      console.warn("[Kronos] fetchKronosPrediction hatası:", errorMsg);
-      return { symbol: data.symbol, error: errorMsg, predictions: [] };
-    }
+    const { requestKronos, readKronosConfig } = await import("./kronos.server");
+    const config = readKronosConfig(process.env);
+    if (!config) throw new Error("Kronos sağlayıcısı yapılandırılmamış.");
+    return requestKronos(config, formatYfSymbol(data.symbol), data.predDays);
   },
   30_000,
-  100,
+  24,
 );
 export const fetchKronosPrediction = createServerFn({ method: "GET" })
   .validator((input: unknown) => kronosInput.parse(input ?? {}))
-  .handler(({ data }) => kronosLoader(JSON.stringify(data)));
+  .handler(async ({ data }) => {
+    const { readKronosConfig } = await import("./kronos.server");
+    if (!readKronosConfig(process.env)) return { status: "disabled", predictions: [] } as const;
+    try {
+      return { status: "ready", ...await kronosLoader(JSON.stringify(data)) } as const;
+    } catch {
+      return { status: "unavailable", predictions: [] } as const;
+    }
+  });

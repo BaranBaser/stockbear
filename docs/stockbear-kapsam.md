@@ -1,5 +1,52 @@
 # StockBear kapsam defteri
 
+## Çoklu yatırım aracı kataloğu · 6 Aralık 2026
+
+Taban `58b2c07` (katalog main'e birleşmişti). Ana sayfa yenileme kartı
+değişikliği çalışma dalına ayrıca taşındı. Eski portföy, alarm ve takip
+depolaması olduğu gibi korunuyor. Yeni varlık kimlikleri tür/piyasa/koda
+göre ayrılıyor; Nasdaq anlık görüntüsü yalnız sunucu paketinde okunuyor.
+Üst arama ve Piyasa aynı sayfalı arama uç noktasını kullanır.
+
+| Kategori | Kaynakta | İçe aktarılan | Aranabilir önce → sonra | Fiyatı doğrulanan | Geçmişi doğrulanan | Kapsamı doğrulanamayan |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| BIST başlangıç listesi | Ölçülemedi | Önceki 614 | 614 → 614 | Ölçülemedi | Ölçülemedi | 614 |
+| Nasdaq hisseleri (3.189 adi, 191 ADR, 103 imtiyazlı) | 5.604, ETF dahil ham satır | 3.483 | 0 → 3.483 | Ölçülmedi | Ölçülmedi | NYSE ve NYSE American ölçülemedi |
+| Nasdaq BYF | Yukarıdaki dizinde | 1.302 | 0 → 1.302 | Ölçülmedi | Ölçülmedi | Ölçülemedi |
+| Değerli metal vadeli serileri | 4 seçili | 4 | 0 → 4 | Ölçülmedi | Ölçülmedi | Spot ve gram/TL fiyatı yok |
+| Döviz | 8 seçili | 8 | 0 → 8 | Ölçülmedi | Ölçülmedi | Canlı kur yok |
+| Endeks | 3 seçili | 3 | 0 → 3 | Ölçülmedi | Ölçülmedi | Canlı seviye yok |
+
+Nasdaq Trader **Nasdaq Listed** dosyası 4 Aralık 2026 tarihli, erişim
+6 Aralık 2026, SHA-256
+`78f8fa72a337e91a02c7793ff0cf023a6cb7b7da37659854df4230f3bc197ad0`.
+[Yayın koşulu](https://www.nasdaqtrader.com/Trader.aspx?id=symbollookup)
+Nasdaq Listed verisini ek lisans koşulu olmadan sunuyor. Anahtarsız bir
+istek yapıldı. Test satırları, varant/hak/birim ve güvenle sınıflandırılamayan
+kayıtlar çıkarıldı. AAPL, AACG, ABAT, QQQ ayrı ham dosya okumasıyla
+karşılaştırıldı. SEC şirket/borsa dizini HTTP 403 verdi. Nasdaq Other Listed
+dosyasının yeniden yayın izni doğrulanamadığı için NYSE ve NYSE American
+aktarılmadı.
+
+CME, ECB, Nasdaq Indexes, S&P DJI ve Borsa İstanbul için yalnız ürün
+tanımları/kodları ve kaynak bağlantıları kaydedildi. Ham piyasa dosyası
+ve fiyatlar depoya alınmadı. Gümüş sonucu vadeli seridir; gram/TL
+dönüşümü hesaplanmaz. Yeni türler araması fiyat isteği başlatmaz.
+
+`flock /tmp/stockbear-nasdaq-import.lock node scripts/import-nasdaq.mjs sync`
+dosyayı doğrulayıp aynı dizinde atomik değiştirir. Aynı kilitle `diff`
+ve `rollback` çalışır. Yeni görüntüyü uygulamaya almak için yeniden
+derleme gerekir. BIST senkronu kendi dosyasında kalır.
+
+Faz 0 ve Faz 1 kısmi. Yeni türlerin takip listesi entegrasyonu, eski
+saklanmış kayıtları yeni kimliğe taşıma, tüm türler için senkron
+adaptörleri, NYSE/NYSE American ve 20 sembollük fiyat doğrulaması açık.
+Faz 2 fonlar, Faz 3 kripto, Faz 4 Eurobond ve Faz 5 emtia bekliyor.
+
+İlk karşılaştırmada istemci `.output/public/assets` 2.537.846 bayttan
+2.545.576 bayta çıktı. Nasdaq anlık görüntüsünün hash'i yalnız sunucu
+çıktısında bulundu.
+
 Oturum: 6 Aralık 2026. Hedef depo `BaranBaser/stockbear`, güncel `origin/main` ortak atası `c9c9b304`. Eski `codex/catalog-verification` dalı main'deki güncel auth, backtest, CI ve dağıtım davranışlarını geri aldığı için kullanılmadı. Çalışma dalı `codex/catalog-on-main`; bu dalda yalnız katalog bağlantısı ve gerekli kapsam dosyaları taşındı. Kapsam G01–G05, G06'nın arama koşulu ve bu alanlara ilişkin G19–G20 kontrolleri.
 
 | ID | Gereksinim | Başlangıç bulgusu | Değişiklik/dosya | Test veya ölçüm | Kontrol 1 | Kontrol 2 | Son durum | Kalan engel |

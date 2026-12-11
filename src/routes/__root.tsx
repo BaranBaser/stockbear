@@ -10,6 +10,9 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { Toaster } from "sonner";
 import { WifiOff } from "lucide-react";
+import { AuthProvider } from "@/lib/useAuth";
+import { AccountDataProvider } from "@/lib/storage";
+import { PwaRegistration } from "@/components/PwaRegistration";
 
 import appCss from "../styles.css?url";
 
@@ -86,11 +89,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon", sizes: "16x16 32x32 48x48" },
-      { rel: "apple-touch-icon", href: "/stockbear-logo.png" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" },
+      { rel: "apple-touch-icon", href: "/icons/stockbear-192.png" },
     ],
   }),
   shellComponent: RootShell,
@@ -132,6 +133,7 @@ function RootShell({ children }: { children: ReactNode }) {
       </head>
       <body>
         <OfflineBanner />
+        <PwaRegistration />
         <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[9999] focus:bg-primary focus:text-primary-foreground focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-lg">
           İçeriğe atla
         </a>
@@ -147,7 +149,11 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <AuthProvider>
+        <AccountDataProvider>
+          <Outlet />
+        </AccountDataProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

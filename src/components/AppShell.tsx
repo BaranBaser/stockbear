@@ -1,16 +1,18 @@
-import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Home, LineChart, BarChart3, Sparkles, Filter, Briefcase, Star,
   Beaker, Newspaper, CalendarDays, Settings, Search, Bell, Sun, Moon, ArrowRight, Menu, X, BellRing,
-  CandlestickChart, GitCompareArrows, FileText,
+  CandlestickChart, GitCompareArrows, FileText, RefreshCw,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { StockbearBrand } from "./StockbearBrand";
 import aiChip from "@/assets/ai-chip.jpg";
-import { searchShares } from "@/lib/catalog";
+import { assetLabels } from "@/lib/asset-catalog";
+import { useAssetSearch, useOpenAsset } from "@/hooks/use-asset-search";
 import { usePreferences } from "@/lib/preferences";
 import { HeaderAccount } from "./HeaderAccount";
+import { version } from "../../package.json";
 
 const bottomNav = [
   { icon: Home, label: "Ana Sayfa", to: "/" },
@@ -38,9 +40,15 @@ const nav = [
   { icon: Settings, label: "Ayarlar", to: "/ayarlar" },
 ] as const;
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  marketRefresh,
+}: {
+  children: ReactNode;
+  marketRefresh?: { isRefreshing: boolean; onRefresh: () => void };
+}) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const navigate = useNavigate();
+  const openAsset = useOpenAsset();
   const isMobile = useIsMobile();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -76,7 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     preferences.update({ theme: dark ? "light" : "dark" });
   };
 
-  const results = q.length > 0 ? searchShares(q).slice(0, 6) : [];
+  const results = useAssetSearch(q, undefined, 0, 6, open && Boolean(q.trim())).data?.rows ?? [];
 
   return (
     <div className="app-shell">
@@ -98,8 +106,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               value={q}
               onChange={(e) => { setQ(e.target.value); setOpen(true); }}
               onFocus={() => setOpen(true)}
-              placeholder="Hisse ara..."
-              aria-label="Hisse ara"
+              placeholder="Yatırım aracı ara..."
+              aria-label="Yatırım aracı ara"
+              maxLength={120}
               className="header-search-input"
             />
           </div>
@@ -107,21 +116,36 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="absolute top-full mt-2 left-0 right-0 bg-popover border border-border rounded-lg shadow-lg overflow-hidden z-40">
               {results.map((s) => (
                 <button
-                  key={s.symbol}
-                  onClick={() => { navigate({ to: "/analiz", search: { symbol: s.symbol } }); setQ(""); setOpen(false); }}
+                  key={s.id}
+                  onClick={() => { openAsset(s); setQ(""); setOpen(false); }}
                   className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-secondary text-left"
                 >
                   <div>
                     <div className="font-semibold text-sm">{s.symbol}</div>
                     <div className="text-xs text-muted-foreground">{s.name}</div>
                   </div>
-                  <span className="text-xs text-muted-foreground">Analizi aç</span>
+                  <span className="text-xs text-muted-foreground">{assetLabels[s.kind]} · {s.market}</span>
                 </button>
               ))}
             </div>
           )}
         </div>
         <div className="header-actions">
+          {marketRefresh && (
+            <button
+              type="button"
+              onClick={marketRefresh.onRefresh}
+              disabled={marketRefresh.isRefreshing}
+              className="header-control market-refresh-control"
+              aria-label={marketRefresh.isRefreshing ? "Piyasa verisi yenileniyor" : "Piyasa verisini yenile"}
+              title={marketRefresh.isRefreshing ? "Yenileniyor…" : "Piyasa verisini yenile"}
+            >
+              <RefreshCw
+                className={marketRefresh.isRefreshing ? "animate-spin" : undefined}
+                aria-hidden="true"
+              />
+            </button>
+          )}
           <button onClick={toggleTheme} className="header-control" aria-label={dark ? "Aydınlık moda geç" : "Karanlık moda geç"}>
             {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
@@ -151,7 +175,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
           <div className="sidebar-promo">
             <div className="text-sm font-semibold">Piyasa Verisi</div>
-            <p className="text-xs text-muted-foreground mt-1">BIST hisselerinin güncel fiyatlarını takip edin.</p>
+            <p className="text-xs text-muted-foreground mt-1">Yatırım araçlarını ve piyasa verilerini keşfedin.</p>
             <img src={aiChip} alt="" width={512} height={512} loading="lazy" />
             <Link to="/ai" className="gold-button w-full">
               Keşfet <ArrowRight className="w-3.5 h-3.5" />
@@ -175,6 +199,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main id="main-content" className="app-main space-y-4" tabIndex={-1}>
           {children}
+          <p className="border-t border-border pt-3 text-right text-xs text-muted-foreground">
+            Sürüm {version}
+          </p>
         </main>
       </div>
 

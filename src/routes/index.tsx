@@ -1,6 +1,8 @@
+import { formatOptionalNumber } from "@/lib/optional-financial-value";
 import { ContentFeedStatus } from "@/components/ContentFeedStatus";
 import { HomeMarketStatus } from "@/components/HomeMarketStatus";
 import { useBistData } from "@/lib/useBistData";
+import { rankMarketQuotes } from "@/lib/market-rankings";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import {
@@ -23,7 +25,6 @@ import { SECTOR_MAP } from "@/lib/market-data";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchIndexes, fetchNews } from "@/lib/ai.functions";
 import { useQuery } from "@tanstack/react-query";
-import type { StockData } from "@/lib/ai.functions";
 
 type DisplayItem = {
   symbol: string;
@@ -31,11 +32,7 @@ type DisplayItem = {
   price: number;
   change: number;
   changePercent: number;
-  volume: number;
-  high: number;
-  low: number;
-  high52: number;
-  low52: number;
+  volume: number | null;
   sector: string;
 };
 
@@ -111,15 +108,11 @@ function Dashboard() {
 
   const displayStocks: DisplayItem[] = useMemo(
     () =>
-      bistData.length > 0
-        ? bistData.map((d: StockData) => ({
-            ...d,
-            change: d.change,
-            changePercent: d.changePercent,
-            sector: SECTOR_MAP[d.symbol] || "Diğer",
-          }))
-        : [],
-    [bistData],
+      market.latestStocks.map((quote) => ({
+        ...quote,
+        sector: SECTOR_MAP[quote.symbol] || "Diğer",
+      })),
+    [market.latestStocks],
   );
   const displayIndexes = indexes;
 
@@ -153,26 +146,27 @@ function Dashboard() {
   }, [displayStocks]);
 
   const gainers = useMemo(
-    () =>
-      [...displayStocks]
-        .sort((a, b) => b.changePercent - a.changePercent)
-        .slice(0, 5),
+    () => rankMarketQuotes(displayStocks, "gainers").slice(0, 5),
     [displayStocks],
   );
   const losers = useMemo(
-    () =>
-      [...displayStocks]
-        .sort((a, b) => a.changePercent - b.changePercent)
-        .slice(0, 5),
+    () => rankMarketQuotes(displayStocks, "losers").slice(0, 5),
     [displayStocks],
   );
   const highVolume = useMemo(
-    () => [...displayStocks].sort((a, b) => b.volume - a.volume).slice(0, 5),
-    [displayStocks],
+    () => rankMarketQuotes(market.latestStocks, "volume"),
+    [market.latestStocks],
   );
 
   return (
-    <AppShell>
+    <AppShell
+      marketRefresh={{
+        isRefreshing: market.isFetching || fetchingIdx,
+        onRefresh: () => {
+          void Promise.all([market.refetch(), refreshIndexes()]);
+        },
+      }}
+    >
       {/* Hero section */}
       <section className="dashboard-hero">
         <div className="hero-art" aria-hidden="true">
@@ -191,8 +185,7 @@ function Dashboard() {
             <span>Gerçek Veri</span> ile
           </h1>
           <p>
-            BIST verileri, teknik analiz ve sektör analizi. Veriyi anlayın,
-            fırsatı yakalayın.
+            BIST ve Nasdaq hisselerini, fonları, döviz ve diğer yatırım araçlarını keşfedin.
           </p>
           <div className="hero-actions">
             <Link to="/analiz" className="gold-button">
@@ -201,27 +194,11 @@ function Dashboard() {
             <Link to="/ai" className="hero-secondary">
               Piyasa Analizine Bak <Sparkles className="w-4 h-4 text-primary" />
             </Link>
+            <Link to="/piyasa" hash="varlik-katalogu" className="hero-secondary">Yatırım araçlarını keşfet</Link>
           </div>
         </div>
       </section>
 
-      <HomeMarketStatus
-        provider={market.data?.source ?? indexes[0]?.source}
-        stocks={{ ...market, hasData: bistData.length > 0 }}
-        indexes={{
-          dataUpdatedAt: indexUpdatedAt,
-          hasData: indexes.length > 0,
-          isLoading: loadingIdx,
-          isError: indexError,
-        }}
-        oldestStockPrice={market.asOf}
-        indexPrices={indexes}
-        missingSymbols={market.unavailableSymbols}
-        isRefreshing={market.isFetching || fetchingIdx}
-        onRefresh={() => {
-          void Promise.all([market.refetch(), refreshIndexes()]);
-        }}
-      />
       {/* Endeksler */}
       {(loadingIdx || displayIndexes.length > 0) && (
         <TooltipProvider delayDuration={250}>
@@ -237,7 +214,13 @@ function Dashboard() {
             {displayIndexes.map((idx) => {
               const up = idx.changePercent >= 0;
               return (
-                <div key={idx.name} className="market-tile">
+                <Link
+                  key={idx.name}
+                  to="/analiz"
+                  search={{ symbol: idx.symbol }}
+                  className="market-tile cursor-pointer transition-colors hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-primary"
+                  aria-label={`${idx.name} analizini aç`}
+                >
                   <div className="market-tile-name">{idx.name}</div>
                   <div className="market-tile-body">
                     <div>
@@ -253,7 +236,7 @@ function Dashboard() {
                     </div>
                     <MarketCardTrend symbol={idx.symbol} name={idx.name} />
                   </div>
-                </div>
+                </Link>
               );
             })}
           </section>
@@ -265,7 +248,10 @@ function Dashboard() {
         {/* Popüler hisseler */}
         <div className="dashboard-panel">
           <div className="dashboard-panel-heading">
-            <h2>Popüler Hisseler</h2>
+            <div>
+              <h2>Popüler BIST Hisseleri</h2>
+              <p className="text-xs text-muted-foreground">Son veri günündeki işlem adedine göre</p>
+            </div>
             <Link to="/piyasa" className="dashboard-panel-link">
               Tümünü Göster <ArrowRight aria-hidden="true" />
             </Link>
@@ -287,7 +273,7 @@ function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {displayStocks.slice(0, 8).map((p) => (
+                {highVolume.slice(0, 8).map((p) => (
                   <tr
                     key={p.symbol}
                     className="border-t border-border transition-colors"
@@ -299,10 +285,8 @@ function Dashboard() {
                         className="dashboard-ticker font-semibold hover:text-primary"
                       >
                         {p.symbol}
+                        <span className="block text-[10px] font-normal text-muted-foreground">{p.name}</span>
                       </Link>
-                      <div className="text-[10px] text-muted-foreground">
-                        {p.name}
-                      </div>
                     </td>
                     <td className="text-xs text-muted-foreground">
                       {p.sector}
@@ -316,8 +300,8 @@ function Dashboard() {
                       {dailyChange.format(p.changePercent / 100)}
                     </td>
                     <td className="text-right text-muted-foreground text-xs">
-                      <span title={`${p.volume.toLocaleString("tr-TR")} lot`}>
-                        {stockVolume.format(p.volume)} lot
+                      <span title={formatOptionalNumber(p.volume, (n) => `${n.toLocaleString("tr-TR")} lot`)}>
+                        {formatOptionalNumber(p.volume, (n) => `${stockVolume.format(n)} lot`)}
                       </span>
                     </td>
                   </tr>
@@ -325,11 +309,11 @@ function Dashboard() {
               </tbody>
             </table>
           </div>
-          {displayStocks.length === 0 && (
+          {highVolume.length === 0 && (
             <p className="dashboard-empty">
               {market.isLoading
-                ? "Hisse fiyatları yükleniyor…"
-                : "Gösterilecek hisse fiyatı bulunamadı."}
+                ? "BIST işlem adetleri yükleniyor…"
+                : "Sıralama için BIST işlem adedi alınamadı."}
             </p>
           )}
         </div>
@@ -423,6 +407,7 @@ function Dashboard() {
             </Link>
           </div>
           <div className="space-y-2">
+            {!gainers.length && <p className="text-sm text-muted-foreground">{displayStocks.length ? "Yükselen hisse yok." : "Sıralama için fiyat verisi yok."}</p>}
             {gainers.map((s: DisplayItem) => (
               <Link
                 key={s.symbol}
@@ -466,6 +451,7 @@ function Dashboard() {
             </Link>
           </div>
           <div className="space-y-2">
+            {!losers.length && <p className="text-sm text-muted-foreground">{displayStocks.length ? "Düşen hisse yok." : "Sıralama için fiyat verisi yok."}</p>}
             {losers.map((s: DisplayItem) => (
               <Link
                 key={s.symbol}
@@ -504,6 +490,7 @@ function Dashboard() {
             </h3>
           </div>
           <div className="space-y-3">
+            {!sectors.length && <p className="text-sm text-muted-foreground">Sektör karşılaştırması için fiyat verisi yok.</p>}
             {sectors
               .sort(
                 (
@@ -555,8 +542,9 @@ function Dashboard() {
             Tümünü Gör
           </Link>
         </div>
+        {!highVolume.length && <p className="text-sm text-muted-foreground">Sıralama için hacim verisi yok.</p>}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          {highVolume.map((s: DisplayItem) => (
+          {highVolume.slice(0, 5).map((s) => (
             <Link
               key={s.symbol}
               to="/analiz"
@@ -583,7 +571,7 @@ function Dashboard() {
                 </span>
               </div>
               <div className="text-[10px] text-muted-foreground mt-1">
-                Hacim: {(s.volume / 1e9).toFixed(2)} Mlr lot
+                Hacim: {formatOptionalNumber(s.volume, (n) => `${(n / 1e9).toFixed(2)} Mlr lot`)}
               </div>
             </Link>
           ))}
@@ -599,7 +587,7 @@ function Dashboard() {
           <div>
             <div className="font-semibold">Detaylı Hisse Analizi</div>
             <p className="text-sm text-muted-foreground">
-              {displayStocks.length}+ hisse için teknik analiz, grafikler, RSI,
+              Teknik analiz, grafikler, RSI,
               MACD ve sağlayıcı fiyat verisi.
             </p>
           </div>
@@ -625,9 +613,24 @@ function Dashboard() {
           </a>
         </nav>
         <div className="text-xs text-muted-foreground">
-          {displayStocks.length}+ hisse
+          {bistData.length} fiyat kaydı
         </div>
       </footer>
+
+      <HomeMarketStatus
+        provider={market.data?.source ?? indexes[0]?.source}
+        stocks={{ ...market, hasData: bistData.length > 0 }}
+        indexes={{
+          dataUpdatedAt: indexUpdatedAt,
+          hasData: indexes.length > 0,
+          isLoading: loadingIdx,
+          isError: indexError,
+        }}
+        oldestStockPrice={market.asOf}
+        indexPrices={indexes}
+        missingSymbols={market.unavailableSymbols}
+        isRefreshing={market.isFetching || fetchingIdx}
+      />
     </AppShell>
   );
 }

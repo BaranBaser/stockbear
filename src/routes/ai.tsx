@@ -1,8 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { SharePicker } from "@/components/SharePicker";
+import { CatalogAiPage } from "@/components/CatalogAiPage";
+import { AiAnalysisTable } from "@/components/AiAnalysisTable";
 import {
   fetchSingleAiAnalysis,
-  fetchTechnicalSignals,
   fetchStockHistory,
   fetchKronosPrediction,
 } from "@/lib/ai.functions";
@@ -14,6 +16,8 @@ import { stocks } from "@/lib/market-data";
 import { BIST_SYMBOLS, GLOBAL_SYMBOLS } from "@/lib/ai.functions";
 import { AiAnalysisResult } from "@/components/AiAnalysisResult";
 import { runWalkForwardBacktest } from "@/lib/backtest";
+import { readAssetHistory } from "@/lib/asset-catalog.functions";
+import { assetSessionsPerYear, type Asset } from "@/lib/asset-catalog";
 import {
   LineChart,
   Line,
@@ -25,16 +29,22 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-function BacktestSection({ symbol }: { symbol: string }) {
+function BacktestSection({ symbol, asset }: { symbol: string; asset?: Asset }) {
   const fetchHistory = useServerFn(fetchStockHistory);
+  const fetchCatalogHistory = useServerFn(readAssetHistory);
   const {
     data: historyData,
     isLoading: historyLoading,
     isError: historyError,
     refetch: refreshHistory,
   } = useQuery({
-    queryKey: ["backtest-history", symbol],
-    queryFn: () => fetchHistory({ data: { symbol, range: "1y" } }),
+    queryKey: ["backtest-history", asset?.id ?? symbol],
+    queryFn: async () => {
+      if (!asset) return fetchHistory({ data: { symbol, range: "1y" } });
+      const history = await fetchCatalogHistory({ data: { id: asset.id, range: "1y" } });
+      if (history.status !== "ready") throw new Error("Geçmiş fiyat verisi alınamadı.");
+      return history.points;
+    },
     staleTime: 300_000,
     retry: false,
   });
@@ -44,8 +54,10 @@ function BacktestSection({ symbol }: { symbol: string }) {
     isError: engineError,
     refetch: refreshBacktest,
   } = useQuery({
-    queryKey: ["backtest-walkforward", symbol, historyData],
-    queryFn: () => runWalkForwardBacktest(historyData!, symbol),
+    queryKey: ["backtest-walkforward", asset?.id ?? symbol, historyData],
+    queryFn: () => runWalkForwardBacktest(historyData!, symbol, undefined, asset?.currency
+      ? { currency: asset.currency, sessionsPerYear: assetSessionsPerYear(asset) }
+      : undefined),
     enabled: !!historyData && historyData.length >= 56,
     staleTime: 300_000,
     retry: false,
@@ -177,6 +189,9 @@ function BacktestSection({ symbol }: { symbol: string }) {
 }
 
 export const Route = createFileRoute("/ai")({
+  validateSearch: (search: Record<string, unknown>): { asset?: string } => ({
+    asset: typeof search.asset === "string" && search.asset.length <= 160 ? search.asset : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "AI Karar Motoru — stockbear" },
@@ -193,28 +208,26 @@ export const Route = createFileRoute("/ai")({
       },
     ],
   }),
-  component: AIEnginePage,
+  component: AIRoute,
 });
 
+function AIRoute() {
+  const { asset } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  return asset ? <CatalogAiPage key={asset} id={asset}
+    renderBacktest={(selection) => <BacktestSection symbol={selection.symbol} asset={selection} />}
+    onSelect={(selection) =>
+    void navigate({ search: { asset: selection.id } })
+  } /> : <AIEnginePage />;
+}
+
 function AIEnginePage() {
+  const navigate = Route.useNavigate();
   const [selectedSymbol, setSelectedSymbol] = useState("THYAO");
   const [shareCount, setShareCount] = useState(1);
   const [kronosDays, setKronosDays] = useState(14);
   const fetchAi = useServerFn(fetchSingleAiAnalysis);
-  const fetchTopAi = useServerFn(fetchTechnicalSignals);
   const fetchKronos = useServerFn(fetchKronosPrediction);
-
-  const {
-    data: topAiData,
-    isLoading: topLoading,
-    isError: topError,
-  } = useQuery({
-    queryKey: ["ai-top-analysis", 0],
-    queryFn: async () => {
-      return fetchTopAi();
-    },
-    staleTime: 5 * 60 * 1000,
-  });
 
   const {
     data: aiData,
@@ -232,21 +245,10 @@ function AIEnginePage() {
   const {
     data: kronosData,
     isLoading: kronosLoading,
-    error: kronosError,
+    isError: kronosError,
   } = useQuery({
     queryKey: ["kronos-analysis", selectedSymbol, kronosDays],
-    queryFn: async () => {
-      try {
-        const res = await fetchKronos({
-          data: { symbol: selectedSymbol, predDays: kronosDays },
-        });
-        if (res.error) throw new Error(res.error);
-        return res.predictions;
-      } catch (e) {
-        console.warn("fetchKronos error:", e);
-        throw e;
-      }
-    },
+    queryFn: () => fetchKronos({ data: { symbol: selectedSymbol, predDays: kronosDays } }),
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
@@ -274,100 +276,17 @@ function AIEnginePage() {
       />
 
       <div className="flex flex-col gap-6">
-        {/* TOP AI TABLE */}
-        <div className="bg-card border border-border p-5 rounded-xl shadow-sm">
-          <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-primary" /> AI Sinyal Fırsat
-            Tablosu
-          </h2>
-          <p className="text-xs text-muted-foreground mb-4">
-            BIST ve global sembollerin ilk sayfası teknik indikatörlerle
-            incelenir. Yalnızca AL veya SAT sonucu veren semboller listelenir;
-            sonuçlar deneysel teknik puanlardır.
-          </p>
-          {topAiData && (
-            <p className="text-xs text-muted-foreground">
-              Yalnızca ilk {topAiData.requestedCount} /{" "}
-              {topAiData.universeCount} sembol: {topAiData.loadedCount} gelen,{" "}
-              {topAiData.failedSymbols.length} başarısız,{" "}
-              {topAiData.skippedSymbols.length} atlanan. Diğer semboller{" "}
-              <Link to="/piyasa" className="underline">Piyasa Özeti içindeki sayfalı taramadan</Link>{" "}
-              incelenebilir.
-            </p>
-          )}
-          {topError && (
-            <p role="alert" className="text-destructive text-sm">
-              Sinyal verisi yenilenemedi. Önceki sonuçlar varsa güncel
-              olmayabilir.
-            </p>
-          )}
-          {topLoading ? (
-            <div className="text-muted-foreground animate-pulse text-sm">
-              İlk sayfadaki semboller taranıyor…
-            </div>
-          ) : !topAiData || topAiData.items.length === 0 ? (
-            <div className="text-muted-foreground text-sm">
-              Bu sayfada alınabilen verilerde AL veya SAT sinyali bulunamadı.
-            </div>
-          ) : (
-            <div className="overflow-x-auto max-h-[400px]">
-              <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 bg-card z-10 shadow-sm">
-                  <tr className="border-b border-border text-muted-foreground">
-                    <th className="pb-3 pr-4 font-semibold">Hisse</th>
-                    <th className="pb-3 pr-4 font-semibold">Durum</th>
-                    <th className="pb-3 pr-4 font-semibold">Teknik Puan</th>
-                    <th className="pb-3 pr-4 font-semibold text-right">
-                      Fiyat
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {topAiData?.items.map(
-                    (item: {
-                      symbol: string;
-                      currency: string;
-                      analysis: {
-                        decision: string;
-                        rawScore: number;
-                        currentPrice: number;
-                      };
-                    }) => (
-                      <tr
-                        key={item.symbol}
-                        className="border-b border-border/50 hover:bg-secondary/50 cursor-pointer transition-colors"
-                        onClick={() => setSelectedSymbol(item.symbol)}
-                      >
-                        <td className="py-3 pr-4 font-bold">{item.symbol}</td>
-                        <td className="py-3 pr-4 font-bold">
-                          <span
-                            className={`px-2 py-1 rounded text-xs ${item.analysis.decision === "AL" ? "bg-[color:var(--success)]/10 text-[color:var(--success)]" : "bg-destructive/10 text-destructive"}`}
-                          >
-                            {item.analysis.decision}
-                          </span>
-                        </td>
-                        <td className="py-3 pr-4">
-                          {item.analysis.rawScore.toFixed(0)} Puan
-                        </td>
-                        <td className="py-3 pr-4 text-right">
-                          {item.analysis.currentPrice.toFixed(2)}{" "}
-                          {item.currency}
-                        </td>
-                      </tr>
-                    ),
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
+        <AiAnalysisTable />
         {/* HİSSE SEÇİMİ VE ZAMAN DİLİMİ */}
         <div className="bg-card border border-border p-5 rounded-xl flex flex-col md:flex-row gap-6 md:items-end">
           <div className="flex-1">
             <label className="text-sm font-semibold mb-2 block text-muted-foreground">
               Analiz Edilecek Hisse / Fon Seçin:
             </label>
+            <SharePicker label="AI için yatırım aracı ara" onAsset={(asset) => {
+              if (asset.kind === "bist_pay") setSelectedSymbol(asset.symbol);
+              else void navigate({ search: { asset: asset.id } });
+            }} />
             <select
               className="w-full bg-secondary border border-border rounded-lg px-4 py-3 text-lg font-bold focus:outline-none focus:border-primary/60 transition-colors cursor-pointer"
               value={selectedSymbol}
@@ -425,13 +344,14 @@ function AIEnginePage() {
           analysis={aiData?.analysis || null}
           shareCount={shareCount}
           isLoading={isLoading}
-          kronosPredictions={kronosData || []}
+          kronosPredictions={kronosData?.predictions}
+          kronosModel={kronosData?.status === "ready" ? kronosData.model : undefined}
           kronosLoading={kronosLoading}
           kronosError={
-            kronosError instanceof Error ? kronosError.message : undefined
+            kronosError || kronosData?.status === "unavailable" ? "Sağlayıcı yanıtı kullanılamadı." : undefined
           }
           kronosDays={kronosDays}
-          onKronosDaysChange={setKronosDays}
+          onKronosDaysChange={kronosData?.status === "disabled" ? undefined : setKronosDays}
         />
 
         {/* BACKTEST SECTION */}

@@ -1,5 +1,6 @@
 import { fetchJson } from "./http";
 import { z } from "zod";
+import { completedDailyCandles } from "./market-sessions";
 
 const symbolSchema = z
   .string()
@@ -36,19 +37,21 @@ const chartSchema = z.object({
     })
     .optional(),
 });
-type YahooChart = z.infer<typeof chartSchema>;
+type YahooChart = z.infer<typeof chartSchema> & { observedAt?: number };
 const positive = z.number().finite().positive();
 const nonnegative = z.number().finite().nonnegative();
 const optionalNumber = (value: unknown) =>
-  nonnegative.safeParse(value).success ? (value as number) : 0;
+  nonnegative.safeParse(value).success ? (value as number) : null;
 const isoTime = (value: unknown) =>
   new Date(positive.parse(value) * 1000).toISOString();
+
+export class MarketSymbolMismatch extends Error {}
 
 export function parseQuote(value: unknown, expectedSymbol?: string) {
   const { meta } = chartSchema.parse(value);
   const symbol = z.string().min(1).parse(meta.symbol);
   if (expectedSymbol && symbol.toUpperCase() !== expectedSymbol.toUpperCase())
-    throw new Error("Veri sembolü eşleşmiyor.");
+    throw new MarketSymbolMismatch("Veri sembolü eşleşmiyor.");
   const price = positive.parse(meta.regularMarketPrice);
   const prevClose = positive.parse(
     meta.previousClose ?? meta.chartPreviousClose,
@@ -69,12 +72,29 @@ export function parseQuote(value: unknown, expectedSymbol?: string) {
     volume: optionalNumber(meta.regularMarketVolume),
     high52: optionalNumber(meta.fiftyTwoWeekHigh),
     low52: optionalNumber(meta.fiftyTwoWeekLow),
+    marketCap: optionalNumber(meta.marketCap),
+    pe: typeof meta.trailingPE === "number" && Number.isFinite(meta.trailingPE) ? meta.trailingPE : null,
     source: "Yahoo Finance" as const,
     asOf: isoTime(meta.regularMarketTime),
     fetchedAt: new Date().toISOString(),
   };
 }
 export type MarketQuote = ReturnType<typeof parseQuote>;
+
+const istanbulDay = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul" });
+
+export function latestQuoteDay<T extends Pick<MarketQuote, "symbol" | "asOf">>(
+  quotes: readonly T[],
+  unavailableSymbols: readonly string[],
+): T[] {
+  const unavailable = new Set(unavailableSymbols);
+  const refreshed = quotes.filter(({ symbol }) => !unavailable.has(symbol));
+  if (!refreshed.length) return [];
+  const newest = refreshed.reduce((latest, quote) => quote.asOf > latest ? quote.asOf : latest, "");
+  const day = istanbulDay.format(new Date(newest));
+  return refreshed.filter(({ asOf }) => istanbulDay.format(new Date(asOf)) === day);
+}
+
 export function retainPreviousQuotes<
   T extends MarketQuote,
   B extends { stocks: T[]; unavailableSymbols: string[] },
@@ -90,7 +110,7 @@ export type HistoryPoint = {
   high: number;
   low: number;
   close: number;
-  volume: number;
+  volume: number | null;
 };
 
 export function parseHistory(value: unknown): HistoryPoint[] {
@@ -141,6 +161,13 @@ export function parseHistory(value: unknown): HistoryPoint[] {
   });
   if (!rows.size) throw new Error("Geçerli geçmiş veri bulunamadı.");
   return [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
+}
+
+export function parseCompletedHistory(chart: YahooChart, symbol: string): HistoryPoint[] {
+  parseQuote(chart, symbol);
+  const candles = completedDailyCandles(parseHistory(chart), symbol, chart.meta, chart.observedAt);
+  if (!candles.length) throw new Error("Tamamlanmış günlük mum doğrulanamadı.");
+  return candles;
 }
 
 export async function collectQuotes<T extends MarketQuote>(
@@ -221,7 +248,7 @@ export function createYahooClient(
         timeoutMs,
         fetcher,
       )) as { chart?: { result?: unknown[] } };
-      const data = chartSchema.parse(json.chart?.result?.[0]);
+      const data = { ...chartSchema.parse(json.chart?.result?.[0]), observedAt: Date.now() };
       parseQuote(data, symbol);
       // Keep the process cache bounded, including arbitrary valid user symbols.
       if (cache.size >= 1000) cache.delete(cache.keys().next().value!);

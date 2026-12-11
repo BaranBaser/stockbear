@@ -1,275 +1,92 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchTechnicalSignals } from "@/lib/ai.functions";
-import {
-  RefreshCw,
-  Target,
-  Info,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
-} from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { useState, useMemo } from "react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { useState } from "react";
+import { scanCatalogSignals } from "@/lib/asset-catalog.functions";
+import { assetLabels, type AssetKind } from "@/lib/asset-catalog";
+
+const universes = {
+  all: "Tüm katalog", bist_pay: "BIST", nasdaq: "Nasdaq", nyse: "NYSE",
+  us_hisse: "ABD hisseleri", byf: "BYF / ETF", metal: "Değerli metaller",
+  eurobond: "Eurobond", doviz: "Forex", kripto: "Kripto", fon: "Fonlar",
+  endeks: "Endeksler", emtia: "Emtia",
+} satisfies Record<AssetKind | "all" | "nasdaq" | "nyse", string>;
+type Universe = keyof typeof universes;
+const states = {
+  unsupported: "Yöntem veya veri eşlemesi yok",
+  unavailable: "Sağlayıcı verisi alınamadı",
+  insufficient: "Yetersiz geçmiş (en az 50 mum)",
+};
+const field = "min-w-0 rounded-lg border border-border bg-secondary px-3 py-2 text-sm";
 
 export function AiAnalysisTable() {
-  const [offset, setOffset] = useState(0);
-  const { data, isLoading, refetch, isFetching, isError } = useQuery({
-    queryKey: ["ai-top-analysis", offset],
-    queryFn: () => fetchTechnicalSignals({ data: { offset } }),
+  const [universe, setUniverse] = useState<Universe>("bist_pay");
+  const [query, setQuery] = useState("");
+  const [decision, setDecision] = useState("all");
+  const [request, setRequest] = useState<{ universe: Universe; query: string; page: number }>();
+  const result = useQuery({
+    queryKey: ["catalog-signals", request],
+    queryFn: () => scanCatalogSignals({ data: request! }),
+    enabled: Boolean(request),
+    staleTime: 30_000,
     retry: false,
-    staleTime: 5 * 60 * 1000,
-    throwOnError: false,
   });
+  const data = result.data;
+  const loaded = data?.results.filter(({ status }) => status === "ready").length ?? 0;
+  const rows = data?.results.filter((row) => decision === "all" ||
+    (row.status === "ready" ? row.signal.decision === decision : row.status === decision));
 
-  type SortKey = "symbol" | "decision" | "price";
-  const [sortKey, setSortKey] = useState<SortKey | null>("decision");
-  const [sortAsc, setSortAsc] = useState(false);
-
-  const sortedData = useMemo(() => {
-    if (!data) return [];
-
-    // Zaten AL ve SAT filtreli geliyor, ama garanti olsun
-    const arr = data.items.filter(
-      (row: {
-        symbol: string;
-        analysis: { decision: string; rawScore: number };
-      }) => row.analysis.decision === "AL" || row.analysis.decision === "SAT",
-    );
-
-    if (sortKey) {
-      arr.sort((a, b) => {
-        let av: string | number, bv: string | number;
-        switch (sortKey) {
-          case "symbol":
-            av = a.symbol;
-            bv = b.symbol;
-            break;
-          case "decision":
-            av = a.analysis.rawScore;
-            bv = b.analysis.rawScore;
-            break;
-          case "price":
-            av = a.analysis.currentPrice;
-            bv = b.analysis.currentPrice;
-            break;
-          default:
-            return 0;
-        }
-        if (typeof av === "string" && typeof bv === "string") {
-          return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
-        }
-        return sortAsc
-          ? (av as number) - (bv as number)
-          : (bv as number) - (av as number);
-      });
-    }
-    return arr;
-  }, [data, sortKey, sortAsc]);
-
-  const handleSort = (key: SortKey) => {
-    if (sortKey === key) {
-      if (sortAsc) setSortAsc(false);
-      else setSortKey(null);
-    } else {
-      setSortKey(key);
-      setSortAsc(true);
-    }
-  };
-
-  const SortIcon = ({ k }: { k: SortKey }) => {
-    if (sortKey !== k) return <ArrowUpDown className="w-3 h-3 opacity-30" />;
-    return sortAsc ? (
-      <ArrowUp className="w-3 h-3 text-primary" />
-    ) : (
-      <ArrowDown className="w-3 h-3 text-primary" />
-    );
-  };
-
-  return (
-    <div className="rounded-xl border border-border bg-card p-5">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <Target className="w-5 h-5 text-primary" />
-          <h3 className="font-semibold text-lg">Sinyal Fırsat Tablosu</h3>
-        </div>
-        <button
-          onClick={() => refetch()}
-          disabled={isFetching}
-          className="bg-secondary border border-border rounded-lg px-3 py-1.5 text-sm inline-flex items-center gap-2 hover:border-primary/40 disabled:opacity-50"
-        >
-          <RefreshCw
-            className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`}
-          />
-          {isFetching ? "Güncelleniyor..." : "Yenile"}
-        </button>
-      </div>
-
-      {isError && (
-        <p role="alert" className="text-sm text-destructive mb-3">
-          Sinyal verisi yenilenemedi. Önceki sonuçlar varsa güncel olmayabilir.
-        </p>
-      )}
-      <p className="text-xs text-muted-foreground mb-4 flex items-center gap-1.5">
-        <Info className="w-4 h-4" />
-        Sayfalı tarama: BIST ve global evrenin yalnızca seçili bölümü. Bütün
-        piyasa aynı anda taranmaz.
-      </p>
-
-      {data && (
-        <div className="text-xs text-muted-foreground mb-3 space-y-2">
-          <p>
-            Evren: {data.universeCount} sembol. Sayfa: {data.offset + 1}–
-            {data.offset + data.requestedCount}. Gelen: {data.loadedCount};
-            başarısız: {data.failedSymbols.length}; süre nedeniyle atlanan:{" "}
-            {data.skippedSymbols.length}.
-          </p>
-          <p>Bu sayfadaki semboller: {data.requestedSymbols.join(", ")}</p>
-          {!!data.failedSymbols.length && (
-            <p role="alert">Alınamayan: {data.failedSymbols.join(", ")}</p>
-          )}
-          <button
-            disabled={offset === 0 || isFetching}
-            onClick={() => setOffset(Math.max(0, offset - 20))}
-            className="underline mr-4"
-          >
-            Önceki sayfa
-          </button>
-          <button
-            disabled={data.nextOffset === null || isFetching}
-            onClick={() => setOffset(data.nextOffset!)}
-            className="underline"
-          >
-            Sonraki sayfa
-          </button>
-        </div>
-      )}
-      {isLoading ? (
-        <div className="flex justify-center p-8 text-muted-foreground animate-pulse">
-          Seçili sayfa taranıyor…
-        </div>
-      ) : (
-        <TooltipProvider>
-          <div className="overflow-x-auto max-h-[400px]">
-            <table className="w-full text-sm relative">
-              <thead className="text-xs text-muted-foreground border-b border-border sticky top-0 bg-card z-10 shadow-sm">
-                <tr>
-                  <th
-                    className="text-left font-medium pb-2 cursor-pointer hover:text-foreground"
-                    onClick={() => handleSort("symbol")}
-                  >
-                    <Tooltip delayDuration={300}>
-                      <TooltipTrigger asChild>
-                        <span className="inline-flex items-center gap-1">
-                          Hisse <Info className="w-3 h-3" />{" "}
-                          <SortIcon k="symbol" />
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p>
-                          BIST piyasasında işlem gören hissenin kısa sembolüdür.
-                        </p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </th>
-                  <th
-                    className="text-center font-medium pb-2 cursor-pointer hover:text-foreground"
-                    onClick={() => handleSort("decision")}
-                  >
-                    <Tooltip delayDuration={300}>
-                      <TooltipTrigger asChild>
-                        <span className="inline-flex items-center justify-center gap-1">
-                          Durum (Puan) <Info className="w-3 h-3" />{" "}
-                          <SortIcon k="decision" />
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p className="max-w-xs text-center">
-                          Yapay Zeka ve Teknik indikatörlerin ürettiği AL veya
-                          SAT kararıdır.
-                          <br />
-                          Yanındaki puan sinyalin gücünü belirtir.
-                          <br />
-                          70 ve üzeri AL, 30 ve altı SAT sinyali üretir.
-                          <br />
-                          Tıklayarak güçlüden zayıfa sıralayabilirsiniz.
-                        </p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </th>
-                  <th
-                    className="text-right font-medium pb-2 cursor-pointer hover:text-foreground"
-                    onClick={() => handleSort("price")}
-                  >
-                    <Tooltip delayDuration={300}>
-                      <TooltipTrigger asChild>
-                        <span className="inline-flex items-center justify-end gap-1">
-                          Fiyat <Info className="w-3 h-3" />{" "}
-                          <SortIcon k="price" />
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p>Hissenin analiz anındaki son güncel fiyatıdır.</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedData && sortedData.length > 0 ? (
-                  sortedData.map((row) => (
-                    <tr
-                      key={row.symbol}
-                      className="border-b border-border/50 hover:bg-secondary/20"
-                    >
-                      <td className="py-3">
-                        <Link
-                          to="/analiz"
-                          search={{ symbol: row.symbol }}
-                          className="font-bold hover:text-primary transition-colors"
-                        >
-                          {row.symbol}
-                        </Link>
-                      </td>
-                      <td className="text-center py-3">
-                        <span
-                          className={`px-2.5 py-1 text-xs font-bold rounded-lg inline-flex items-center gap-1.5 ${
-                            row.analysis.decision === "AL"
-                              ? "bg-[color:var(--success)]/20 text-[color:var(--success)]"
-                              : "bg-destructive/20 text-destructive"
-                          }`}
-                        >
-                          {row.analysis.decision}
-                          <span className="opacity-70 font-medium">
-                            ({row.analysis.rawScore.toFixed(0)} Puan)
-                          </span>
-                        </span>
-                      </td>
-                      <td className="text-right py-3 text-xs font-bold">
-                        {row.analysis.currentPrice.toFixed(2)} {row.currency}
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td
-                      colSpan={3}
-                      className="text-center p-4 text-muted-foreground text-xs"
-                    >
-                      Analiz üretilemedi veya belirgin bir sinyal yok.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </TooltipProvider>
-      )}
-    </div>
-  );
+  return <section aria-label="Sinyal Analizi" className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4">
+    <h2 className="text-lg font-semibold">Sinyal Analizi</h2>
+    <p className="text-xs text-muted-foreground">
+      Sayfa başına 12 katalog kaydı. Son kapanışlarla hafif teknik yöntem kullanılır. Tekil AI model tahminleri ayrı hesaplanır.
+    </p>
+    <form className="flex flex-wrap gap-2" onSubmit={(event) => {
+      event.preventDefault();
+      if (request?.universe === universe && request.query === query.trim() && request.page === 0) void result.refetch();
+      else setRequest({ universe, query: query.trim(), page: 0 });
+    }}>
+      <select className={field} aria-label="Tarama evreni" value={universe} onChange={(event) => setUniverse(event.target.value as Universe)}>
+        {Object.entries(universes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>
+      <input className={field} aria-label="Tarama sembolü veya adı" placeholder="Sembol veya ad (isteğe bağlı)"
+        maxLength={120} value={query} onChange={(event) => setQuery(event.target.value)} />
+      <button className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50" disabled={result.isFetching}>Tara</button>
+      <select className={field} aria-label="Sinyal sonucu" value={decision} onChange={(event) => setDecision(event.target.value)}>
+        <option value="all">Tüm sonuçlar</option>
+        {["AL", "SAT", "BEKLE"].map((label) => <option key={label}>{label}</option>)}
+        {Object.entries(states).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>
+    </form>
+    {result.isFetching && <p role="status" className="text-sm">Katalog sayfası taranıyor…</p>}
+    {result.isError && <p role="alert" className="text-sm">Tarama tamamlanamadı. Aynı sayfayı yeniden deneyebilirsin.</p>}
+    {request && <nav className="flex flex-wrap gap-3 text-sm" aria-label="Tarama sayfaları">
+      <button className="underline disabled:opacity-40" type="button" disabled={request.page === 0 || result.isFetching}
+        onClick={() => setRequest({ ...request, page: request.page - 1 })}>Önceki sayfa</button>
+      <button className="underline disabled:opacity-40" type="button" disabled={result.isFetching} onClick={() => void result.refetch()}>Bu sayfayı yeniden tara</button>
+      <button className="underline disabled:opacity-40" type="button" disabled={!data?.hasNext || result.isFetching}
+        onClick={() => setRequest({ ...request, page: request.page + 1 })}>Sonraki sayfa</button>
+    </nav>}
+    {request && data && <>
+      <p className="text-xs text-muted-foreground">{universes[request.universe]} · {data.total} katalog kaydı · Sayfa {data.page + 1} · Bu sayfada {loaded}/{data.results.length} hesaplandı.</p>
+      {!rows?.length ? <p className="text-sm">Bu filtreyle gösterilecek kayıt yok.</p> : <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs text-muted-foreground"><tr><th className="py-2 pr-4">Varlık</th><th className="pr-4">Karar</th><th className="pr-4">Son kapanış</th><th>Veri</th></tr></thead>
+          <tbody className="divide-y divide-border">{rows.map((row) => <tr key={row.asset.id}>
+            <td className="min-w-40 py-2 pr-4">
+              <Link className="inline-block hover:text-primary" to="/analiz" search={{ asset: row.asset.id }}>
+                <strong className="text-primary underline">{row.asset.symbol}</strong>
+                <span className="block text-xs">{row.asset.name}</span>
+              </Link>
+              <span className="block text-xs">{row.asset.market} · {assetLabels[row.asset.kind]}</span>
+            </td>
+            {row.status === "ready" ? <>
+              <td className="pr-4"><strong>{row.signal.decision}</strong><span className="block text-xs">{row.signal.rawScore} puan · ham {row.signal.rawDecision}</span></td>
+              <td className="whitespace-nowrap pr-4">{row.signal.currentPrice.toLocaleString("tr-TR")} {row.asset.currency}{row.signal.unit && ` / ${row.signal.unit}`}</td>
+              <td className="text-xs">{row.signal.asOf.slice(0, 10)} · {row.signal.source}<br />{row.signal.candles} mum · {row.signal.indicatorsCount} gösterge</td>
+            </> : <td colSpan={3} className="text-sm text-muted-foreground">{states[row.status]}</td>}
+          </tr>)}</tbody>
+        </table>
+      </div>}
+    </>}
+  </section>;
 }

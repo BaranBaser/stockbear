@@ -4,9 +4,11 @@ import type { LocalDataStatus } from "@/lib/storage";
 export function LocalDataNotice({
   status,
   label = "Yerel kayıt",
+  showLocation = false,
 }: {
   status: LocalDataStatus;
   label?: string;
+  showLocation?: boolean;
 }) {
   const [backupError, setBackupError] = useState(false);
   if (!status.ready)
@@ -15,7 +17,7 @@ export function LocalDataNotice({
         Yerel kayıtlar yükleniyor…
       </p>
     );
-  if (!status.issue) return null;
+  if (!status.issue) return showLocation ? <LocalStorageLocation /> : null;
   const downloadBackup = () => {
     const raw = status.readBackup();
     if (raw === null) {
@@ -54,5 +56,13 @@ export function LocalDataNotice({
         </p>
       )}
     </div>
+  );
+}
+
+export function LocalStorageLocation() {
+  return (
+    <p className="text-xs text-muted-foreground">
+      Bu tarayıcıda saklanıyor · Cihazlar arasında eşitlenmez.
+    </p>
   );
 }

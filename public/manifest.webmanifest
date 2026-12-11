@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Stockbear",
+  "short_name": "Stockbear",
+  "lang": "tr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#090a0d",
+  "background_color": "#090a0d",
+  "icons": [
+    { "src": "/icons/stockbear-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/stockbear-logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/stockbear-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

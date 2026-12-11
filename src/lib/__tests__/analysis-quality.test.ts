@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   calcATR,
+  calcRSI,
+  calcOBV,
+  calcVWAP,
+  classifyTechnicalTrend,
   calcVolatility,
   runAIEngine,
   runSimpleTechnicalEngine,
@@ -19,6 +23,30 @@ const candles = (count = 80) =>
   });
 
 describe("analysis data quality", () => {
+  it("keeps trend thresholds symmetric and flat MACD neutral", async () => {
+    expect(classifyTechnicalTrend(99, 100)).toBe("DÜŞEN");
+    expect(classifyTechnicalTrend(101, 100)).toBe("YÜKSELEN");
+    expect(classifyTechnicalTrend(100.1, 100)).toBe("YATAY");
+    const result = await runAIEngine(candles().map((c) => ({ ...c, close: 100, high: 100, low: 100 })), "TEST");
+    expect(result.contributions.find(({ indicator }) => indicator === "MACD")?.points).toBe(0);
+    expect(result.rawScore).toBe(50 + result.contributions.reduce((sum, item) => sum + item.points, 0));
+    expect(result.rawDecision).toBe("BEKLE");
+    expect(result.decision).toBe("BEKLE");
+  });
+  it("keeps price analysis available while reporting missing volume indicators", async () => {
+    const missingVolume = candles().map((c) => ({ ...c, volume: null }));
+    const result = await runAIEngine(missingVolume, "TEST");
+    expect(result.indicators.rsi).toBeTypeOf("number");
+    expect(result.indicators.obv).toBeNull();
+    expect(result.indicators.vwap).toBeNull();
+    expect(calcOBV([1, 2], [0, 0])).toBe(0);
+    expect(calcVWAP([1, 2], [0, 0], [1, 2], [1, 2])).toBeNull();
+  });
+  it("returns neutral RSI for flat prices and preserves one-way extremes", () => {
+    expect(calcRSI(Array(45).fill(100))).toBe(50);
+    expect(calcRSI(Array.from({ length: 45 }, (_, i) => 100 + i))).toBe(100);
+    expect(calcRSI(Array.from({ length: 45 }, (_, i) => 100 - i))).toBe(0);
+  });
   it("uses observed high/low values instead of synthetic price ranges", async () => {
     const history = candles();
     const result = await runAIEngine(history, "TEST");

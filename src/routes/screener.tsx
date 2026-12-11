@@ -1,12 +1,17 @@
+import { compareOptionalNumber, formatOptionalNumber } from "@/lib/optional-financial-value";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { SharePicker } from "@/components/SharePicker";
+import { AiAnalysisTable } from "@/components/AiAnalysisTable";
+import { matchesScreenerPrice, screenerPriceIssue } from "@/lib/screener-price-filter";
 import { Filter, RefreshCw, TrendingUp, TrendingDown, BarChart3, Target, Activity } from "lucide-react";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 
 const screenerSearchSchema = z.object({
+  mode: z.literal("catalog").optional().catch(undefined),
   preset: z.enum(["hepsi", "düşükFk", "yüksekHacim", "yükselen", "52Hdüşük", "teknoloji", "bankacılık"]).optional(),
   sector: z.string().optional(),
   sort: z.enum(["changePercent", "volume", "price", "pe"]).optional(),
@@ -17,7 +22,7 @@ export const Route = createFileRoute("/screener")({
   head: () => ({
     meta: [
       { title: "Hisse Screener — stockbear" },
-      { name: "description", content: "48 BIST hissesini kriterlerinize göre filtreleyin." },
+      { name: "description", content: "BIST fiyatlarını filtreleyin veya katalogda teknik sinyal tarayın." },
       { property: "og:title", content: "Hisse Screener — stockbear" },
     ],
   }),
@@ -27,76 +32,68 @@ export const Route = createFileRoute("/screener")({
 type FilterPreset = "hepsi" | "düşükFk" | "yüksekHacim" | "yükselen" | "52Hdüşük" | "teknoloji" | "bankacılık";
 
 function ScreenerPage() {
-  const { preset: urlPreset, sector: urlSector, sort: urlSort } = Route.useSearch();
+  const { mode, preset = "hepsi", sector = "Tümü", sort: sortBy = "changePercent" } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const [preset, setPresetState] = useState<FilterPreset>((urlPreset as FilterPreset) || "hepsi");
-  const [sector, setSectorState] = useState(urlSector || "Tümü");
+  const catalogScan = mode === "catalog";
   const [minChange, setMinChange] = useState(-10);
   const [maxChange, setMaxChange] = useState(10);
   const [maxPE, setMaxPE] = useState(30);
   const [minPE, setMinPE] = useState(0);
   const [minVolume, setMinVolume] = useState(0);
-  const [minPrice, setMinPrice] = useState(0);
-  const [maxPrice, setMaxPrice] = useState(1000);
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
   const [onlyGainers, setOnlyGainers] = useState(false);
   const [onlyLosers, setOnlyLosers] = useState(false);
   const [near52Low, setNear52Low] = useState(false);
   const [near52High, setNear52High] = useState(false);
-  const [sortBy, setSortBy] = useState<"changePercent" | "volume" | "price" | "pe">((urlSort as "changePercent" | "volume" | "price" | "pe") || "changePercent");
-
   const applyFilter = (newPreset: FilterPreset, newSector: string, newSort: "changePercent" | "volume" | "price" | "pe") => {
-    setPresetState(newPreset);
-    setSectorState(newSector);
-    setSortBy(newSort);
-    navigate({ search: { preset: newPreset === "hepsi" ? undefined : newPreset, sector: newSector === "Tümü" ? undefined : newSector, sort: newSort === "changePercent" ? undefined : newSort }, replace: true });
+    void navigate({ search: { mode, preset: newPreset === "hepsi" ? undefined : newPreset, sector: newSector === "Tümü" ? undefined : newSector, sort: newSort === "changePercent" ? undefined : newSort }, replace: true });
   };
-  const setSector = (s: string) => {
-    setSectorState(s);
-    navigate({ search: { preset: preset === "hepsi" ? undefined : preset, sector: s === "Tümü" ? undefined : s, sort: sortBy === "changePercent" ? undefined : sortBy }, replace: true });
-  };
+  const priceIssue = screenerPriceIssue(minPrice, maxPrice);
 
 
-  const market = useBistData();
+  const market = useBistData(0, !catalogScan);
   const liveData = market.stocks;
   const { isLoading, refetch, isFetching, isError } = market;
 
-  const displayData = liveData.map(d => ({ ...d, pe: 0, marketCap: 0 }));
+  const displayData = liveData;
 
   const sectors = ["Tümü", ...Array.from(new Set(displayData.map((s) => s.sector)))];
 
   const filtered = useMemo(() => {
+    if (priceIssue) return [];
     let arr = [...displayData];
 
     // Preset filtreleri
-    if (preset === "düşükFk") arr = arr.filter((s) => s.pe > 0 && s.pe < 8);
-    if (preset === "yüksekHacim") arr = arr.filter((s) => s.volume > 1e9);
+    if (preset === "düşükFk") arr = arr.filter((s) => s.pe !== null && s.pe > 0 && s.pe < 8);
+    if (preset === "yüksekHacim") arr = arr.filter((s) => s.volume !== null && s.volume > 1e9);
     if (preset === "yükselen") arr = arr.filter((s) => s.changePercent > 0);
-    if (preset === "52Hdüşük") arr = arr.filter((s) => s.low52 > 0 && s.price < s.low52 * 1.15);
+    if (preset === "52Hdüşük") arr = arr.filter((s) => s.low52 !== null && s.low52 > 0 && s.price < s.low52 * 1.15);
 
     // Manuel filtreler
     if (sector !== "Tümü") arr = arr.filter((s) => s.sector === sector);
     arr = arr.filter((s) => s.changePercent >= minChange && s.changePercent <= maxChange);
     // This provider does not supply P/E data.
-    arr = arr.filter((s) => s.volume >= minVolume * 1e6);
-    arr = arr.filter((s) => s.price >= minPrice && s.price <= maxPrice);
+    if (minVolume > 0) arr = arr.filter((s) => s.volume !== null && s.volume >= minVolume * 1e6);
+    arr = arr.filter((s) => matchesScreenerPrice(s.price, minPrice, maxPrice));
     if (onlyGainers) arr = arr.filter((s) => s.changePercent > 0);
     if (onlyLosers) arr = arr.filter((s) => s.changePercent < 0);
-    if (near52Low) arr = arr.filter((s) => s.low52 > 0 && s.price < s.low52 * 1.15);
-    if (near52High) arr = arr.filter((s) => s.high52 > 0 && s.price > s.high52 * 0.85);
+    if (near52Low) arr = arr.filter((s) => s.low52 !== null && s.low52 > 0 && s.price < s.low52 * 1.15);
+    if (near52High) arr = arr.filter((s) => s.high52 !== null && s.high52 > 0 && s.price > s.high52 * 0.85);
 
     // Sıralama
     arr.sort((a, b) => {
       switch (sortBy) {
         case "changePercent": return b.changePercent - a.changePercent;
-        case "volume": return b.volume - a.volume;
+        case "volume": return compareOptionalNumber(a.volume, b.volume, false);
         case "price": return b.price - a.price;
-        case "pe": return a.pe - b.pe;
+        case "pe": return compareOptionalNumber(a.pe, b.pe, true);
         default: return 0;
       }
     });
 
     return arr;
-  }, [preset, sector, minChange, maxChange, minVolume, minPrice, maxPrice, onlyGainers, onlyLosers, near52Low, near52High, sortBy, displayData]);
+  }, [preset, sector, minChange, maxChange, minVolume, minPrice, maxPrice, priceIssue, onlyGainers, onlyLosers, near52Low, near52High, sortBy, displayData]);
 
   const resetFilters = () => {
     applyFilter("hepsi", "Tümü", "changePercent");
@@ -105,13 +102,12 @@ function ScreenerPage() {
     setMaxPE(30);
     setMinPE(0);
     setMinVolume(0);
-    setMinPrice(0);
-    setMaxPrice(1000);
+    setMinPrice("");
+    setMaxPrice("");
     setOnlyGainers(false);
     setOnlyLosers(false);
     setNear52Low(false);
     setNear52High(false);
-    setSortBy("changePercent");
   };
 
   const SectorBar = () => {
@@ -137,6 +133,14 @@ function ScreenerPage() {
 
   return (
     <AppShell>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Tarama türü">
+        <button type="button" aria-pressed={!catalogScan} onClick={() => void navigate({ search: (previous) => ({ ...previous, mode: undefined }) })}
+          className="rounded-lg border border-border px-3 py-2 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground">BIST fiyat filtreleri</button>
+        <button type="button" aria-pressed={catalogScan} onClick={() => void navigate({ search: (previous) => ({ ...previous, mode: "catalog" }) })}
+          className="rounded-lg border border-border px-3 py-2 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground">Katalog sinyal taraması</button>
+      </div>
+      {catalogScan ? <AiAnalysisTable /> : <>
+      <SharePicker label="Analiz için yatırım aracı ara" onAsset={(asset) => void navigate({ to: "/analiz", search: { asset: asset.id } })} />
       <PageHeader
         title="Hisse Screener"
         subtitle={`${displayData.length} hisse içinden kriterlerinize göre filtreleyin.`}
@@ -195,17 +199,18 @@ function ScreenerPage() {
             <div className="space-y-4">
               <div>
                 <label className="text-xs text-muted-foreground">Sektör</label>
-                <select value={sector} onChange={(e) => setSector(e.target.value)} aria-label="Sektör filtresi" className="w-full mt-1 bg-secondary border border-border rounded-lg px-3 py-2 text-sm">
+                <select value={sector} onChange={(e) => applyFilter(preset, e.target.value, sortBy)} aria-label="Sektör filtresi" className="w-full mt-1 bg-secondary border border-border rounded-lg px-3 py-2 text-sm">
                   {sectors.map((s) => <option key={s}>{s}</option>)}
                 </select>
               </div>
 
               <div>
-                <label className="text-xs text-muted-foreground">Fiyat Aralığı: {minPrice} - {maxPrice} TL</label>
+                <div className="text-xs text-muted-foreground">Fiyat aralığı (TL)</div>
                 <div className="flex gap-2 mt-1">
-                  <input type="number" value={minPrice} onChange={(e) => setMinPrice(+e.target.value)} aria-label="Minimum fiyat" className="w-1/2 bg-secondary border border-border rounded-lg px-2 py-1.5 text-xs" placeholder="Min" />
-                  <input type="number" value={maxPrice} onChange={(e) => setMaxPrice(+e.target.value)} aria-label="Maksimum fiyat" className="w-1/2 bg-secondary border border-border rounded-lg px-2 py-1.5 text-xs" placeholder="Max" />
+                  <input type="number" min={0} step="any" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} aria-label="Minimum fiyat" aria-invalid={Boolean(priceIssue)} className="w-1/2 bg-secondary border border-border rounded-lg px-2 py-1.5 text-xs" placeholder="Min" />
+                  <input type="number" min={0} step="any" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} aria-label="Maksimum fiyat" aria-invalid={Boolean(priceIssue)} className="w-1/2 bg-secondary border border-border rounded-lg px-2 py-1.5 text-xs" placeholder="Max" />
                 </div>
+                {priceIssue && <p role="alert" className="mt-1 text-xs text-destructive">{priceIssue}</p>}
               </div>
 
               <div>
@@ -250,7 +255,7 @@ function ScreenerPage() {
 
               <div>
                 <label className="text-xs text-muted-foreground">Sıralama</label>
-                <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="w-full mt-1 bg-secondary border border-border rounded-lg px-3 py-2 text-sm">
+                <select aria-label="Sıralama" value={sortBy} onChange={(e) => applyFilter(preset, sector, e.target.value as typeof sortBy)} className="w-full mt-1 bg-secondary border border-border rounded-lg px-3 py-2 text-sm">
                   <option value="changePercent">Değişim (%)</option>
                   <option value="volume">Hacim</option>
                   <option value="price">Fiyat</option>
@@ -301,8 +306,10 @@ function ScreenerPage() {
                 {filtered.map((s) => (
                   <tr key={s.symbol} className="border-b border-border hover:bg-secondary/40 transition-colors">
                     <td className="p-3">
-                      <Link to="/analiz" search={{ symbol: s.symbol }} className="font-semibold hover:text-primary">{s.symbol}</Link>
-                      <div className="text-xs text-muted-foreground truncate max-w-[100px]">{s.name}</div><div className="text-[10px] text-muted-foreground">{new Date(s.asOf).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}{market.unavailableSymbols.includes(s.symbol) ? " · Yenilenemedi" : ""}</div>
+                      <Link to="/analiz" search={{ symbol: s.symbol }} className="inline-block font-semibold hover:text-primary">
+                        {s.symbol}<span className="block max-w-[100px] truncate text-xs font-normal text-muted-foreground">{s.name}</span>
+                      </Link>
+                      <div className="text-[10px] text-muted-foreground">{new Date(s.asOf).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}{market.unavailableSymbols.includes(s.symbol) ? " · Yenilenemedi" : ""}</div>
                     </td>
                     <td className="text-muted-foreground text-xs">{s.sector}</td>
                     <td className="text-right">{typeof s.price === "number" ? s.price.toFixed(2) : s.price} TL</td>
@@ -311,9 +318,9 @@ function ScreenerPage() {
                         {s.changePercent >= 0 ? "+" : ""}{typeof s.changePercent === "number" ? s.changePercent.toFixed(2) : s.changePercent}%
                       </span>
                     </td>
-                    <td className="text-right text-muted-foreground text-xs">{(s.volume / 1e6).toFixed(0)} Mn</td>
-                    <td className="text-right text-xs">{s.pe > 0 ? s.pe.toFixed(1) : "-"}</td>
-                    <td className="text-right text-xs text-muted-foreground">{s.low52} - {s.high52}</td>
+                    <td className="text-right text-muted-foreground text-xs">{formatOptionalNumber(s.volume, (n) => `${(n / 1e6).toFixed(0)} Mn`)}</td>
+                    <td className="text-right text-xs">{s.pe !== null && s.pe > 0 ? s.pe.toFixed(1) : "-"}</td>
+                    <td className="text-right text-xs text-muted-foreground">{s.low52 ?? "—"} - {s.high52 ?? "—"}</td>
                   </tr>
                 ))}
                 {filtered.length === 0 && !isLoading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground text-sm">Eşleşen hisse bulunamadı.</td></tr>}
@@ -322,6 +329,7 @@ function ScreenerPage() {
           </div>
         </div>
       </div>
+      </>}
     </AppShell>
   );
 }
