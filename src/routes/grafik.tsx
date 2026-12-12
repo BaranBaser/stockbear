@@ -12,7 +12,7 @@ import { useLivePrice } from "@/lib/useLivePrice";
 import { z } from "zod";
 import { calcRSI, calcWilliamsR } from "@/lib/ml.engine";
 import { useAuth } from "@/lib/useAuth";
-import { compareChartPings, drawingTools, useChartPings, type DrawingTool, type DrawingAnchor } from "@/lib/chart-pings";
+import { compareChartPings, drawingTools, getChartPingSuccessor, useChartPings, type DrawingTool, type DrawingAnchor } from "@/lib/chart-pings";
 import { moveChartSelection } from "@/lib/chart-keyboard";
 import { createDrawingLayer } from "@/lib/chart-drawing-layer";
 import { findDrawingIntersections, type DrawingIntersection } from "@/lib/chart-intersections";
@@ -487,10 +487,7 @@ function GrafikPage() {
         .filter((ping) => ping.symbol === symbol)
         .sort((a, b) => a.seriesId.localeCompare(b.seriesId) || a.sequence - b.sequence);
       for (const ping of orderedPings) {
-        const next = orderedPings.find((candidate) =>
-          candidate.seriesId === ping.seriesId &&
-          candidate.sequence > ping.sequence,
-        );
+        const next = getChartPingSuccessor(orderedPings, ping);
         if (!next) continue;
         const startTime = resolveAnchorTime(ping.time);
         const endTime = resolveAnchorTime(next.time);
@@ -904,10 +901,11 @@ function GrafikPage() {
             <table className="w-full text-xs"><thead><tr className="text-left text-muted-foreground"><th className="py-2">İşaret</th><th>Saat</th><th>Fiyat</th><th>Sonraki ping</th><th>Etiket / not</th><th></th></tr></thead><tbody>
               {pingState.data.pings.filter((ping) => ping.symbol === symbol).sort((a, b) => a.seriesId.localeCompare(b.seriesId) || a.sequence - b.sequence).map((ping) => {
                 const series = pingState.data.series.find((item) => item.id === ping.seriesId);
-                const next = pingState.data.pings.find((candidate) => candidate.seriesId === ping.seriesId && candidate.symbol === ping.symbol && candidate.sequence === ping.sequence + 1);
+                const next = getChartPingSuccessor(pingState.data.pings, ping);
                 const difference = next ? compareChartPings(ping, next) : null;
                 const durationMinutes = difference ? Math.round(Math.abs(difference.elapsedMilliseconds) / 60_000) : null;
-                return <tr key={ping.id} className="border-t border-border"><td className="py-2">{series?.name} {String(ping.sequence).padStart(2, "0")}</td><td>{new Date(ping.time).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</td><td>{ping.price.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td>{next && difference ? `${String(next.sequence).padStart(2, "0")} · ${next.price.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${formatPingDifference(difference.priceDelta, difference.percentDelta)} · ${durationMinutes} dk` : "—"}</td><td><form className="flex gap-1" onSubmit={(event) => { event.preventDefault(); const values = new FormData(event.currentTarget); void pingState.store.updatePing(ping.id, { label: String(values.get("label")) || undefined, note: String(values.get("note")) || undefined, side: (String(values.get("side")) || undefined) as "buy" | "sell" | undefined }); }}><input aria-label="Ping etiketi düzenle" name="label" maxLength={64} defaultValue={ping.label ?? ""} className="w-24 rounded border border-border bg-background px-1" /><input aria-label="Ping notu düzenle" name="note" maxLength={240} defaultValue={ping.note ?? ""} className="w-28 rounded border border-border bg-background px-1" /><select aria-label="Ping yön etiketi düzenle" name="side" defaultValue={ping.side ?? ""} className="rounded border border-border bg-background"><option value="">—</option><option value="buy">Alış</option><option value="sell">Satış</option></select><button type="submit" className="underline">Kaydet</button></form></td><td className="text-right"><button aria-label="Ping sil" onClick={() => pingState.store.removePing(ping.id)} className="text-muted-foreground">Sil</button></td></tr>;
+                const linkOptions = pingState.data.pings.filter((candidate) => candidate.seriesId === ping.seriesId && candidate.symbol === ping.symbol && candidate.sequence > ping.sequence).sort((a, b) => a.sequence - b.sequence);
+                return <tr key={ping.id} className="border-t border-border"><td className="py-2">{series?.name} {String(ping.sequence).padStart(2, "0")}</td><td>{new Date(ping.time).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</td><td>{ping.price.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td><div>{next && difference ? `${String(next.sequence).padStart(2, "0")} · ${next.price.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${formatPingDifference(difference.priceDelta, difference.percentDelta)} · ${durationMinutes} dk` : "—"}</div><select aria-label={`${series?.name ?? "Ping"} ${ping.sequence} bağlantı hedefi`} value={ping.nextPingId ?? ""} onChange={(event) => void pingState.store.updatePing(ping.id, { nextPingId: event.target.value || undefined })} className="mt-1 max-w-36 rounded border border-border bg-background"><option value="">Sıradaki otomatik</option>{linkOptions.map((candidate) => <option key={candidate.id} value={candidate.id}>{String(candidate.sequence).padStart(2, "0")} · {candidate.label || candidate.price}</option>)}</select></td><td><form className="flex gap-1" onSubmit={(event) => { event.preventDefault(); const values = new FormData(event.currentTarget); void pingState.store.updatePing(ping.id, { label: String(values.get("label")) || undefined, note: String(values.get("note")) || undefined, side: (String(values.get("side")) || undefined) as "buy" | "sell" | undefined }); }}><input aria-label="Ping etiketi düzenle" name="label" maxLength={64} defaultValue={ping.label ?? ""} className="w-24 rounded border border-border bg-background px-1" /><input aria-label="Ping notu düzenle" name="note" maxLength={240} defaultValue={ping.note ?? ""} className="w-28 rounded border border-border bg-background px-1" /><select aria-label="Ping yön etiketi düzenle" name="side" defaultValue={ping.side ?? ""} className="rounded border border-border bg-background"><option value="">—</option><option value="buy">Alış</option><option value="sell">Satış</option></select><button type="submit" className="underline">Kaydet</button></form></td><td className="text-right"><button aria-label="Ping sil" onClick={() => pingState.store.removePing(ping.id)} className="text-muted-foreground">Sil</button></td></tr>;
               })}
             </tbody></table>
           </div>

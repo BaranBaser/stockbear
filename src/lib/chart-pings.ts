@@ -17,6 +17,7 @@ const pingSchema = z.object({
   label: z.string().trim().max(64).optional(),
   note: z.string().trim().max(240).optional(),
   side: z.enum(["buy", "sell"]).optional(),
+  nextPingId: z.string().uuid().optional(),
   createdAt: z.string().datetime({ offset: true }),
 }).strict();
 export const drawingTools = { trend: "Trend", horizontal: "Yatay", vertical: "Dikey", rectangle: "Dikdörtgen" } as const;
@@ -46,7 +47,11 @@ const documentSchema = z.object({
   new Set(value.drawings.map((item) => item.id)).size === value.drawings.length &&
   new Set(value.pings.map((ping) => ping.id)).size === value.pings.length &&
   value.pings.every((ping) => value.series.some((series) => series.id === ping.seriesId)) &&
-  value.pings.every((ping) => value.pings.filter((candidate) => candidate.seriesId === ping.seriesId && candidate.sequence === ping.sequence).length === 1),
+  value.pings.every((ping) => value.pings.filter((candidate) => candidate.seriesId === ping.seriesId && candidate.sequence === ping.sequence).length === 1) &&
+  value.pings.every((ping) => !ping.nextPingId || value.pings.some((candidate) =>
+    candidate.id === ping.nextPingId && candidate.id !== ping.id &&
+    candidate.seriesId === ping.seriesId && candidate.symbol === ping.symbol && candidate.sequence > ping.sequence,
+  )),
 );
 
 export type ChartPing = z.infer<typeof pingSchema>;
@@ -68,6 +73,12 @@ export function compareChartPings(
     percentDelta: percentChange(start.price, end.price),
     elapsedMilliseconds: Date.parse(end.time) - Date.parse(start.time),
   };
+}
+
+export function getChartPingSuccessor(pings: readonly ChartPing[], ping: ChartPing) {
+  if (ping.nextPingId) return pings.find((candidate) => candidate.id === ping.nextPingId);
+  return pings.filter((candidate) => candidate.seriesId === ping.seriesId && candidate.symbol === ping.symbol && candidate.sequence > ping.sequence)
+    .sort((a, b) => a.sequence - b.sequence)[0];
 }
 
 export function createChartPingStore(
@@ -206,7 +217,7 @@ export function createChartPingStore(
         };
       });
     },
-    updatePing(id: string, changes: Pick<ChartPing, "label" | "note" | "side">) {
+    updatePing(id: string, changes: Pick<ChartPing, "label" | "note" | "side" | "nextPingId">) {
       return updateLocked((current) => ({
         ...current,
         pings: current.pings.map((ping) => ping.id === id ? { ...ping, ...changes } : ping),
@@ -215,7 +226,9 @@ export function createChartPingStore(
     removePing(id: string) {
       return updateLocked((current) => ({
         ...current,
-        pings: current.pings.filter((ping) => ping.id !== id),
+        pings: current.pings.filter((ping) => ping.id !== id).map((ping) => ping.nextPingId === id
+          ? { ...ping, nextPingId: undefined }
+          : ping),
       }));
     },
   };

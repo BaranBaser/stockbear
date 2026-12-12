@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareChartPings, createChartPingStore } from "../chart-pings";
+import { compareChartPings, createChartPingStore, getChartPingSuccessor } from "../chart-pings";
 
 function memoryStorage() {
   const values = new Map<string, string>();
@@ -67,6 +67,35 @@ describe("chart ping persistence", () => {
     expect(await store.updatePing(ping.id, { label: "Retest", note: undefined, side: "sell" })).toBe(true);
     expect(createChartPingStore("scope", () => storage, async () => true, () => id(2)).getSnapshot().data.pings[0]).toMatchObject({ label: "Retest", side: "sell" });
     expect(createChartPingStore("scope", () => storage, async () => true, () => id(2)).getSnapshot().data.pings[0].note).toBeUndefined();
+  });
+
+  it("edits a forward link within the same series and safely restores automatic links after target deletion", async () => {
+    const { storage } = memoryStorage();
+    const store = createChartPingStore("scope", () => storage, async (_name, action) => { action(); return true; }, (() => { let n = 1; return () => id(n++); })());
+    await store.addSeries("Alfa");
+    const seriesId = store.getSnapshot().data.series[0].id;
+    for (let i = 0; i < 3; i++) await store.addPing({ seriesId, symbol: "MGROS", time: `2026-12-10T10:0${i}:00.000Z`, price: 100 + i });
+    const [first, second, third] = store.getSnapshot().data.pings;
+    expect(getChartPingSuccessor([first, second, third], first)?.id).toBe(second.id);
+    expect(await store.updatePing(first.id, { nextPingId: third.id })).toBe(true);
+    expect(getChartPingSuccessor(store.getSnapshot().data.pings, store.getSnapshot().data.pings[0])?.id).toBe(third.id);
+    expect(await store.removePing(third.id)).toBe(true);
+    const [restoredFirst, restoredSecond] = store.getSnapshot().data.pings;
+    expect(restoredFirst.nextPingId).toBeUndefined();
+    expect(getChartPingSuccessor([restoredFirst, restoredSecond], restoredFirst)?.id).toBe(restoredSecond.id);
+  });
+
+  it("rejects links to another symbol or backward in the sequence", async () => {
+    const { storage } = memoryStorage();
+    let nextId = 1;
+    const store = createChartPingStore("scope", () => storage, async (_name, action) => { action(); return true; }, () => id(nextId++));
+    await store.addSeries("Alfa");
+    const seriesId = store.getSnapshot().data.series[0].id;
+    await store.addPing({ seriesId, symbol: "MGROS", time: "2026-12-10T10:00:00.000Z", price: 100 });
+    await store.addPing({ seriesId, symbol: "THYAO", time: "2026-12-10T10:01:00.000Z", price: 101 });
+    const [first, second] = store.getSnapshot().data.pings;
+    expect(await store.updatePing(first.id, { nextPingId: second.id })).toBe(false);
+    expect(store.getSnapshot().data.pings[0].nextPingId).toBeUndefined();
   });
 
   it("allocates series sequence transactionally under concurrent additions", async () => {
