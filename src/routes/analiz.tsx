@@ -3,7 +3,8 @@ import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
 import { formatPercentChangeFixed, formatShareVolume } from "@/lib/decimal";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
+import { OhlcvChart } from "@/components/OhlcvChart";
+import { AppShell, PageHeader } from "@/components/AppShell";
 import { searchShares } from "@/lib/catalog";
 import { stocks, findStock, SECTOR_MAP } from "@/lib/market-data";
 import { useServerFn } from "@tanstack/react-start";
@@ -177,10 +178,6 @@ function AnalizPage() {
     };
   }, [history]);
 
-  const color = stock.change >= 0 ? "oklch(0.72 0.19 145)" : "oklch(0.65 0.22 25)";
-
-  const chartData = history.map(h => h.close);
-
   const ranges = [
     { k: "5d", l: "5G" },
     { k: "1mo", l: "1A" },
@@ -334,7 +331,7 @@ function AnalizPage() {
             <Link to="/grafik" search={{ symbol: stock.symbol }} className="inline-flex rounded-lg border border-border px-3 py-2 text-sm text-primary hover:border-primary/40">
               Ayrıntılı OHLCV grafiği, pingler ve çizimler
             </Link>
-            {chartData.length > 1 && <Sparkline data={chartData} color={color} height={260} width={800} />}
+            {history.length > 0 && <OhlcvChart key={stock.symbol + timeRange} history={history} symbol={stock.symbol} />}
 
             {history.length > 0 && (
               <div className="flex items-center gap-1 mt-2 text-[10px] text-muted-foreground">

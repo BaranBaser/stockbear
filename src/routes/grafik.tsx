@@ -1,4 +1,6 @@
 import type { IChartApi, LogicalRange, SeriesMarker, UTCTimestamp } from "lightweight-charts";
+import { CandleDetails } from "@/components/CandleDetails";
+import { addCandles, candleSeriesData } from "@/lib/ohlcv-chart";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -188,15 +190,7 @@ function GrafikPage() {
     }
   }, [symbol, range, interval]);
 
-  const candleData = useMemo(() => {
-    return history.map((p: { date: string; open: number; high: number; low: number; close: number }) => ({
-      time: Math.floor(new Date(p.date).getTime() / 1000) as unknown as number,
-      open: p.open,
-      high: p.high,
-      low: p.low,
-      close: p.close,
-    }));
-  }, [history]);
+  const candleData = useMemo(() => candleSeriesData(history), [history]);
 
   const resolveAnchorTime = useMemo(() => {
     const barsByTime = new Map(candleData.map((bar) => [bar.time, bar.time as UTCTimestamp]));
@@ -206,7 +200,7 @@ function GrafikPage() {
     return (date: string) => {
       const milliseconds = Date.parse(date);
       const seconds = Math.floor(milliseconds / 1000);
-      const exact = barsByTime.get(seconds);
+      const exact = barsByTime.get(seconds as UTCTimestamp);
       if (exact !== undefined) return exact;
       if (barsByDay) return barsByDay.get(marketDay(milliseconds));
       let left = 0;
@@ -332,7 +326,8 @@ function GrafikPage() {
     let cleanupPointer: (() => void) | undefined;
 
     const init = async () => {
-      const { createChart, CandlestickSeries, LineSeries, createSeriesMarkers } = await import("lightweight-charts");
+      const charts = await import("lightweight-charts");
+      const { createChart, LineSeries, createSeriesMarkers } = charts;
 
       if (cancelled || !chartContainerRef.current) return;
 
@@ -350,16 +345,7 @@ function GrafikPage() {
         timeScale: { timeVisible: interval !== "1d", borderColor: "#7f8897" },
       });
 
-      const candleSeries = chart.addSeries(CandlestickSeries, {
-        upColor: "#22c55e",
-        downColor: "#ef4444",
-        borderUpColor: "#22c55e",
-        borderDownColor: "#ef4444",
-        wickUpColor: "#22c55e",
-        wickDownColor: "#ef4444",
-      });
-
-      candleSeries.setData(candleData.map(point => ({ ...point, time: point.time as UTCTimestamp })));
+      const candleSeries = addCandles(chart, charts, candleData);
       const inspect = ({ time }: { time?: unknown }) => {
         if (typeof time === "number") setInspectedTime(time);
       };
@@ -811,19 +797,7 @@ function GrafikPage() {
             <p className="mb-2 text-xs text-muted-foreground">
               Destek/direnç işaretleri iki sonraki mumla; K+/K− kırılım işaretleri ise 20 önceki seans aralığını aşan kapanışla doğrulanır. Kısmi son mum işaretlenmez.
             </p>
-            {inspectedBar && (
-              <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1 break-all text-xs tabular-nums" role="status" aria-live="polite" aria-label="Seçili mum bilgileri">
-                <time dateTime={inspectedBar.date}>Kaynak zamanı: {inspectedBar.date}</time>
-                {inspectedBar.partial && <span>Tamamlanmamış mum</span>}
-                {[
-                  ["Açılış", inspectedBar.decimalText?.open ?? inspectedBar.open],
-                  ["Yüksek", inspectedBar.decimalText?.high ?? inspectedBar.high],
-                  ["Düşük", inspectedBar.decimalText?.low ?? inspectedBar.low],
-                  ["Kapanış", inspectedBar.decimalText?.close ?? inspectedBar.close],
-                  ["Hacim", inspectedBar.volumeMissing ? undefined : inspectedBar.decimalText?.volume ?? inspectedBar.volume],
-                ].map(([label, value]) => <span key={label}>{label}: {value ?? "—"}</span>)}
-              </div>
-            )}
+            {inspectedBar && <CandleDetails candle={inspectedBar} />}
             <div
               ref={chartContainerRef}
               className="w-full"

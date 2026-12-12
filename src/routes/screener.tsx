@@ -1,4 +1,6 @@
 import { MarketDataStatus } from "@/components/MarketDataStatus";
+import { OhlcvChart } from "@/components/OhlcvChart";
+import { historyThroughSource } from "@/lib/ohlcv-chart";
 import type { MarketQuote } from "@/lib/market-feed";
 import { useBistData } from "@/lib/useBistData";
 import { compareDecimal, comparePercentChange, comparePriceReturns, formatShareVolume } from "@/lib/decimal";
@@ -9,7 +11,7 @@ import { Filter, RefreshCw, TrendingUp, TrendingDown, BarChart3, Activity } from
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { fetchBistSessionSignals } from "@/lib/ai.functions";
+import { fetchBistSessionSignals, fetchStockHistory } from "@/lib/ai.functions";
 import { z } from "zod";
 
 const screenerSearchSchema = z.object({
@@ -46,8 +48,10 @@ function ScreenerPage() {
   const { preset: urlPreset, sector: urlSector, sort: urlSort } = Route.useSearch();
   const navigate = Route.useNavigate();
   const fetchSessionSignals = useServerFn(fetchBistSessionSignals);
+  const fetchHistory = useServerFn(fetchStockHistory);
   const [signalDate, setSignalDate] = useState("");
   const [signalOffset, setSignalOffset] = useState(0);
+  const [chartSymbol, setChartSymbol] = useState("");
   const sessionSignalsQuery = useQuery({
     queryKey: ["bist-session-signals", signalDate, signalOffset],
     queryFn: () => fetchSessionSignals({ data: { date: signalDate, offset: signalOffset } }),
@@ -55,6 +59,16 @@ function ScreenerPage() {
     retry: false,
     staleTime: 300_000,
   });
+  const chartRow = sessionSignalsQuery.data?.items.find((row) => row.symbol === chartSymbol);
+  const chartSource = chartRow?.analysis.asOf;
+  const chartHistory = useQuery({
+    queryKey: ["session-chart-history", chartSymbol],
+    queryFn: () => fetchHistory({ data: { symbol: chartSymbol, range: "1y" } }),
+    enabled: !!chartSource,
+    staleTime: 300_000,
+    retry: false,
+  });
+  const chartBars = useMemo(() => historyThroughSource(chartHistory.data ?? [], chartSource ?? "").slice(-50), [chartHistory.data, chartSource]);
   const [preset, setPresetState] = useState<FilterPreset>((urlPreset as FilterPreset) || "hepsi");
   const [sector, setSectorState] = useState(urlSector || "Tümü");
   const [minChange, setMinChange] = useState("");
@@ -193,6 +207,18 @@ function ScreenerPage() {
         {sessionSignalsQuery.isError && <p role="alert" className="text-xs text-destructive">Tarama yapılamadı: {sessionSignalsQuery.error instanceof Error ? sessionSignalsQuery.error.message : "Kaynak verisi alınamadı."}</p>}
         {sessionSignalsQuery.data && <div aria-live="polite" className="space-y-2">
           <p className="text-xs text-muted-foreground">{sessionSignalsQuery.data.loadedCount} sembol yüklendi · {sessionSignalsQuery.data.failedSymbols.length} başarısız · {sessionSignalsQuery.data.skippedSymbols.length} süre nedeniyle atlandı · yalnız bu sayfa: {sessionSignalsQuery.data.requestedCount}/{sessionSignalsQuery.data.universeCount}</p>
+          {sessionSignalsQuery.data.items.length > 0 && (
+            <label className="flex flex-wrap items-center gap-2 text-sm">
+              Kaynak seans grafiği
+              <select value={chartRow?.symbol ?? ""} onChange={(event) => setChartSymbol(event.target.value)} className="rounded border border-border bg-background px-2 py-1">
+                <option value="">Sembol seçin</option>
+                {sessionSignalsQuery.data.items.map((row) => <option key={row.symbol}>{row.symbol}</option>)}
+              </select>
+            </label>
+          )}
+          {chartRow && (chartHistory.isFetching ? <p role="status">Kaynak mumlar yükleniyor…</p>
+            : chartBars.length > 0 ? <OhlcvChart key={chartSymbol + chartSource} history={chartBars} symbol={chartSymbol} />
+              : <p role="status">Seçili sinyalin kaynak mumu alınamadı.</p>)}
           <div className="overflow-x-auto">
             <table className="w-full text-xs"><thead><tr className="text-left text-muted-foreground"><th className="py-2">Sembol</th><th>Sinyal / puan ve açıklama</th><th>Kaynak kapanışı</th><th>Sonraki seans</th><th>Gerçek kapanış / yön</th></tr></thead><tbody>
               {sessionSignalsQuery.data.items.map((row) => <tr key={row.symbol} className="border-t border-border"><td className="py-2 font-semibold"><Link to="/grafik" search={{ symbol: row.symbol }}>{row.symbol}</Link></td><td>{row.analysis.decision} · {row.analysis.rawScore} puan · {row.analysis.explanation?.join("; ")}</td><td>{row.analysis.currentPriceText?.replace(".", ",")} {row.currency}</td><td>{row.analysis.targetSessionDate ?? "—"}</td><td>{row.analysis.targetCloseText?.replace(".", ",")} · {row.analysis.outcome === undefined ? "—" : row.analysis.outcome > 0 ? "Yükseldi" : row.analysis.outcome < 0 ? "Düştü" : "Değişmedi"}</td></tr>)}

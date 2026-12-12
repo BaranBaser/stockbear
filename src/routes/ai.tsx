@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { OhlcvChart } from "@/components/OhlcvChart";
+import { historyThroughSource } from "@/lib/ohlcv-chart";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import {
   fetchSingleAiAnalysis,
@@ -86,6 +88,8 @@ function BacktestSection({ symbol }: { symbol: string }) {
   }, [historyData, symbol]);
   const availableReplayDate = replayDate || sessionReplay.rows.at(-1)?.sessionDate || "";
   const selectedReplayRows = sessionReplay.rows.filter((row) => row.sessionDate === availableReplayDate);
+  const replaySource = selectedReplayRows[0]?.sourceTimestamp;
+  const replayChart = useMemo(() => historyThroughSource(historyData ?? [], replaySource ?? "").slice(-50), [historyData, replaySource]);
   const loading = historyLoading || engineLoading;
   return (
     <div className="bg-card border border-border p-5 rounded-xl shadow-sm">
@@ -154,6 +158,7 @@ function BacktestSection({ symbol }: { symbol: string }) {
                   </tbody></table>
                 </div>
               )}
+              {replayChart.length > 0 && <OhlcvChart key={symbol + availableReplayDate} history={replayChart} symbol={symbol} />}
             </section>
           )}
           <Link to="/grafik" search={{ symbol }} className="mb-3 inline-flex rounded-lg border border-border px-3 py-2 text-sm text-primary hover:border-primary/40">
