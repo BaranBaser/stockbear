@@ -1,5 +1,5 @@
-import { fetchJson } from "./http";
-import { percentChange, subtractDecimal } from "./decimal";
+import { fetchText } from "./http";
+import { compareDecimal, percentChange, subtractDecimal } from "./decimal";
 import { z } from "zod";
 
 const symbolSchema = z
@@ -25,6 +25,25 @@ const chartSchema = z.object({ meta: metadataSchema }).passthrough();
 const historyChartSchema = chartSchema.extend({ meta: metadataSchema.catch({}) });
 type YahooChart = z.infer<typeof chartSchema>;
 const receivedAt = new WeakMap<object, string>();
+const providerDecimals = new WeakMap<object, Record<string, string>>();
+const quoteDecimalKeys = ["regularMarketPrice", "previousClose", "chartPreviousClose",
+  "regularMarketDayHigh", "regularMarketDayLow", "regularMarketVolume",
+  "fiftyTwoWeekHigh", "fiftyTwoWeekLow"] as const;
+type QuoteDecimalKey = (typeof quoteDecimalKeys)[number];
+
+// Node 24 supplies the original JSON numeric token to the reviver.
+// Keep the number for geometry/models and its source text for display and arithmetic.
+function parseProviderJSON(text: string): unknown {
+  return JSON.parse(text, function (this: object, key, value, context?: { source?: string }) {
+    if (typeof value === "number" && context?.source && context.source.length <= 128 &&
+      (Array.isArray(this) || quoteDecimalKeys.some((field) => field === key))) {
+      const fields = providerDecimals.get(this) ?? Object.create(null) as Record<string, string>;
+      fields[key] = context.source;
+      providerDecimals.set(this, fields);
+    }
+    return value;
+  });
+}
 const positive = z.number().finite().positive();
 const nonnegative = z.number().finite().nonnegative();
 const optionalNumber = (value: unknown) =>
@@ -34,15 +53,15 @@ const isoTime = (value: unknown) =>
 
 export function parseQuote(value: unknown, expectedSymbol?: string) {
   const { meta } = chartSchema.parse(value);
+  const decimalText: Partial<Record<QuoteDecimalKey, string>> | undefined = providerDecimals.get((value as YahooChart).meta);
   const fetchedAt = receivedAt.get(value as object) ?? new Date().toISOString();
   const symbol = z.string().min(1).parse(meta.symbol);
   if (expectedSymbol && symbol.toUpperCase() !== expectedSymbol.toUpperCase())
     throw new Error("Veri sembolü eşleşmiyor.");
   const currency = readMarketCurrency(meta, expectedSymbol ?? symbol);
   const price = positive.parse(meta.regularMarketPrice);
-  const prevClose = positive.parse(
-    meta.previousClose ?? meta.chartPreviousClose,
-  );
+  const prevCloseKey = meta.previousClose == null ? "chartPreviousClose" : "previousClose";
+  const prevClose = positive.parse(meta[prevCloseKey]);
   const asOf = isoTime(meta.regularMarketTime);
   if (Date.parse(asOf) > Date.now())
     throw new Error("Veri sağlayıcısının zaman damgası gelecekte.");
@@ -52,8 +71,9 @@ export function parseQuote(value: unknown, expectedSymbol?: string) {
     name: String(meta.shortName || meta.longName || symbol),
     price,
     prevClose,
-    change: subtractDecimal(price, prevClose),
-    changePercent: percentChange(prevClose, price) ?? 0,
+    decimalText,
+    change: subtractDecimal(decimalText?.regularMarketPrice ?? price, decimalText?.[prevCloseKey] ?? prevClose),
+    changePercent: percentChange(decimalText?.[prevCloseKey] ?? prevClose, decimalText?.regularMarketPrice ?? price) ?? 0,
     high: optionalNumber(meta.regularMarketDayHigh),
     low: optionalNumber(meta.regularMarketDayLow),
     volume: optionalNumber(meta.regularMarketVolume),
@@ -91,6 +111,8 @@ export type HistoryPoint = {
   close: number;
   volume: number;
   partial?: boolean;
+  volumeMissing?: true;
+  decimalText?: Partial<Record<"open" | "high" | "low" | "close" | "volume", string>>;
 };
 
 export function parseHistory(value: unknown): HistoryPoint[] {
@@ -133,19 +155,28 @@ export function parseHistory(value: unknown): HistoryPoint[] {
     )
       return;
     const [open, high, low, close] = values as number[];
-    if (
-      low > Math.min(open, close) ||
-      high < Math.max(open, close) ||
-      low > high
-    )
-      return;
+    const decimalText: NonNullable<HistoryPoint["decimalText"]> = {};
+    for (const field of ["open", "high", "low", "close", "volume"] as const) {
+      const column = quote[field];
+      const token = column && providerDecimals.get(column)?.[i];
+      if (token !== undefined && (field !== "volume" || nonnegative.safeParse(column?.[i]).success))
+        decimalText[field] = token;
+    }
+    const exactLow = decimalText.low ?? low;
+    const exactHigh = decimalText.high ?? high;
+    const exactOpen = decimalText.open ?? open;
+    const exactClose = decimalText.close ?? close;
+    if (compareDecimal(exactLow, exactOpen) > 0 || compareDecimal(exactLow, exactClose) > 0 ||
+      compareDecimal(exactHigh, exactOpen) < 0 || compareDecimal(exactHigh, exactClose) < 0) return;
     rows.set(time as number, {
+      ...(Object.keys(decimalText).length > 0 && { decimalText }),
       date: isoTime(time),
       open,
       high,
       low,
       close,
       volume: optionalNumber(quote.volume?.[i]),
+      ...(!nonnegative.safeParse(quote.volume?.[i]).success && { volumeMissing: true as const }),
     });
   });
   if (!rows.size) throw new Error("Geçerli geçmiş veri bulunamadı.");
@@ -245,7 +276,7 @@ export function createYahooClient(
       );
     const request = (async () => {
       const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${new URLSearchParams({ range, interval })}`;
-      const json = (await fetchJson(
+      const json = parseProviderJSON(await fetchText(
         url,
         { headers: { "User-Agent": "Mozilla/5.0" } },
         timeoutMs,
@@ -254,6 +285,9 @@ export function createYahooClient(
       const result = json.chart?.result?.[0];
       const data = purpose === "quote" ? chartSchema.parse(result) : historyChartSchema.parse(result);
       receivedAt.set(data, new Date().toISOString());
+      const rawMeta = (result as YahooChart).meta;
+      const rawDecimals = rawMeta && providerDecimals.get(rawMeta);
+      if (rawDecimals) providerDecimals.set(data.meta, rawDecimals);
       if (purpose === "quote") {
         parseQuote(data, symbol);
       } else {

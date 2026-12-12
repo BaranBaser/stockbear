@@ -1,3 +1,4 @@
+import { compareDecimal, comparePercentChange, comparePriceReturns } from "../decimal";
 import { describe, expect, it } from "vitest";
 import {
   format52WeekRange,
@@ -38,4 +39,14 @@ describe("screener numeric boundaries", () => {
     expect(rankTopMovers(rows, "gainers")[0].changePercent).toBe(9.01);
     expect(rankTopMovers(rows, "losers")[0].changePercent).toBe(-3.01);
   });
+});
+
+it("distinguishes exact returns and thresholds before display rounding", () => {
+  expect(comparePercentChange("0.30", "0.32997", "10")).toBe(-1);
+  expect(comparePercentChange("0.30", "0.33", "10")).toBe(0);
+  expect(comparePercentChange("0.30", "0.33003", "10")).toBe(1);
+  expect(comparePriceReturns("1", "1.10000000000000001", "30", "33")).toBe(1);
+  expect(compareDecimal("1000.00000000000000001", "1000")).toBe(1);
+  expect(isNear52WeekLow("114.99999999999999999", "100")).toBe(true);
+  expect(isNear52WeekLow("115.00000000000000000", "100")).toBe(false);
 });

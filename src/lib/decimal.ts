@@ -1,7 +1,7 @@
 type DecimalParts = { coefficient: bigint; scale: number };
 
-function decimalParts(value: number): DecimalParts {
-  if (!Number.isFinite(value)) throw new Error("Ondalık değer sonlu olmalıdır.");
+function decimalParts(value: number | string): DecimalParts {
+  if (typeof value === "number" && !Number.isFinite(value)) throw new Error("Ondalık değer sonlu olmalıdır.");
   const match = String(value).match(
     /^([+-]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/i,
   );
@@ -9,6 +9,8 @@ function decimalParts(value: number): DecimalParts {
 
   const fraction = match[3] ?? "";
   const exponent = Number(match[4] ?? 0);
+  if (Math.abs(exponent) > 400 || String(value).length > 512)
+    throw new Error("Ondalık değer desteklenen aralığın dışında.");
   let coefficient = BigInt(`${match[1]}${match[2]}${fraction}`);
   let scale = fraction.length - exponent;
   if (scale < 0) {
@@ -18,7 +20,7 @@ function decimalParts(value: number): DecimalParts {
   return { coefficient, scale };
 }
 
-function alignDecimals(left: number, right: number) {
+function alignDecimals(left: number | string, right: number | string) {
   const a = decimalParts(left);
   const b = decimalParts(right);
   const scale = Math.max(a.scale, b.scale);
@@ -29,15 +31,38 @@ function alignDecimals(left: number, right: number) {
   };
 }
 
-export function subtractDecimal(left: number, right: number): number {
+export function compareDecimal(left: number | string, right: number | string): number {
+  const { left: a, right: b } = alignDecimals(left, right);
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+export function comparePercentChange(start: number | string, end: number | string, bound: number | string) {
+  const { left, right } = alignDecimals(start, end);
+  if (left <= 0n) throw new Error("Getiri başlangıç değeri pozitif olmalıdır.");
+  const { coefficient, scale } = decimalParts(bound);
+  const difference = (right - left) * 100n * 10n ** BigInt(scale) - left * coefficient;
+  return difference < 0n ? -1 : difference > 0n ? 1 : 0;
+}
+
+export function comparePriceReturns(
+  startA: number | string, endA: number | string, startB: number | string, endB: number | string,
+) {
+  const a = alignDecimals(startA, endA);
+  const b = alignDecimals(startB, endB);
+  if (a.left <= 0n || b.left <= 0n) throw new Error("Getiri başlangıç değeri pozitif olmalıdır.");
+  const difference = a.right * b.left - b.right * a.left;
+  return difference < 0n ? -1 : difference > 0n ? 1 : 0;
+}
+
+export function subtractDecimal(left: number | string, right: number | string): number {
   const aligned = alignDecimals(left, right);
-  return Number(aligned.left - aligned.right) / 10 ** aligned.scale;
+  return Number((aligned.left - aligned.right).toString() + "e-" + aligned.scale);
 }
 
 /** Returns a ratio rounded half away from zero to the requested decimal places. */
 export function percentChange(
-  start: number,
-  end: number,
+  start: number | string,
+  end: number | string,
   places = 8,
 ): number | null {
   if (!Number.isInteger(places) || places < 0 || places > 12) return null;

@@ -255,16 +255,16 @@ function PiyasaPage() {
                     <div className="text-xs text-muted-foreground truncate max-w-[120px]">{s.name}</div><div className="text-[10px] text-muted-foreground">{new Date(s.asOf).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}{market.unavailableSymbols.includes(s.symbol) ? " · Yenilenemedi" : ""}</div>
                   </td>
                   <td className="text-muted-foreground text-xs">{s.sector}</td>
-                  <td className="text-right font-medium">{typeof s.price === "number" ? s.price.toFixed(2) : s.price} TL</td>
+                  <td className="text-right font-medium">{(s.decimalText?.regularMarketPrice ?? String(s.price)).replace(".", ",")} {s.currency}</td>
                   <td className="text-right">
                     <span className={`inline-flex items-center gap-1 font-semibold ${s.changePercent >= 0 ? "text-[color:var(--success)]" : "text-destructive"}`}>
                       {s.changePercent >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                      {s.changePercent >= 0 ? "+" : ""}{typeof s.changePercent === "number" ? s.changePercent.toFixed(2) : s.changePercent}%
+                      {s.changePercent >= 0 ? "+" : ""}{String(s.changePercent).replace(".", ",")}%
                     </span>
                   </td>
                   <td className="text-right text-muted-foreground text-xs">{formatShareVolume(s.volume)}</td>
-                  <td className="text-right text-muted-foreground text-xs">{s.low52 || "—"}</td>
-                  <td className="text-right text-muted-foreground text-xs">{s.high52 || "—"}</td>
+                  <td className="text-right text-muted-foreground text-xs">{s.low52 > 0 ? (s.decimalText?.fiftyTwoWeekLow ?? String(s.low52)).replace(".", ",") : "—"}</td>
+                  <td className="text-right text-muted-foreground text-xs">{s.high52 > 0 ? (s.decimalText?.fiftyTwoWeekHigh ?? String(s.high52)).replace(".", ",") : "—"}</td>
                   <td className="text-right pr-3">
                     <div className="w-20 inline-block">
                       <Link to="/grafik" search={{ symbol: s.symbol }} className="text-xs text-primary underline">Grafiği aç</Link>

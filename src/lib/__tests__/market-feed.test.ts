@@ -252,6 +252,24 @@ describe("market feed", () => {
     expect(second).toEqual(first);
   });
 
+  it("preserves exact JSON tokens even when JavaScript numbers coincide", async () => {
+    const body = JSON.stringify({ chart: { result: [chart()] } })
+      .replace('"regularMarketPrice":100', '"regularMarketPrice":100.00000000000000001')
+      .replace('"previousClose":100', '"previousClose":100.0000')
+      .replace('"open":[99,100]', '"open":[99.0000,100.00000000000000001]')
+      .replace('"volume":[0,250]', '"volume":[0,null]');
+    const client = createYahooClient(async () => new Response(body));
+    const quote = parseQuote(await client("THYAO.IS"));
+    expect(quote.price).toBe(100);
+    expect(quote.decimalText?.regularMarketPrice).toBe("100.00000000000000001");
+    expect(quote.decimalText?.previousClose).toBe("100.0000");
+    expect(quote.change).toBe(0.00000000000000001);
+    const bars = parseHistory(await client("THYAO.IS", "1d", "1d", "history"));
+    expect(bars[0]).toMatchObject({ decimalText: { open: "99.0000", volume: "0" } });
+    expect(bars[1]).toMatchObject({ decimalText: { open: "100.00000000000000001" }, volumeMissing: true });
+    expect(bars[0].volumeMissing).toBeUndefined();
+  });
+
   it("expires cached data and keeps history ranges separate", async () => {
     vi.useFakeTimers();
     const fetcher = vi.fn(

@@ -492,7 +492,7 @@ function GrafikPage() {
         <div>
           <div className="text-sm text-muted-foreground">{stockName}</div>
           <div className="text-3xl font-bold">
-            {priceLoading ? "…" : hasData ? `${price.toFixed(2)} TL` : "Fiyat alınamadı"}
+            {priceLoading ? "…" : hasData && quote.data ? `${(quote.data.decimalText?.regularMarketPrice ?? String(price)).replace(".", ",")} ${quote.data.currency}` : "Fiyat alınamadı"}
           </div>
         </div>
         <div
@@ -508,7 +508,7 @@ function GrafikPage() {
             <TrendingDown className="w-5 h-5" />
           )}
           {changePercent >= 0 ? "+" : ""}
-          {hasData ? `${changePercent.toFixed(2)}%` : "—"}
+          {hasData ? `${String(changePercent).replace(".", ",")}%` : "—"}
         </div>
       </div>
 
@@ -585,11 +585,11 @@ function GrafikPage() {
                 <time dateTime={inspectedBar.date}>Kaynak zamanı: {inspectedBar.date}</time>
                 {inspectedBar.partial && <span>Tamamlanmamış mum</span>}
                 {[
-                  ["Açılış", inspectedBar.open],
-                  ["Yüksek", inspectedBar.high],
-                  ["Düşük", inspectedBar.low],
-                  ["Kapanış", inspectedBar.close],
-                  ["Hacim", inspectedBar.volume],
+                  ["Açılış", inspectedBar.decimalText?.open ?? inspectedBar.open],
+                  ["Yüksek", inspectedBar.decimalText?.high ?? inspectedBar.high],
+                  ["Düşük", inspectedBar.decimalText?.low ?? inspectedBar.low],
+                  ["Kapanış", inspectedBar.decimalText?.close ?? inspectedBar.close],
+                  ["Hacim", inspectedBar.volumeMissing ? undefined : inspectedBar.decimalText?.volume ?? inspectedBar.volume],
                 ].map(([label, value]) => <span key={label}>{label}: {value ?? "—"}</span>)}
               </div>
             )}

@@ -1,3 +1,5 @@
+import { compareDecimal, comparePercentChange } from "./decimal";
+
 export function isWithinChangeRange(
   changePercent: number,
   minimum: number,
@@ -6,12 +8,14 @@ export function isWithinChangeRange(
   return minimum <= maximum && changePercent >= minimum && changePercent <= maximum;
 }
 
-export function isNear52WeekLow(price: number, low52: number): boolean {
-  return low52 > 0 && price >= low52 && price < low52 * 1.15;
+export function isNear52WeekLow(price: number | string, low52: number | string): boolean {
+  return compareDecimal(low52, 0) > 0 && compareDecimal(price, low52) >= 0 &&
+    comparePercentChange(low52, price, 15) < 0;
 }
 
-export function isNear52WeekHigh(price: number, high52: number): boolean {
-  return high52 > 0 && price <= high52 && price > high52 * 0.85;
+export function isNear52WeekHigh(price: number | string, high52: number | string): boolean {
+  return compareDecimal(high52, 0) > 0 && compareDecimal(price, high52) <= 0 &&
+    comparePercentChange(high52, price, -15) > 0;
 }
 
 export function format52WeekRange(low52: number, high52: number): string {
