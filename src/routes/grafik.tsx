@@ -847,6 +847,8 @@ function GrafikPage() {
               symbol,
               time: new Date(inputTime).toISOString(),
               price: inputPrice,
+              label: String(form.get("label") ?? "").trim() || undefined,
+              note: String(form.get("note") ?? "").trim() || undefined,
             });
             if (saved) formElement.reset();
           }}>
@@ -855,19 +857,21 @@ function GrafikPage() {
             </select>
             <input name="time" aria-label="Ping zamanı" type="datetime-local" required className="bg-secondary border border-border rounded-lg px-2 py-1 text-xs" />
             <input name="price" aria-label="Ping fiyatı" type="number" min="0.01" step="any" required placeholder="Fiyat" className="w-24 bg-secondary border border-border rounded-lg px-2 py-1 text-xs" />
+            <input name="label" aria-label="Ping etiketi" maxLength={64} placeholder="Etiket" className="w-28 bg-secondary border border-border rounded-lg px-2 py-1 text-xs" />
+            <input name="note" aria-label="Ping notu" maxLength={240} placeholder="Not" className="w-36 bg-secondary border border-border rounded-lg px-2 py-1 text-xs" />
             <button type="submit" className="rounded-lg border border-primary/50 px-3 py-1 text-xs text-primary">Ping ekle</button>
           </form>
           </div>
         )}
         {pingState.data.pings.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs"><thead><tr className="text-left text-muted-foreground"><th className="py-2">İşaret</th><th>Saat</th><th>Fiyat</th><th>Sonraki ping</th><th></th></tr></thead><tbody>
+            <table className="w-full text-xs"><thead><tr className="text-left text-muted-foreground"><th className="py-2">İşaret</th><th>Saat</th><th>Fiyat</th><th>Sonraki ping</th><th>Etiket / not</th><th></th></tr></thead><tbody>
               {pingState.data.pings.filter((ping) => ping.symbol === symbol).sort((a, b) => a.seriesId.localeCompare(b.seriesId) || a.sequence - b.sequence).map((ping) => {
                 const series = pingState.data.series.find((item) => item.id === ping.seriesId);
                 const next = pingState.data.pings.find((candidate) => candidate.seriesId === ping.seriesId && candidate.symbol === ping.symbol && candidate.sequence === ping.sequence + 1);
                 const difference = next ? compareChartPings(ping, next) : null;
                 const durationMinutes = difference ? Math.round(Math.abs(difference.elapsedMilliseconds) / 60_000) : null;
-                return <tr key={ping.id} className="border-t border-border"><td className="py-2">{series?.name} {String(ping.sequence).padStart(2, "0")}</td><td>{new Date(ping.time).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</td><td>{ping.price.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td>{next && difference ? `${String(next.sequence).padStart(2, "0")} · ${next.price.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${formatPingDifference(difference.priceDelta, difference.percentDelta)} · ${durationMinutes} dk` : "—"}</td><td className="text-right"><button aria-label="Ping sil" onClick={() => pingState.store.removePing(ping.id)} className="text-muted-foreground">Sil</button></td></tr>;
+                return <tr key={ping.id} className="border-t border-border"><td className="py-2">{series?.name} {String(ping.sequence).padStart(2, "0")}</td><td>{new Date(ping.time).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</td><td>{ping.price.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td>{next && difference ? `${String(next.sequence).padStart(2, "0")} · ${next.price.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${formatPingDifference(difference.priceDelta, difference.percentDelta)} · ${durationMinutes} dk` : "—"}</td><td><form className="flex gap-1" onSubmit={(event) => { event.preventDefault(); const values = new FormData(event.currentTarget); void pingState.store.updatePing(ping.id, { label: String(values.get("label")) || undefined, note: String(values.get("note")) || undefined }); }}><input aria-label="Ping etiketi düzenle" name="label" maxLength={64} defaultValue={ping.label ?? ""} className="w-24 rounded border border-border bg-background px-1" /><input aria-label="Ping notu düzenle" name="note" maxLength={240} defaultValue={ping.note ?? ""} className="w-28 rounded border border-border bg-background px-1" /><button type="submit" className="underline">Kaydet</button></form></td><td className="text-right"><button aria-label="Ping sil" onClick={() => pingState.store.removePing(ping.id)} className="text-muted-foreground">Sil</button></td></tr>;
               })}
             </tbody></table>
           </div>

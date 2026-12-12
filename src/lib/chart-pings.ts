@@ -14,6 +14,8 @@ const pingSchema = z.object({
   symbol: z.string().trim().toUpperCase().regex(/^[A-Z0-9^][A-Z0-9.^=-]{0,24}$/),
   time: z.string().datetime({ offset: true }),
   price: z.number().finite().positive(),
+  label: z.string().trim().max(64).optional(),
+  note: z.string().trim().max(240).optional(),
   createdAt: z.string().datetime({ offset: true }),
 }).strict();
 export const drawingTools = { trend: "Trend", horizontal: "Yatay", vertical: "Dikey", rectangle: "Dikdörtgen" } as const;
@@ -183,7 +185,7 @@ export function createChartPingStore(
         series: current.series.map((series) => series.id === id ? { ...series, name } : series),
       }));
     },
-    async addPing(input: { seriesId: string; symbol: string; time: string; price: number }) {
+    async addPing(input: { seriesId: string; symbol: string; time: string; price: number; label?: string; note?: string }) {
       return updateLocked((current) => {
         const series = current.series.find((item) => item.id === input.seriesId);
         if (!series) return current;
@@ -202,6 +204,12 @@ export function createChartPingStore(
           }],
         };
       });
+    },
+    updatePing(id: string, changes: Pick<ChartPing, "label" | "note">) {
+      return updateLocked((current) => ({
+        ...current,
+        pings: current.pings.map((ping) => ping.id === id ? { ...ping, ...changes } : ping),
+      }));
     },
     removePing(id: string) {
       return updateLocked((current) => ({

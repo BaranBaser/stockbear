@@ -26,12 +26,12 @@ brief. The historical ID registers remain in Git:
 | 11 | IN_PROGRESS | Six closes and +50% fixture. Verified asset-specific sessions open. |
 | 12 | IN_PROGRESS | Technical chart OHLCV/source timestamp. Shared chart integration open. |
 | 13 | IN_PROGRESS | Four drawing tools, tag/color edit and deletion, visibility, pointer and form, resize observer and stable drawing layer. Remaining style and independent indicator controls open. |
-| 14 | IN_PROGRESS | Stable pings and name/sequence storage. Complete labels, notes and vertical markers open. |
+| 14 | IN_PROGRESS | Stable pings and name/sequence storage with editable bounded labels/notes; archived annotations remain account/guest local. The chart already draws ping markers and consecutive series links. Server/device sync remains unverified. |
 | 15 | IN_PROGRESS | Signed directed differences and existing consecutive series links. Explicit link editor and wider export/UI precision open. |
 | 16 | TESTED | Price-pane intersections, touching, gaps, snapping and navigation. Broader scale and mobile visual acceptance open. |
 | 17 | IN_PROGRESS | Browser-local account or guest drawings/pings and local zoom. Full preference ownership and device sync open. |
 | 18 | IN_PROGRESS | Chart now marks two-bars-later-confirmed swing support/resistance, omits an available partial tail, and has append-prefix invariance tests. Pattern/breakout overlays and authoritative closed-session state remain open. |
-| 19 | IN_PROGRESS | Headless 1440/1280/390 px fixtures. Full UI reference and keyboard/touch acceptance matrix open. |
+| 19 | IN_PROGRESS | Headless Playwright fixtures at 1440/1280/390 px verify exact OHLCV/source timestamp, cursor/touch crosshair, persistent zoom and no horizontal overflow. Full UI reference and keyboard/touch acceptance matrix remains open. |
 | 20 | TESTED | Unrestricted reset, exact bounds/order and range validation. Reported provider 99.99% incident not reproduced. |
 | 21 | IN_PROGRESS | Source 52-week labels and strict 15% tests. Full responsive and all volume surfaces open. |
 | 22 | IN_PROGRESS | Unsupported P/E removed; legacy P/E URL falls back. Catalog sector coverage open. |

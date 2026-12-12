@@ -111,6 +111,8 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 
 - 2026-12-12 precision continuation from `92e7423`: analysis history now carries the exact final source close lexeme through `EngineResult`; single-symbol analysis and screener signal table display it without float formatting, and the analysis current-position total multiplies that lexeme with integer-backed decimal arithmetic. Added a regression test for source lexeme preservation. Focused analysis/content tests 21/21, full suite 210/210, typecheck, lint, build and smoke (15 pages/45 assets) passed. This does not claim exact precision for generated forecasts, risk model outputs or indicators; requirement 2 remains IN_PROGRESS. No new regressions observed.
 
+- 2026-12-12 Chart Studio continuation: ping annotations now accept optional bounded labels and notes, with local edit/persistence support and legacy records still parse. Focused chart ping/intersection tests 10/10; full suite 211/211, typecheck, lint, build and smoke (15 pages/45 assets) passed. Existing headless Playwright chart fixtures verified exact OHLCV/source timestamp, cursor/touch interaction, persistent zoom and zero overflow at 1440/1280/390 px. Account/device sync and full UI reference/keyboard acceptance remain open; no new regressions observed.
+
 ## Resume checkpoint after the latest local commit
 
 Continue with these open local criteria from `stockbear-requirement-coverage.md`:
