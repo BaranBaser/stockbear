@@ -14,7 +14,9 @@ import {
   type EngineResult,
 } from "@/lib/ml.engine";
 import { stocks, SECTOR_MAP } from "@/lib/market-data";
+import { normalizeReportColors } from "@/lib/report-colors";
 import { useLivePrice } from "@/lib/useLivePrice";
+import { reportIndicatorDirection, reportPageSlices, reportProjection } from "@/lib/report-projection";
 
 export const Route = createFileRoute("/rapor")({
   head: () => ({
@@ -52,22 +54,29 @@ function RaporPage() {
     throwOnError: false,
   });
 
-  const [analysis, setAnalysis] = useState<EngineResult | null>(null);
+  const [report, setReport] = useState<{ symbol: string; history: typeof history; analysis: EngineResult } | null>(null);
+  const analysis = report?.symbol === symbol && report.history === history ? report.analysis : null;
+  const projection = analysis ? reportProjection(analysis, 20) : null;
+  const baseCandle = history.find((candle) => candle.date === projection?.baseAsOf);
+  const currency = quote.data?.currency ?? "—";
+  const macdDirection = analysis ? reportIndicatorDirection(analysis.indicators.macd, analysis.indicators.macdSignal) : "neutral";
+  const smaDirection = analysis ? reportIndicatorDirection(price, analysis.indicators.sma20) : "neutral";
 
   const isLoading = priceLoading || historyLoading;
 
   useEffect(() => {
-    if (history.length < 50) {
-      setAnalysis(null);
+    const inputs = history.filter((bar) => !bar.partial);
+    if (inputs.length < 50) {
+      setReport(null);
       return;
     }
     let cancelled = false;
-    runAIEngine(history, symbol, 252, quote.data?.currency)
+    runAIEngine(inputs, symbol, 252, quote.data?.currency)
       .then((r) => {
-        if (!cancelled) setAnalysis(r);
+        if (!cancelled) setReport({ symbol, history, analysis: r });
       })
       .catch(() => {
-        if (!cancelled) setAnalysis(null);
+        if (!cancelled) setReport(null);
       });
     return () => {
       cancelled = true;
@@ -96,6 +105,7 @@ function RaporPage() {
   const generatePNG = async () => {
     if (
       !reportRef.current ||
+      !analysis ||
       !hasData ||
       quote.isError ||
       historyError ||
@@ -108,6 +118,7 @@ function RaporPage() {
       const canvas = await html2canvas(reportRef.current, {
         backgroundColor: "#0f172a",
         scale: 2,
+        onclone: normalizeReportColors,
       });
       const link = document.createElement("a");
       link.download = `stockbear-${symbol}-${new Date().toISOString().split("T")[0]}.png`;
@@ -123,6 +134,7 @@ function RaporPage() {
   const generatePDF = async () => {
     if (
       !reportRef.current ||
+      !analysis ||
       !hasData ||
       quote.isError ||
       historyError ||
@@ -135,13 +147,24 @@ function RaporPage() {
       const canvas = await html2canvas(reportRef.current, {
         backgroundColor: "#0f172a",
         scale: 2,
+        onclone: normalizeReportColors,
       });
-      const imgData = canvas.toDataURL("image/png");
       const { jsPDF } = await import("jspdf");
-      const pdf = new jsPDF("p", "mm", "a4");
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-      pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
+      const pdf = new jsPDF({ orientation: "p", unit: "mm", format: "a4", compress: true });
+      const margin = 8;
+      const pageWidth = pdf.internal.pageSize.getWidth() - margin * 2;
+      const pageHeight = pdf.internal.pageSize.getHeight() - margin * 2;
+      const slices = reportPageSlices(canvas.width, canvas.height, pageWidth, pageHeight);
+      for (const [index, slice] of slices.entries()) {
+        const page = document.createElement("canvas");
+        page.width = canvas.width;
+        page.height = slice.height;
+        const context = page.getContext("2d");
+        if (!context) throw new Error("PDF sayfası oluşturulamadı.");
+        context.drawImage(canvas, 0, slice.top, canvas.width, slice.height, 0, 0, canvas.width, slice.height);
+        if (index > 0) pdf.addPage();
+        pdf.addImage(page, "PNG", margin, margin, pageWidth, pageWidth * slice.height / canvas.width);
+      }
       pdf.save(
         `stockbear-${symbol}-${new Date().toISOString().split("T")[0]}.pdf`,
       );
@@ -178,6 +201,7 @@ function RaporPage() {
             generating ||
             isLoading ||
             !hasData ||
+            !analysis ||
             quote.isError ||
             historyError ||
             history.length < 50
@@ -197,6 +221,7 @@ function RaporPage() {
             generating ||
             isLoading ||
             !hasData ||
+            !analysis ||
             quote.isError ||
             historyError ||
             history.length < 50
@@ -256,13 +281,16 @@ function RaporPage() {
               </div>
               <div className="text-right">
                 <div className="text-4xl font-bold text-white">
-                  {price.toFixed(2)} TL
+                  {(quote.data?.decimalText?.regularMarketPrice ?? String(price)).replace(".", ",")} {currency}
                 </div>
                 <div
                   className={`text-lg font-semibold ${changePercent >= 0 ? "text-green-400" : "text-red-400"}`}
                 >
                   {changePercent >= 0 ? "+" : ""}
-                  {changePercent.toFixed(2)}%
+                  {String(changePercent).replace(".", ",")}%
+                </div>
+                <div className="text-xs text-slate-400">
+                  Son fiyat: {quote.asOf && <time dateTime={quote.asOf}>{quote.asOf}</time>}
                 </div>
               </div>
             </div>
@@ -290,30 +318,26 @@ function RaporPage() {
                   <div className="text-center p-3 rounded-lg bg-white/5">
                     <div className="text-xs text-slate-400">Hedef (20 seans)</div>
                     <div className="text-xl font-bold text-white">
-                      {analysis.predictions
-                        .find((p) => p.horizonDays === 20)
-                        ?.expectedPrice.toFixed(2) || "N/A"}
+                      {projection ? String(projection.target).replace(".", ",") + " " + currency : "—"}
                     </div>
                   </div>
                   <div className="text-center p-3 rounded-lg bg-white/5">
-                    <div className="text-xs text-slate-400">Getiri</div>
+                    <div className="text-xs text-slate-400">Tabana göre getiri</div>
                     <div
-                      className={`text-xl font-bold ${(analysis.predictions.find((p) => p.horizonDays === 20)?.expectedReturnPercent ?? 0) >= 0 ? "text-green-400" : "text-red-400"}`}
+                      className={`text-xl font-bold ${(projection?.returnPercent ?? 0) >= 0 ? "text-green-400" : "text-red-400"}`}
                     >
-                      {(() => {
-                        const pct = analysis.predictions.find(
-                          (p) => p.horizonDays === 20,
-                        )?.expectedReturnPercent;
-                        return pct !== undefined
-                          ? `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`
-                          : "N/A";
-                      })()}
+                      {projection ? (projection.returnPercent >= 0 ? "+" : "") + String(projection.returnPercent).replace(".", ",") + "%" : "—"}
                     </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
+
+          {projection && <div className="border-b border-white/10 px-8 py-3 text-sm text-slate-300">
+            Tahmin tabanı: {(baseCandle?.decimalText?.close ?? String(projection.basePrice)).replace(".", ",")} {currency}
+            {projection.baseAsOf && <> · <time dateTime={projection.baseAsOf}>{projection.baseAsOf}</time></>}
+          </div>}
 
           {/* Price chart */}
           <div className="p-8 border-b border-white/10">
@@ -397,14 +421,12 @@ function RaporPage() {
               <div className="p-3 rounded-lg bg-white/5">
                 <div className="text-xs text-slate-400">MACD</div>
                 <div
-                  className={`text-lg font-bold ${analysis.indicators.macd > analysis.indicators.macdSignal ? "text-green-400" : "text-red-400"}`}
+                  className={`text-lg font-bold ${macdDirection === "above" ? "text-green-400" : macdDirection === "below" ? "text-red-400" : "text-slate-300"}`}
                 >
                   {analysis.indicators.macd.toFixed(2)}
                 </div>
                 <div className="text-xs text-slate-400">
-                  {analysis.indicators.macd > analysis.indicators.macdSignal
-                    ? "Yükseliş"
-                    : "Düşüş"}
+                  {macdDirection === "above" ? "Yükseliş" : macdDirection === "below" ? "Düşüş" : "Nötr"}
                 </div>
               </div>
               <div className="p-3 rounded-lg bg-white/5">
@@ -413,9 +435,9 @@ function RaporPage() {
                   {analysis.indicators.sma20.toFixed(2)}
                 </div>
                 <div
-                  className={`text-xs font-medium ${price > analysis.indicators.sma20 ? "text-green-400" : "text-red-400"}`}
+                  className={`text-xs font-medium ${smaDirection === "above" ? "text-green-400" : smaDirection === "below" ? "text-red-400" : "text-slate-300"}`}
                 >
-                  {price > analysis.indicators.sma20 ? "Üzerinde" : "Altında"}
+                  {smaDirection === "above" ? "Üzerinde" : smaDirection === "below" ? "Altında" : "Nötr"}
                 </div>
               </div>
               <div className="p-3 rounded-lg bg-white/5">
