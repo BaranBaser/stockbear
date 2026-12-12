@@ -156,6 +156,9 @@ function BacktestSection({ symbol }: { symbol: string }) {
               )}
             </section>
           )}
+          <Link to="/grafik" search={{ symbol }} className="mb-3 inline-flex rounded-lg border border-border px-3 py-2 text-sm text-primary hover:border-primary/40">
+            Kaynak mumları ayrıntılı OHLCV grafiğinde aç
+          </Link>
           <p className="text-xs text-muted-foreground mb-3">
             {result.points.length} test dönemi · {result.trades} alım ·{" "}
             {new Date(result.startDate).toLocaleDateString("tr-TR")} –{" "}

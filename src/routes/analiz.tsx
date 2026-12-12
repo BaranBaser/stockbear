@@ -331,6 +331,9 @@ function AnalizPage() {
             </div>
 
             <MarketDataStatus isLoading={historyLoading} isError={historyError} hasData={history.length > 0} asOf={history.at(-1)?.date} onRetry={() => refreshHistory()} label="Son mum zamanı" />
+            <Link to="/grafik" search={{ symbol: stock.symbol }} className="inline-flex rounded-lg border border-border px-3 py-2 text-sm text-primary hover:border-primary/40">
+              Ayrıntılı OHLCV grafiği, pingler ve çizimler
+            </Link>
             {chartData.length > 1 && <Sparkline data={chartData} color={color} height={260} width={800} />}
 
             {history.length > 0 && (

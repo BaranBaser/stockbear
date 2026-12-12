@@ -24,7 +24,7 @@ brief. The historical ID registers remain in Git:
 | 9 | IN_PROGRESS | Stochastic zero, MACD warm-up and pane guides covered by checkpoints. Independent warm-up browsing all timeframes open. |
 | 10 | IN_PROGRESS | Positive, unique nearest-first support/resistance and observed vs calculated distinction. Full ATR and missing case matrix open. |
 | 11 | IN_PROGRESS | Six closes and +50% fixture. Verified asset-specific sessions open. |
-| 12 | IN_PROGRESS | Technical chart OHLCV/source timestamp. Shared chart integration open. |
+| 12 | IN_PROGRESS | Technical chart exposes exact available OHLCV/source timestamp. Analysis and backtest now link into that shared chart while preserving the symbol; screener already links each result to it, and chart links back to detailed analysis. Embedding the same OHLCV surface directly within those routes remains open. |
 | 13 | IN_PROGRESS | Four drawing tools, tag/color edit and deletion, visibility, pointer and form, resize observer and stable drawing layer. Remaining style and independent indicator controls open. |
 | 14 | IN_PROGRESS | Stable pings and name/sequence storage with editable bounded labels/notes, optional buy/sell tags and an explicit forward-link editor constrained to the same series and symbol. Legacy records retain automatic next-sequence links; deleting a target clears the override and restores automatic behavior. Archived annotations remain account/guest local; server/device sync remains unverified. |
 | 15 | IN_PROGRESS | Signed directed differences now follow either the explicit ping target or the legacy automatic successor. Link validation rejects cross-symbol and backward links. Wider export/UI precision and cross-device behavior remain open. |

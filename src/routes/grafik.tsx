@@ -1,6 +1,6 @@
 import type { IChartApi, LogicalRange, SeriesMarker, UTCTimestamp } from "lightweight-charts";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { Search, TrendingUp, TrendingDown } from "lucide-react";
@@ -615,6 +615,9 @@ function GrafikPage() {
         title="Teknik Grafik"
         subtitle={`${stockName} (${symbol}) - Candlestick & İndikatörler`}
       />
+      <Link to="/analiz" search={{ symbol }} className="inline-flex rounded-lg border border-border px-3 py-2 text-sm text-primary hover:border-primary/40">
+        Ayrıntılı hisse analizine dön
+      </Link>
 
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[200px]">
