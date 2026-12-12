@@ -36,7 +36,7 @@ brief. The historical ID registers remain in Git:
 | 21 | IN_PROGRESS | Source 52-week labels and strict 15% tests. Full responsive and all volume surfaces open. |
 | 22 | IN_PROGRESS | Unsupported P/E removed; legacy P/E URL falls back. Catalog sector coverage open. |
 | 23 | IN_PROGRESS | Existing exact price/previous-close quote filtering is now labeled as the current session in the screener. Historical one-session signal filtering with sufficient prehistory and verified exchange session timestamps remain open. |
-| 24 | IN_PROGRESS | Existing decision reason, score, timestamps and rule version. Full trigger, invalidation and matured history open. |
+| 24 | IN_PROGRESS | Existing decision reason, score, timestamps and rule version; lightweight scanner now exposes each triggered score contribution and final threshold in the UI, with source candle date. Full trigger/invalidation lifecycle and matured history open. |
 | 25 | IN_PROGRESS | Existing thresholds and volatility gate retained. Separate distributions and five-label experiments open. |
 | 26 | IN_PROGRESS | MGROS/THYAO/KTLEV synthetic quote/history/analysis and 50-symbol batch exist. Shared screener/chart/tracker event evidence open. |
 | 27 | IN_PROGRESS | BIST holiday coverage foundation. Verified replay hours, auctions and point-in-time inputs missing. |

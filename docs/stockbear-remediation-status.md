@@ -113,6 +113,8 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 
 - 2026-12-12 Chart Studio continuation: ping annotations now accept optional bounded labels and notes, with local edit/persistence support and legacy records still parse. Focused chart ping/intersection tests 10/10; full suite 211/211, typecheck, lint, build and smoke (15 pages/45 assets) passed. Existing headless Playwright chart fixtures verified exact OHLCV/source timestamp, cursor/touch interaction, persistent zoom and zero overflow at 1440/1280/390 px. Account/device sync and full UI reference/keyboard acceptance remain open; no new regressions observed.
 
+- 2026-12-12 screener signal explanation continuation: lightweight scanner now returns plain-language explanations for each actually triggered score contribution, the final threshold, and the source candle date; score remains a technical rule score, not a probability. Focused analysis/content tests 22/22, full suite 212/212, typecheck, lint, build and smoke (15 pages/45 assets) passed. Historical one-session signal filtering still requires verified closed-session/calendar data and is not represented as complete. No new regressions observed.
+
 ## Resume checkpoint after the latest local commit
 
 Continue with these open local criteria from `stockbear-requirement-coverage.md`:

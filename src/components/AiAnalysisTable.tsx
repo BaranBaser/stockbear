@@ -38,7 +38,7 @@ export function AiAnalysisTable() {
     const arr = data.items.filter(
       (row: {
         symbol: string;
-        analysis: { decision: string; rawScore: number; currentPrice: number; currentPriceText?: string };
+        analysis: { decision: string; rawScore: number; currentPrice: number; currentPriceText?: string; explanation?: string[]; asOf?: string };
       }) => row.analysis.decision === "AL" || row.analysis.decision === "SAT",
     );
 
@@ -249,6 +249,10 @@ export function AiAnalysisTable() {
                             ({row.analysis.rawScore.toFixed(0)} Puan)
                           </span>
                         </span>
+                        <div className="mt-1 text-[10px] font-normal text-muted-foreground" aria-label={`${row.analysis.decision} sinyal açıklaması`} title="Teknik puan başarı olasılığı değildir.">
+                          {(row.analysis.explanation ?? ["Teknik kural açıklaması bulunmuyor."]).join(" · ")}
+                          {row.analysis.asOf && <span> · Mum: {new Date(row.analysis.asOf).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</span>}
+                        </div>
                       </td>
                       <td className="text-right py-3 text-xs font-bold">
                         {(row.analysis.currentPriceText ?? row.analysis.currentPrice.toFixed(2)).replace(".", ",")} {row.currency}

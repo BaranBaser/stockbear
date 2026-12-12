@@ -104,6 +104,7 @@ export interface SimpleTechnicalResult {
   decision: "AL" | "SAT" | "BEKLE";
   rawScore: number;
   currentPrice: number;
+  explanation: string[];
 }
 
 // ─── Volatility (canonical) ──────────────────────────────────────────────────
@@ -1007,38 +1008,40 @@ export function runSimpleTechnicalEngine(
   const trend: "YÜKSELEN" | "DÜŞEN" | "YATAY" = sma20 > sma50 ? "YÜKSELEN" : sma20 < sma50 * 0.95 ? "DÜŞEN" : "YATAY";
 
   let score = 50;
+  const explanation: string[] = [];
 
   // RSI
-  if (rsi < 30) score += 15;
-  else if (rsi > 70) score -= 15;
+  if (rsi < 30) { score += 15; explanation.push("RSI aşırı satım koşulunda (+15)"); }
+  else if (rsi > 70) { score -= 15; explanation.push("RSI aşırı alım koşulunda (-15)"); }
 
   // MACD
-  if (macdResult.macd > macdResult.signal) score += 10;
-  else score -= 10;
+  if (macdResult.macd > macdResult.signal) { score += 10; explanation.push("MACD sinyalin üzerinde (+10)"); }
+  else { score -= 10; explanation.push("MACD sinyalin altında (-10)"); }
 
   // Trend
-  if (trend === "YÜKSELEN") score += 10;
-  else if (trend === "DÜŞEN") score -= 10;
+  if (trend === "YÜKSELEN") { score += 10; explanation.push("SMA20, SMA50 üzerinde (+10)"); }
+  else if (trend === "DÜŞEN") { score -= 10; explanation.push("SMA20, SMA50'nin belirgin altında (-10)"); }
 
   // Price-SMA divergence
-  if (currentPrice < sma20 * 0.95) score += 10;
-  else if (currentPrice > sma20 * 1.05) score -= 10;
+  if (currentPrice < sma20 * 0.95) { score += 10; explanation.push("Fiyat SMA20'nin %5 altında (+10)"); }
+  else if (currentPrice > sma20 * 1.05) { score -= 10; explanation.push("Fiyat SMA20'nin %5 üzerinde (-10)"); }
 
   // Stochastic
   if (stochastic.k !== null && stochastic.d !== null) {
-    if (stochastic.k < 20 && stochastic.d < 20) score += 5;
-    if (stochastic.k > 80 && stochastic.d > 80) score -= 5;
+    if (stochastic.k < 20 && stochastic.d < 20) { score += 5; explanation.push("Stochastic aşırı satımda (+5)"); }
+    if (stochastic.k > 80 && stochastic.d > 80) { score -= 5; explanation.push("Stochastic aşırı alımda (-5)"); }
   }
 
   // ADX
-  if (adx > 25 && trend === "YÜKSELEN") score += 5;
-  if (adx > 25 && trend === "DÜŞEN") score -= 5;
+  if (adx > 25 && trend === "YÜKSELEN") { score += 5; explanation.push("ADX yükselen trendi doğruluyor (+5)"); }
+  if (adx > 25 && trend === "DÜŞEN") { score -= 5; explanation.push("ADX düşen trendi doğruluyor (-5)"); }
 
   let decision: "AL" | "SAT" | "BEKLE" = "BEKLE";
   if (score >= 60) decision = "AL";
   else if (score <= 40) decision = "SAT";
 
-  if (decision === "AL" && volatility > 25) decision = "BEKLE";
+  if (decision === "AL" && volatility > 25) { decision = "BEKLE"; explanation.push("Volatilite güvenlik eşiği AL kararını BEKLE olarak sınırladı"); }
 
-  return { decision, rawScore: score, currentPrice };
+  explanation.push(decision === "AL" ? "Puan eşiği ≥60" : decision === "SAT" ? "Puan eşiği ≤40" : "Puan eşikleri arasında: BEKLE");
+  return { decision, rawScore: score, currentPrice, explanation };
 }

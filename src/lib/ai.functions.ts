@@ -185,7 +185,7 @@ const scanLoader = createResourceLoader(async (key: string) => {
       const symbol = fullSymbol.replace(/\.IS$/, "");
       const analysis = runSimpleTechnicalEngine(history, symbol);
       return analysis.decision === "AL" || analysis.decision === "SAT"
-        ? { symbol, currency: readMarketCurrency(chart.meta, fullSymbol), analysis: { ...analysis, currentPriceText: history.at(-1)?.decimalText?.close } }
+        ? { symbol, currency: readMarketCurrency(chart.meta, fullSymbol), analysis: { ...analysis, currentPriceText: history.at(-1)?.decimalText?.close, asOf: history.at(-1)?.date } }
         : null;
     },
     offset,

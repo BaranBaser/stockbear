@@ -56,6 +56,13 @@ describe("analysis data quality", () => {
     expect(() => runSimpleTechnicalEngine(candles(40), "TEST")).toThrow();
   });
 
+  it("explains lightweight scanner signals as rule contributions, not probabilities", () => {
+    const result = runSimpleTechnicalEngine(candles(), "TEST");
+    expect(result.explanation).toContain("MACD sinyalin üzerinde (+10)");
+    expect(result.explanation.at(-1)).toMatch(/Puan eşiği|Puan eşikleri/);
+    expect(result.explanation.join(" ")).not.toMatch(/olasılık|başarı oranı/i);
+  });
+
   it("annualizes sample log-return volatility using 252 trading sessions", () => {
     const returns = [Math.log(1.1), Math.log(0.9), Math.log(1.1)];
     const mean = returns.reduce((a, b) => a + b) / returns.length;
