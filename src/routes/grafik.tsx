@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/useAuth";
 import { compareChartPings, drawingTools, useChartPings, type DrawingTool, type DrawingAnchor } from "@/lib/chart-pings";
 import { createDrawingLayer } from "@/lib/chart-drawing-layer";
 import { findDrawingIntersections, type DrawingIntersection } from "@/lib/chart-intersections";
+import { findConfirmedPivots } from "@/lib/confirmed-pivots";
 
 const searchSchema = z.object({
   symbol: z.string().default("THYAO"),
@@ -238,6 +239,7 @@ function GrafikPage() {
   const inspectedBar = sourceBars.get(inspectedTime ?? NaN) ?? history.at(-1);
 
   const closes = useMemo(() => history.map((p: { close: number }) => p.close), [history]);
+  const confirmedPivots = useMemo(() => findConfirmedPivots(history), [history]);
 
   const sma20Data = useMemo(() => {
     if (!indicators.sma20 || closes.length === 0) return [];
@@ -431,7 +433,18 @@ function GrafikPage() {
 
       createSeriesMarkers(
         candleSeries,
-        pingState.data.pings
+        [
+          ...confirmedPivots.map((pivot): SeriesMarker<UTCTimestamp> => ({
+            id: `pivot-${pivot.kind}-${pivot.time}-${pivot.confirmedAt}`,
+            time: pivot.time as UTCTimestamp,
+            position: "atPriceMiddle",
+            price: pivot.price,
+            shape: pivot.kind === "support" ? "arrowUp" : "arrowDown",
+            color: pivot.kind === "support" ? "#22c55e" : "#ef4444",
+            text: pivot.kind === "support" ? "D" : "R",
+            size: 1,
+          })),
+          ...pingState.data.pings
           .filter((ping) => ping.symbol === symbol)
           .flatMap((ping): SeriesMarker<UTCTimestamp>[] => {
             const time = resolveAnchorTime(ping.time);
@@ -447,6 +460,7 @@ function GrafikPage() {
               size: 1,
             }];
           }),
+        ],
       );
       const orderedPings = pingState.data.pings
         .filter((ping) => ping.symbol === symbol)
@@ -569,7 +583,7 @@ function GrafikPage() {
         chartRef.current = null;
       }
     };
-  }, [candleData, sma20Data, sma50Data, ema12Data, bollingerData, rsiData, williamsRData, range, interval, pingState.data.pings, symbol, sourceBars, resolveAnchorTime]);
+  }, [candleData, sma20Data, sma50Data, ema12Data, bollingerData, rsiData, williamsRData, range, interval, pingState.data.pings, symbol, sourceBars, resolveAnchorTime, confirmedPivots]);
 
   const toggleIndicator = (key: keyof typeof indicators) => {
     setIndicators((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -773,6 +787,9 @@ function GrafikPage() {
           </div>
         ) : (
           <>
+            <p className="mb-2 text-xs text-muted-foreground">
+              Destek/direnç işaretleri, iki sonraki mum tamamlandığında doğrulanır.
+            </p>
             {inspectedBar && (
               <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1 break-all text-xs tabular-nums" aria-label="Seçili mum bilgileri">
                 <time dateTime={inspectedBar.date}>Kaynak zamanı: {inspectedBar.date}</time>
