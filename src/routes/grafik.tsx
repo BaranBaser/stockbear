@@ -2,7 +2,7 @@ import type { IChartApi, LogicalRange, SeriesMarker, UTCTimestamp } from "lightw
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { Search, TrendingUp, TrendingDown } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "@/components/AppShell";
@@ -12,7 +12,9 @@ import { useLivePrice } from "@/lib/useLivePrice";
 import { z } from "zod";
 import { calcRSI, calcWilliamsR } from "@/lib/ml.engine";
 import { useAuth } from "@/lib/useAuth";
-import { compareChartPings, useChartPings } from "@/lib/chart-pings";
+import { compareChartPings, drawingTools, useChartPings, type DrawingTool, type DrawingAnchor } from "@/lib/chart-pings";
+import { createDrawingLayer } from "@/lib/chart-drawing-layer";
+import { findDrawingIntersections, type DrawingIntersection } from "@/lib/chart-intersections";
 
 const searchSchema = z.object({
   symbol: z.string().default("THYAO"),
@@ -97,6 +99,55 @@ function GrafikPage() {
   const pingScope = authLoading ? "unresolved" : user?.id ?? "guest";
   const pingState = useChartPings(pingScope);
   const [newSeriesName, setNewSeriesName] = useState("");
+  const [drawingTool, setDrawingTool] = useState<DrawingTool>();
+  const [drawingColor, setDrawingColor] = useState("#f2c94c");
+  const [drawingStart, setDrawingStart] = useState<DrawingAnchor>();
+  const [showDrawings, setShowDrawings] = useState(true);
+  const [drawingIssue, setDrawingIssue] = useState<string>();
+  const drawingBusy = useRef(false);
+  const drawingLayerRef = useRef<ReturnType<typeof createDrawingLayer>>(null);
+  const visibleDrawings = useRef<typeof pingState.data.drawings>([]);
+  const drawings = useMemo(() => pingState.data.drawings.filter((item) => item.symbol === symbol), [pingState.data.drawings, symbol]);
+
+  useEffect(() => {
+    setDrawingTool(undefined);
+    setDrawingStart(undefined);
+    setDrawingIssue(undefined);
+  }, [symbol, pingScope, range, interval]);
+
+  useEffect(() => {
+    visibleDrawings.current = showDrawings ? drawings : [];
+    drawingLayerRef.current?.setDrawings(visibleDrawings.current);
+  }, [drawings, showDrawings]);
+
+  const drawingStore = pingState.store;
+  const captureDrawing = useCallback(async (anchor: DrawingAnchor) => {
+    if (!drawingTool || authLoading || drawingBusy.current) return;
+    if ((drawingTool === "trend" || drawingTool === "rectangle") && !drawingStart) {
+      setDrawingStart(anchor);
+      return;
+    }
+    if (drawingStart?.time === anchor.time) {
+      setDrawingIssue("İkinci nokta farklı bir mumda olmalıdır.");
+      return;
+    }
+    drawingBusy.current = true;
+    try {
+      const saved = await drawingStore.addDrawing({
+        symbol, tool: drawingTool, color: drawingColor, name: drawingTools[drawingTool],
+        anchors: drawingStart ? [drawingStart, anchor] : [anchor],
+      });
+      if (saved) {
+        setDrawingStart(undefined);
+        setDrawingTool(undefined);
+        setDrawingIssue(undefined);
+      }
+    } finally {
+      drawingBusy.current = false;
+    }
+  }, [authLoading, drawingColor, drawingStart, drawingStore, drawingTool, symbol]);
+  const captureDrawingRef = useRef(captureDrawing);
+  useEffect(() => { captureDrawingRef.current = captureDrawing; }, [captureDrawing]);
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const visibleLogicalRangeRef = useRef<LogicalRange | null>(null);
@@ -145,6 +196,41 @@ function GrafikPage() {
     }));
   }, [history]);
 
+  const resolveAnchorTime = useMemo(() => {
+    const barsByTime = new Map(candleData.map((bar) => [bar.time, bar.time as UTCTimestamp]));
+    const barsByDay = interval === "1d"
+      ? new Map(candleData.map((bar) => [marketDay(bar.time * 1000), bar.time as UTCTimestamp]))
+      : undefined;
+    return (date: string) => {
+      const milliseconds = Date.parse(date);
+      const seconds = Math.floor(milliseconds / 1000);
+      const exact = barsByTime.get(seconds);
+      if (exact !== undefined) return exact;
+      if (barsByDay) return barsByDay.get(marketDay(milliseconds));
+      let left = 0;
+      let right = candleData.length;
+      while (left < right) {
+        const middle = Math.floor((left + right) / 2);
+        if (candleData[middle].time <= seconds) left = middle + 1;
+        else right = middle;
+      }
+      const prior = candleData[left - 1]?.time;
+      if (prior === undefined || seconds - prior >= Number.parseInt(interval, 10) * 60) return undefined;
+      return marketDay(prior * 1000) === marketDay(milliseconds) ? prior as UTCTimestamp : undefined;
+    };
+  }, [candleData, interval]);
+  const intersections = useMemo(() => showDrawings ? findDrawingIntersections(
+    drawings, candleData.map((bar) => bar.time), resolveAnchorTime,
+    interval === "1d" ? 86400 : Number.parseInt(interval, 10) * 60,
+  ) : [], [candleData, drawings, interval, resolveAnchorTime, showDrawings]);
+  const navigateToIntersection = (intersection: DrawingIntersection) => {
+    const scale = chartRef.current?.timeScale();
+    const visible = scale?.getVisibleLogicalRange();
+    if (!scale || !visible) return;
+    const halfWidth = (visible.to - visible.from) / 2;
+    scale.setVisibleLogicalRange({ from: intersection.x - halfWidth, to: intersection.x + halfWidth });
+    setInspectedTime(candleData[Math.round(intersection.x)]?.time);
+  };
   const sourceBars = useMemo(() => new Map(
     history.map((bar) => [Math.floor(Date.parse(bar.date) / 1000), bar]),
   ), [history]);
@@ -238,6 +324,7 @@ function GrafikPage() {
     if (!chartContainerRef.current || candleData.length === 0) return;
 
     let cancelled = false;
+    let cleanupPointer: (() => void) | undefined;
 
     const init = async () => {
       const { createChart, CandlestickSeries, LineSeries, createSeriesMarkers } = await import("lightweight-charts");
@@ -272,7 +359,55 @@ function GrafikPage() {
         if (typeof time === "number") setInspectedTime(time);
       };
       chart.subscribeCrosshairMove(inspect);
+      const drawingLayer = createDrawingLayer(resolveAnchorTime);
+      candleSeries.attachPrimitive(drawingLayer.primitive);
+      drawingLayerRef.current = drawingLayer;
+      drawingLayer.setDrawings(visibleDrawings.current);
       chart.subscribeClick(inspect);
+      const container = chartContainerRef.current;
+      let pressed: { id: number; x: number; y: number } | undefined;
+      const pointerDown = (event: PointerEvent) => {
+        pressed = event.isPrimary && event.button === 0
+          ? { id: event.pointerId, x: event.clientX, y: event.clientY }
+          : undefined;
+      };
+      const pointerCancel = () => { pressed = undefined; };
+      const pointerUp = (event: PointerEvent) => {
+        const start = pressed;
+        pressed = undefined;
+        if (start?.id !== event.pointerId || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 7) return;
+        const bounds = container.querySelector("canvas")?.getBoundingClientRect();
+        if (!bounds) return;
+        const x = event.clientX - bounds.left;
+        const y = event.clientY - bounds.top;
+        if (x < 0 || y < 0 || x >= bounds.width || y >= bounds.height) return;
+        const time = chart.timeScale().coordinateToTime(x);
+        if (typeof time !== "number") return;
+        const bar = sourceBars.get(time);
+        const price = candleSeries.coordinateToPrice(y);
+        if (!bar || price === null || price <= 0) return;
+        let selected: DrawingAnchor = { price, time: bar.date };
+        let closest = 13;
+        for (const ping of pingState.data.pings) {
+          if (ping.symbol !== symbol || resolveAnchorTime(ping.time) !== time) continue;
+          const pingY = candleSeries.priceToCoordinate(ping.price);
+          if (pingY === null) continue;
+          const distance = Math.abs(pingY - y);
+          if (distance < closest) {
+            selected = { price: ping.price, time: ping.time, pingId: ping.id };
+            closest = distance;
+          }
+        }
+        void captureDrawingRef.current(selected);
+      };
+      container.addEventListener("pointerdown", pointerDown, true);
+      container.addEventListener("pointerup", pointerUp, true);
+      container.addEventListener("pointercancel", pointerCancel, true);
+      cleanupPointer = () => {
+        container.removeEventListener("pointerdown", pointerDown, true);
+        container.removeEventListener("pointerup", pointerUp, true);
+        container.removeEventListener("pointercancel", pointerCancel, true);
+      };
 
       let paneIndex = 0;
       for (const { data, title, color, minValue, maxValue, guides } of [
@@ -299,12 +434,11 @@ function GrafikPage() {
         pingState.data.pings
           .filter((ping) => ping.symbol === symbol)
           .flatMap((ping): SeriesMarker<UTCTimestamp>[] => {
-            const pingDay = marketDay(Date.parse(ping.time));
-            const bar = candleData.find((candle) => marketDay(candle.time * 1000) === pingDay);
-            if (!bar) return [];
+            const time = resolveAnchorTime(ping.time);
+            if (time === undefined) return [];
             return [{
               id: ping.id,
-              time: bar.time as UTCTimestamp,
+              time,
               position: "atPriceMiddle",
               price: ping.price,
               shape: "circle",
@@ -323,13 +457,9 @@ function GrafikPage() {
           candidate.sequence > ping.sequence,
         );
         if (!next) continue;
-        const startBar = candleData.find((candle) =>
-          marketDay(candle.time * 1000) === marketDay(Date.parse(ping.time)),
-        );
-        const endBar = candleData.find((candle) =>
-          marketDay(candle.time * 1000) === marketDay(Date.parse(next.time)),
-        );
-        if (!startBar || !endBar || startBar.time === endBar.time) continue;
+        const startTime = resolveAnchorTime(ping.time);
+        const endTime = resolveAnchorTime(next.time);
+        if (startTime === undefined || endTime === undefined || startTime === endTime) continue;
         const line = chart.addSeries(LineSeries, {
           color: "#f2c94c",
           lineWidth: 2,
@@ -339,8 +469,8 @@ function GrafikPage() {
           crosshairMarkerVisible: false,
         });
         line.setData([
-          { time: startBar.time as UTCTimestamp, value: ping.price },
-          { time: endBar.time as UTCTimestamp, value: next.price },
+          { time: startTime, value: ping.price },
+          { time: endTime, value: next.price },
         ].sort((a, b) => Number(a.time) - Number(b.time)));
       }
 
@@ -425,18 +555,21 @@ function GrafikPage() {
         chartRef.current.applyOptions({ width: chartContainerRef.current.clientWidth });
       }
     };
-    window.addEventListener("resize", handleResize);
+    const observer = new ResizeObserver(handleResize);
+    observer.observe(chartContainerRef.current);
 
     return () => {
       cancelled = true;
-      window.removeEventListener("resize", handleResize);
+      observer.disconnect();
+      cleanupPointer?.();
+      drawingLayerRef.current = null;
       if (chartRef.current) {
         visibleLogicalRangeRef.current = chartRef.current.timeScale().getVisibleLogicalRange();
         chartRef.current.remove();
         chartRef.current = null;
       }
     };
-  }, [candleData, sma20Data, sma50Data, ema12Data, bollingerData, rsiData, williamsRData, range, interval, pingState.data.pings, symbol]);
+  }, [candleData, sma20Data, sma50Data, ema12Data, bollingerData, rsiData, williamsRData, range, interval, pingState.data.pings, symbol, sourceBars, resolveAnchorTime]);
 
   const toggleIndicator = (key: keyof typeof indicators) => {
     setIndicators((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -568,6 +701,66 @@ function GrafikPage() {
           ))}
         </div>
       </div>
+
+      <section className="rounded-xl bg-card border border-border p-4 space-y-3" aria-label="Grafik çizim araçları">
+        <div className="flex flex-wrap gap-2 items-center">
+          {(Object.entries(drawingTools) as [DrawingTool, string][]).map(([tool, label]) => (
+            <button type="button" key={tool} aria-pressed={drawingTool === tool}
+              disabled={!pingState.ready || authLoading || candleData.length === 0}
+              onClick={() => { setDrawingStart(undefined); setDrawingTool(drawingTool === tool ? undefined : tool); setDrawingIssue(undefined); }}
+              className="rounded border border-border px-3 py-2 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground disabled:opacity-50">{label}</button>
+          ))}
+          <label className="inline-flex items-center gap-2 text-sm">Renk <input type="color" value={drawingColor} onChange={(event) => setDrawingColor(event.target.value)} /></label>
+          <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={showDrawings} onChange={(event) => setShowDrawings(event.target.checked)} /> Çizimleri göster</label>
+        </div>
+        {drawingTool && <div className="text-sm text-muted-foreground" role="status">{drawingStart ? "İkinci" : "İlk"} noktayı fiyat grafiğinde seçin.</div>}
+        {drawingTool && inspectedBar && (
+          <form className="flex flex-wrap items-end gap-2 text-sm" onSubmit={(event) => {
+            event.preventDefault();
+            const fields = new FormData(event.currentTarget);
+            const time = String(fields.get("time"));
+            const price = Number(fields.get("price"));
+            if (Number.isFinite(price) && price > 0) void captureDrawing({ time, price });
+          }}>
+            <label className="grid gap-1">Mum zamanı
+              <select key={inspectedBar.date} name="time" defaultValue={inspectedBar.date} className="max-w-full rounded border border-border bg-background px-2 py-1">
+                {history.map((bar) => <option key={bar.date} value={bar.date}>{bar.date}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1">Fiyat
+              <input key={inspectedBar.date} required name="price" type="number" step="any" min="0" defaultValue={inspectedBar.decimalText?.close ?? inspectedBar.close} className="w-32 rounded border border-border bg-background px-2 py-1" />
+            </label>
+            <button type="submit" className="rounded border border-border px-3 py-1">Noktayı ekle</button>
+          </form>
+        )}
+        {drawingIssue && <p className="text-sm text-destructive" role="alert">{drawingIssue}</p>}
+        {pingState.issue && <p className="text-sm text-destructive" role="alert">{pingState.issue}</p>}
+        {drawings.length > 0 && <ul className="space-y-2" aria-label="Kayıtlı çizimler">
+          {drawings.map((item) => <li key={item.id} className="flex flex-wrap items-center gap-2 text-sm">
+            <span>{drawingTools[item.tool]} · {item.name}</span>
+            <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => {
+              event.preventDefault();
+              const values = new FormData(event.currentTarget);
+              void pingState.store.updateDrawing(item.id, { name: String(values.get("name")), color: String(values.get("color")) });
+            }}>
+              <input aria-label={"Çizim adı: " + item.name} name="name" required maxLength={64} defaultValue={item.name} className="w-32 rounded border border-border bg-background px-2 py-1" />
+              <input type="color" aria-label={"Çizim rengi: " + item.name} name="color" defaultValue={item.color} />
+              <button type="submit" className="rounded border border-border px-2 py-1">Kaydet</button>
+            </form>
+            <button type="button" onClick={() => { void pingState.store.removeDrawing(item.id); }} className="rounded border border-border px-2 py-1">Çizimi sil</button>
+          </li>)}
+        </ul>}
+        {intersections.length > 0 && <div>
+          <h3 className="text-sm font-semibold">Çizim kesişimleri</h3>
+          <ul className="mt-1 max-h-40 space-y-1 overflow-y-auto" aria-label="Çizim kesişimleri">
+            {intersections.map((intersection, index) => <li key={index}>
+              <button type="button" className="text-left text-sm underline" onClick={() => navigateToIntersection(intersection)}>
+                {intersection.first} / {intersection.second} · {intersection.kind === "cross" ? "Kesişme" : "Temas"} · {new Date(intersection.time * 1000).toISOString()} · {String(intersection.price)}
+              </button>
+            </li>)}
+          </ul>
+        </div>}
+      </section>
 
       <div className="rounded-xl bg-card border border-border p-4 overflow-hidden">
         {isLoading ? (

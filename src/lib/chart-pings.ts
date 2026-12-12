@@ -16,11 +16,31 @@ const pingSchema = z.object({
   price: z.number().finite().positive(),
   createdAt: z.string().datetime({ offset: true }),
 }).strict();
+export const drawingTools = { trend: "Trend", horizontal: "Yatay", vertical: "Dikey", rectangle: "Dikdörtgen" } as const;
+export type DrawingTool = keyof typeof drawingTools;
+const anchorSchema = pingSchema.pick({ time: true, price: true }).extend({ pingId: z.string().uuid().optional() });
+export type DrawingAnchor = z.infer<typeof anchorSchema>;
+const drawingSchema = z.object({
+  id: z.string().uuid(),
+  symbol: pingSchema.shape.symbol,
+  tool: z.enum(["trend", "horizontal", "vertical", "rectangle"]),
+  name: z.string().trim().min(1).max(64),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  anchors: z.array(anchorSchema).min(1).max(2),
+}).strict().refine(({ tool, anchors }) =>
+  tool === "trend" || tool === "rectangle"
+    ? anchors.length === 2 && Date.parse(anchors[0].time) !== Date.parse(anchors[1].time)
+    : anchors.length === 1,
+);
+export type ChartDrawing = z.infer<typeof drawingSchema>;
+
 const documentSchema = z.object({
   series: z.array(seriesSchema),
   pings: z.array(pingSchema),
+  drawings: z.array(drawingSchema).default([]),
 }).strict().refine((value) =>
   new Set(value.series.map((series) => series.id)).size === value.series.length &&
+  new Set(value.drawings.map((item) => item.id)).size === value.drawings.length &&
   new Set(value.pings.map((ping) => ping.id)).size === value.pings.length &&
   value.pings.every((ping) => value.series.some((series) => series.id === ping.seriesId)) &&
   value.pings.every((ping) => value.pings.filter((candidate) => candidate.seriesId === ping.seriesId && candidate.sequence === ping.sequence).length === 1),
@@ -33,7 +53,7 @@ type ChartPingSnapshot = { data: ChartPingDocument; ready: boolean; issue: strin
 type StorageAccess = () => Pick<Storage, "getItem" | "setItem">;
 type ExclusiveLock = (name: string, action: () => void) => Promise<boolean>;
 
-const emptyDocument: ChartPingDocument = { series: [], pings: [] };
+const emptyDocument: ChartPingDocument = { series: [], pings: [], drawings: [] };
 const serverSnapshot: ChartPingSnapshot = { data: emptyDocument, ready: false, issue: null };
 
 export function compareChartPings(
@@ -135,6 +155,21 @@ export function createChartPingStore(
           window.removeEventListener("stockbear:data-cleared", onDataCleared);
         }
       };
+    },
+    addDrawing(input: Omit<ChartDrawing, "id">) {
+      return updateLocked((current) => ({
+        ...current,
+        drawings: [...current.drawings, { ...input, id: createId() }],
+      }));
+    },
+    updateDrawing(id: string, changes: Pick<ChartDrawing, "name" | "color">) {
+      return updateLocked((current) => ({
+        ...current,
+        drawings: current.drawings.map((drawing) => drawing.id === id ? { ...drawing, ...changes } : drawing),
+      }));
+    },
+    removeDrawing(id: string) {
+      return updateLocked((current) => ({ ...current, drawings: current.drawings.filter((drawing) => drawing.id !== id) }));
     },
     addSeries(name: string) {
       return updateLocked((current) => ({

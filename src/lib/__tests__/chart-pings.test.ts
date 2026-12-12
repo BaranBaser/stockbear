@@ -72,6 +72,27 @@ describe("chart ping persistence", () => {
     expect(store.getSnapshot().data.pings.at(-1)?.sequence).toBe(13);
   });
 
+  it("migrates existing pings and serializes drawings per account without changing anchors on rename", async () => {
+    const { storage } = memoryStorage();
+    const lock = async (_name: string, action: () => void) => { action(); return true; };
+    storage.setItem("user-a", JSON.stringify({ series: [], pings: [] }));
+    const a = createChartPingStore("user-a", () => storage, lock, () => id(1));
+    const b = createChartPingStore("user-b", () => storage, lock, () => id(2));
+    expect(a.getSnapshot().data.drawings).toEqual([]);
+    const anchors = [
+      { time: "2026-12-10T10:00:00Z", price: 100 },
+      { time: "2026-12-10T10:15:00Z", price: 105, pingId: id(3) },
+    ];
+    expect(await a.addDrawing({ name: "Trend", color: "#123456", symbol: "THYAO", tool: "trend", anchors })).toBe(true);
+    expect(await a.updateDrawing(id(1), { name: "Yeni ad", color: "#654321" })).toBe(true);
+    const restored = createChartPingStore("user-a", () => storage, lock, () => id(4));
+    expect(restored.getSnapshot().data.drawings).toEqual([{ name: "Yeni ad", color: "#654321",
+      id: id(1), symbol: "THYAO", anchors, tool: "trend" }]);
+    expect(b.getSnapshot().data.drawings).toEqual([]);
+    expect(await restored.removeDrawing(id(1))).toBe(true);
+    expect(restored.getSnapshot().data.drawings).toEqual([]);
+  });
+
   it("fails safely if transactional locking is unavailable", async () => {
     const { storage } = memoryStorage();
     let lockingAvailable = true;
