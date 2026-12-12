@@ -1,3 +1,4 @@
+import { compareDecimal } from "./decimal";
 import type { Alarm } from "./local-data";
 import type { MarketQuote } from "./market-feed";
 export const ALARM_MAX_AGE_MS = 36 * 60 * 60 * 1000;
@@ -19,12 +20,10 @@ export function alarmEvent(
   now = Date.now(),
 ) {
   if (!alarm.active || alarmQuoteIssue(quote, now) || !quote) return null;
-  if (
-    !(alarm.type === "above"
-      ? quote.price >= alarm.targetPrice
-      : quote.price <= alarm.targetPrice)
-  )
-    return null;
+  const createdAt = Date.parse(alarm.createdAt);
+  if (!Number.isFinite(createdAt) || Date.parse(quote.asOf) < createdAt) return null;
+  const comparison = compareDecimal(quote.decimalText?.regularMarketPrice ?? quote.price, alarm.targetPrice);
+  if (alarm.type === "above" ? comparison < 0 : comparison > 0) return null;
   return {
     alarmId: alarm.id,
     symbol: alarm.symbol,

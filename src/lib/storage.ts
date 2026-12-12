@@ -89,13 +89,22 @@ export function useAlarms() {
   };
 }
 
+async function withAlarmHistoryLock(action: () => boolean) {
+  if (typeof navigator === "undefined" || !navigator.locks) return false;
+  return navigator.locks.request(stores.alarmHistory.key, { mode: "exclusive" }, action);
+}
+
+const claimAlarmHistory = (event: Parameters<typeof stores.alarmHistory.claim>[0]) =>
+  withAlarmHistoryLock(() => stores.alarmHistory.claim(event));
+const clearAlarmHistory = () => withAlarmHistoryLock(stores.alarmHistory.clear);
+
 export function useAlarmHistory() {
   const { data: entries, storage } = useLocalData(stores.alarmHistory);
   return {
     entries,
     storage,
     add: stores.alarmHistory.add,
-    claim: stores.alarmHistory.claim,
-    clear: stores.alarmHistory.clear,
+    claim: claimAlarmHistory,
+    clear: clearAlarmHistory,
   };
 }

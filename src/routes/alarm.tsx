@@ -48,10 +48,12 @@ function AlarmPage() {
     targetPrice: "",
   });
   const fetchSingle = useServerFn(fetchSingleStock);
+  const [hasAlarmLocks, setHasAlarmLocks] = useState<boolean>();
   const [notifPermission, setNotifPermission] =
     useState<typeof Notification.permission>("default");
 
   useEffect(() => {
+    setHasAlarmLocks(Boolean(navigator.locks));
     if (typeof Notification !== "undefined") {
       setNotifPermission(Notification.permission);
     }
@@ -112,18 +114,23 @@ function AlarmPage() {
   const historyReadable = historyStorage.ready && !historyStorage.issue;
   useEffect(() => {
     if (!alarmsReadable || !historyReadable || priceError || !priceFeed) return;
-    for (const alarm of alarms) {
-      const event = alarmEvent(alarm, priceFeed.quotes[alarm.symbol]);
-      if (!event || !claimHistory(event)) continue;
-      try {
-        sendNotification(
-          `stockbear Alarm: ${alarm.symbol}`,
-          `${alarm.symbol} fiyatı ${event.triggeredPrice.toFixed(2)} TRY — Hedef: ${alarm.targetPrice.toFixed(2)} TRY`,
-        );
-      } catch (error) {
-        console.warn("Tarayıcı bildirimi gönderilemedi.", error);
+    let active = true;
+    void (async () => {
+      for (const alarm of alarms) {
+        if (!active) break;
+        const event = alarmEvent(alarm, priceFeed.quotes[alarm.symbol]);
+        if (!event || !(await claimHistory(event))) continue;
+        try {
+          sendNotification(
+            "stockbear Alarm: " + alarm.symbol,
+            alarm.symbol + " fiyatı " + event.triggeredPrice + " TRY · Hedef: " + alarm.targetPrice + " TRY",
+          );
+        } catch (error) {
+          console.warn("Tarayıcı bildirimi gönderilemedi.", error);
+        }
       }
-    }
+    })().catch((error) => console.warn("Alarm kaydı kilitlenemedi.", error));
+    return () => { active = false; };
   }, [
     priceFeed,
     alarms,
@@ -155,6 +162,7 @@ function AlarmPage() {
     <AppShell>
       <LocalDataNotice status={alarmStorage} label="Alarmlar" />
       <LocalDataNotice status={historyStorage} label="Alarm geçmişi" />
+      {hasAlarmLocks === false && <p role="status" className="text-sm text-muted-foreground">Bu tarayıcı güvenli alarm kaydını desteklemiyor. Alarm bildirimleri burada etkin değil.</p>}
       {alarms.length > 0 && (
         <MarketDataStatus
           isError={priceError}
@@ -262,11 +270,7 @@ function AlarmPage() {
               const quote = livePrices[a.symbol];
               const issue = alarmQuoteIssue(quote);
               const livePrice = issue ? undefined : quote?.price;
-              const triggered = livePrice
-                ? a.type === "above"
-                  ? livePrice >= a.targetPrice
-                  : livePrice <= a.targetPrice
-                : false;
+              const triggered = Boolean(alarmEvent(a, quote));
               return (
                 <div
                   key={a.id}
@@ -305,7 +309,7 @@ function AlarmPage() {
                     )}
                     {triggered && (
                       <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">
-                        Tetiklendi!
+                        Koşul sağlandı
                       </span>
                     )}
                   </div>
@@ -364,7 +368,7 @@ function AlarmPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => toggle(a.id)}
+                    onClick={() => { if (toggle(a.id)) void refreshPrices(); }}
                     aria-label="Alarmı etkinleştir"
                     className="text-muted-foreground hover:text-primary"
                   >
@@ -405,7 +409,8 @@ function AlarmPage() {
           </h3>
           {alarmHistory.length > 0 && (
             <button
-              onClick={clearHistory}
+              disabled={hasAlarmLocks !== true}
+              onClick={() => { void clearHistory().catch((error) => console.warn("Alarm geçmişi temizlenemedi.", error)); }}
               className="text-xs text-muted-foreground hover:text-destructive"
             >
               Temizle

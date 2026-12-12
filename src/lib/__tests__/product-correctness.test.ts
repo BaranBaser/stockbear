@@ -192,6 +192,26 @@ describe("persistent alarm event claims", () => {
       true,
     );
   });
+  it("migrates legacy claims and does not re-deliver after clearing history", () => {
+    const { storage } = memory();
+    const event = {
+      alarmId: "alarm-legacy", symbol: "THYAO", type: "above" as const,
+      targetPrice: 100, triggeredPrice: 105,
+      quoteAsOf: "2026-11-13T10:00:00Z", triggeredAt: "2026-11-13T10:01:00Z",
+    };
+    storage.setItem(DATA_KEYS.alarmHistory, JSON.stringify([{ ...event, id: "legacy" }]));
+    const store = createLocalDataStores(() => storage).alarmHistory;
+    expect(store.getSnapshot().data).toHaveLength(1);
+    expect(store.clear()).toBe(true);
+    const reloaded = createLocalDataStores(() => storage).alarmHistory;
+    expect(reloaded.getSnapshot().data).toEqual([]);
+    expect(reloaded.claim({ ...event, triggeredAt: "2026-11-13T11:00:00Z" })).toBe(false);
+    expect(reloaded.claim({ ...event, quoteAsOf: "2026-11-13T09:00:00Z",
+      triggeredAt: "2026-11-13T11:00:00Z" })).toBe(false);
+    expect(reloaded.claim({ ...event, quoteAsOf: "2026-11-13T11:00:00Z",
+      triggeredAt: "2026-11-13T11:01:00Z" })).toBe(true);
+  });
+
   it("does not claim success when persistence fails", () => {
     const stores = createLocalDataStores(() => ({
       getItem: () => null,
@@ -224,6 +244,9 @@ describe("persistent alarm event claims", () => {
     expect(alarmEvent(alarm, quote(), now)?.quoteAsOf).toBe(
       "2026-11-13T10:00:00Z",
     );
+    expect(alarmEvent({ ...alarm, createdAt: "2026-11-13T10:01:00Z" }, quote(), now)).toBeNull();
+    expect(alarmEvent(alarm, { ...quote(), price: 100,
+      decimalText: { regularMarketPrice: "99.99999999999999999" } }, now)).toBeNull();
     for (const q of [
       undefined,
       quote("USD"),

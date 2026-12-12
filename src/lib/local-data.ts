@@ -33,6 +33,34 @@ const historyEntry = alarm.omit({ active: true, createdAt: true }).extend({
   alarmId: z.string().optional(),
   quoteAsOf: z.string().datetime({ offset: true }).optional(),
 });
+const alarmClaim = z.object({
+  alarmId: z.string().min(1),
+  quoteAsOf: z.string().datetime({ offset: true }),
+  triggeredAt: z.string().datetime({ offset: true }),
+}).strict();
+const alarmHistoryDocument = z.object({
+  version: z.literal(1),
+  entries: z.array(historyEntry),
+  claims: z.array(alarmClaim),
+}).strict();
+type AlarmHistoryDocument = z.infer<typeof alarmHistoryDocument>;
+const emptyAlarmHistory: AlarmHistoryDocument = { version: 1, entries: [], claims: [] };
+
+// Import history written before the durable claim record existed.
+const alarmHistorySchema = z.union([
+  alarmHistoryDocument,
+  z.array(historyEntry).transform((entries): AlarmHistoryDocument => {
+    const latestClaims = new Map<string, z.infer<typeof alarmClaim>>();
+    for (const { alarmId, quoteAsOf, triggeredAt } of entries) {
+      if (!alarmId || !quoteAsOf) continue;
+      const previous = latestClaims.get(alarmId);
+      if (!previous || Date.parse(quoteAsOf) > Date.parse(previous.quoteAsOf))
+        latestClaims.set(alarmId, { alarmId, quoteAsOf, triggeredAt });
+    }
+    return { version: 1, entries, claims: [...latestClaims.values()] };
+  }),
+]);
+
 export type Position = z.infer<typeof position>;
 export type Alarm = z.infer<typeof alarm>;
 export type AlarmHistoryEntry = z.infer<typeof historyEntry>;
@@ -227,14 +255,14 @@ export function createLocalDataStores(
     access,
     events,
   );
-  const alarmHistory = createStore(
-    DATA_KEYS.alarmHistory,
-    z.array(historyEntry),
-    [] as AlarmHistoryEntry[],
-    [],
-    access,
-    events,
+  const alarmHistory = createStore<AlarmHistoryDocument>(
+    DATA_KEYS.alarmHistory, alarmHistorySchema, emptyAlarmHistory, emptyAlarmHistory, access, events,
   );
+  let projectedFrom: LocalDataSnapshot<AlarmHistoryDocument> | undefined;
+  let projected: LocalDataSnapshot<AlarmHistoryEntry[]>;
+  const projectHistory = (snapshot: LocalDataSnapshot<AlarmHistoryDocument>) =>
+    ({ ...snapshot, data: snapshot.data.entries });
+  const historyServerSnapshot = projectHistory(alarmHistory.getServerSnapshot());
   return {
     watchlist: {
       ...watchlist,
@@ -275,14 +303,11 @@ export function createLocalDataStores(
     alarms: {
       ...alarms,
       add: (value: Omit<Alarm, "id" | "createdAt">) =>
-        alarms.update((previous) => [
-          ...previous,
-          alarm.parse({
-            ...value,
-            id: newId(),
-            createdAt: new Date().toISOString(),
-          }),
-        ]),
+        alarms.update((previous) => {
+          const code = normalizeBistSymbol(value.symbol);
+          if (!code) throw new Error("Yalnızca TRY fiyatlı BIST hisseleri için alarm eklenebilir.");
+          return [...previous, alarm.parse({ ...value, symbol: code, id: newId(), createdAt: new Date().toISOString() })];
+        }),
       remove: (id: string) =>
         alarms.update((previous) => previous.filter((item) => item.id !== id)),
       toggle: (id: string) =>
@@ -309,6 +334,15 @@ export function createLocalDataStores(
     },
     alarmHistory: {
       ...alarmHistory,
+      getSnapshot: () => {
+        const snapshot = alarmHistory.getSnapshot();
+        if (snapshot !== projectedFrom) {
+          projectedFrom = snapshot;
+          projected = projectHistory(snapshot);
+        }
+        return projected;
+      },
+      getServerSnapshot: () => historyServerSnapshot,
       claim: (
         value: Omit<AlarmHistoryEntry, "id"> & {
           alarmId: string;
@@ -318,31 +352,25 @@ export function createLocalDataStores(
         let claimed = false;
         const saved = alarmHistory.update((previous) => {
           const id = `${value.alarmId}:${value.type}:${value.targetPrice}:${value.quoteAsOf}`;
-          if (
-            previous.some(
-              (entry) =>
-                entry.id === id ||
-                (entry.alarmId === value.alarmId &&
-                  Date.parse(value.triggeredAt) -
-                    Date.parse(entry.triggeredAt) <
-                    30 * 60 * 1000),
-            )
-          )
+          const last = previous.claims.find((claim) => claim.alarmId === value.alarmId);
+          if (last && (Date.parse(value.quoteAsOf) <= Date.parse(last.quoteAsOf) ||
+            Date.parse(value.triggeredAt) - Date.parse(last.triggeredAt) < 30 * 60 * 1000))
             return previous;
           const entry = historyEntry.parse({ ...value, id });
+          const claim = alarmClaim.parse({
+            alarmId: value.alarmId, quoteAsOf: value.quoteAsOf, triggeredAt: value.triggeredAt,
+          });
           claimed = true;
-          return [entry, ...previous].slice(0, 100);
+          return { ...previous, entries: [entry, ...previous.entries].slice(0, 100),
+            claims: [claim, ...previous.claims.filter((item) => item.alarmId !== claim.alarmId)] };
         });
         return saved && claimed;
       },
       add: (value: Omit<AlarmHistoryEntry, "id">) =>
         alarmHistory.update((previous) =>
-          [historyEntry.parse({ ...value, id: newId() }), ...previous].slice(
-            0,
-            100,
-          ),
+          ({ ...previous, entries: [historyEntry.parse({ ...value, id: newId() }), ...previous.entries].slice(0, 100) }),
         ),
-      clear: () => alarmHistory.save([]),
+      clear: () => alarmHistory.update((previous) => ({ ...previous, entries: [] })),
     },
   };
 }
