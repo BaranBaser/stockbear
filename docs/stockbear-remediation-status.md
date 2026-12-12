@@ -57,9 +57,9 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 
 ## Chart Studio viewport and inspection
 
-- REL-07/08: price, RSI and Williams %R now use one chart time scale. Oscillators keep their fixed bounds and guide lines. Cursor and tap show the selected bar's original timestamp and unrounded values from the parsed history response, including the partial flag when present. Zoom is saved per symbol, range and interval in browser storage.
-- Validation: headless Chromium at 1440, 1280 and 390 px with synthetic history exercised candle details, cursor/touch and no document overflow. Desktop exercised zoom storage and reload. Full Windows suite 179/179, typecheck, semantic lint (existing piyasa warning), build and smoke (15 pages, 46 assets) passed. The generated route tree retains its pre-build bytes and working-tree status.
-- Chart drawing tools, explicit ping snapping/intersections, verification against the full reference, and exact upstream decimal strings remain open. Next implement drawing persistence and chart interaction, then resume screener/signals, replay, forecast validation, account/alarms and UX gates in that order. Historical MASTER_AUDIT and TASK_REGISTER items remain in scope.
+- REL-07/08: price, RSI and Williams %R share a logical time scale and fixed oscillator bounds/guides. Cursor and tap expose source timestamp and available unrounded OHLCV, with missing volume/partial bars distinguished. Zoom persists per symbol, range and interval. Trend, horizontal, vertical and rectangle drawings persist as time/price anchors with rename/color/delete/visibility controls. Ping snapping, price-pane intersections, endpoint deduplication and gap suppression are implemented. Support/resistance pivots are marked only after two later bars confirm them; prefix-invariance tests cover appended bars.
+- Current headless checks at 1440, 1280 and 390 px exercise source OHLCV, pointer/touch, saved zoom, no overflow, and confirmation copy. Synthetic portfolio and Settings flows verify exact-cent CSV output and safe backup restoration. Current Windows suite 206/206, typecheck, lint, build and smoke (15 pages/46 assets) pass.
+- Still open: full UI-reference visual/keyboard acceptance, shared chart use on analysis/screener routes, richer ping notes/link editing/vertical marker behavior, independent pane controls, pattern/breakout confirmation, official session closure and account/device sync. Historical MASTER_AUDIT and TASK_REGISTER IDs remain in scope.
 
 ## 2026-12-12 · Financial integrity
 
