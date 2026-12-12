@@ -4,7 +4,11 @@ import {
   comparePriceReturns,
   formatDecimalFixed,
   multiplyDecimal,
+  multiplyDecimalText,
+  formatPercentChangeFixed,
+  subtractDecimalText,
   sumDecimals,
+  sumDecimalTexts,
 } from "../decimal";
 import { describe, expect, it } from "vitest";
 import {
@@ -66,4 +70,13 @@ it("keeps portfolio amount arithmetic and CSV rounding in decimal space", () => 
   expect(formatDecimalFixed("123456789012345.6789", 2)).toBe(
     "123456789012345.68",
   );
+  expect(multiplyDecimalText("123456789012345.6789", 3)).toBe(
+    "370370367037037.0367",
+  );
+  expect(subtractDecimalText("0.30", "0.10")).toBe("0.20");
+  expect(sumDecimalTexts(["123456789012345.6789", "0.3211"])).toBe(
+    "123456789012346.0000",
+  );
+  expect(formatPercentChangeFixed("100", "102")).toBe("2.00");
+  expect(formatPercentChangeFixed("105", "100")).toBe("-4.76");
 });

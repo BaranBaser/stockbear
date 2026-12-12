@@ -45,6 +45,17 @@ export function multiplyDecimal(left: number | string, right: number | string): 
   return Number(decimalText(a.coefficient * b.coefficient, a.scale + b.scale));
 }
 
+export function multiplyDecimalText(left: number | string, right: number | string): string {
+  const a = decimalParts(left);
+  const b = decimalParts(right);
+  return decimalText(a.coefficient * b.coefficient, a.scale + b.scale);
+}
+
+export function subtractDecimalText(left: number | string, right: number | string): string {
+  const aligned = alignDecimals(left, right);
+  return decimalText(aligned.left - aligned.right, aligned.scale);
+}
+
 export function sumDecimals(values: readonly (number | string)[]): number {
   if (!values.length) return 0;
   const parts = values.map(decimalParts);
@@ -54,6 +65,17 @@ export function sumDecimals(values: readonly (number | string)[]): number {
     0n,
   );
   return Number(decimalText(total, scale));
+}
+
+export function sumDecimalTexts(values: readonly (number | string)[]): string {
+  if (!values.length) return "0";
+  const parts = values.map(decimalParts);
+  const scale = Math.max(...parts.map((part) => part.scale));
+  const total = parts.reduce(
+    (sum, part) => sum + part.coefficient * 10n ** BigInt(scale - part.scale),
+    0n,
+  );
+  return decimalText(total, scale);
 }
 
 export function formatDecimalFixed(value: number | string, places: number): string {
@@ -72,6 +94,23 @@ export function formatDecimalFixed(value: number | string, places: number): stri
   const signed = negative ? -rounded : rounded;
   const text = decimalText(signed, places);
   return text;
+}
+
+export function formatPercentChangeFixed(
+  start: number | string,
+  end: number | string,
+  places = 2,
+): string | null {
+  if (!Number.isInteger(places) || places < 0 || places > 12)
+    throw new Error("Ondalık basamak sayısı desteklenmiyor.");
+  const { left, right } = alignDecimals(start, end);
+  if (left <= 0n) return null;
+  const numerator = (right - left) * 100n * 10n ** BigInt(places);
+  const negative = numerator < 0n;
+  const absolute = negative ? -numerator : numerator;
+  let rounded = absolute / left;
+  if ((absolute % left) * 2n >= left) rounded += 1n;
+  return decimalText(negative ? -rounded : rounded, places);
 }
 
 export function compareDecimal(left: number | string, right: number | string): number {

@@ -23,10 +23,11 @@ import {
 import { calcVolatility } from "@/lib/ml.engine";
 import {
   formatDecimalFixed,
-  multiplyDecimal,
-  percentChange,
+  formatPercentChangeFixed,
+  multiplyDecimalText,
   subtractDecimal,
-  sumDecimals,
+  subtractDecimalText,
+  sumDecimalTexts,
 } from "@/lib/decimal";
 
 export const Route = createFileRoute("/portfoy")({
@@ -137,17 +138,29 @@ function PortfoyPage() {
         const livePrice =
           supported && currency === "TRY" ? quote?.price : undefined;
         const price = livePrice || it.avgPrice;
-        const value = multiplyDecimal(price, it.lots);
-        const cost = multiplyDecimal(it.avgPrice, it.lots);
-        const pl = subtractDecimal(value, cost);
-        const plPct = percentChange(cost, value) ?? 0;
+        const priceExact = livePrice === undefined
+          ? String(it.avgPrice)
+          : quote?.decimalText?.regularMarketPrice ?? String(livePrice);
+        const valueExact = multiplyDecimalText(priceExact, it.lots);
+        const costExact = multiplyDecimalText(it.avgPrice, it.lots);
+        const plExact = subtractDecimalText(valueExact, costExact);
+        const value = Number(valueExact);
+        const cost = Number(costExact);
+        const pl = subtractDecimal(valueExact, costExact);
+        const plPctExact = formatPercentChangeFixed(costExact, valueExact, 8) ?? "0";
+        const plPct = Number(plPctExact);
         return {
           ...it,
           price,
+          priceExact,
           value,
+          valueExact,
           cost,
+          costExact,
           pl,
+          plExact,
           plPct,
+          plPctExact,
           supported,
           currency,
           hasLivePrice: !!livePrice,
@@ -156,12 +169,19 @@ function PortfoyPage() {
     [items, livePrices],
   );
 
-  const totals = {
-    value: sumDecimals(rows.map((row) => row.value)),
-    cost: sumDecimals(rows.map((row) => row.cost)),
-    pl: sumDecimals(rows.map((row) => row.pl)),
+  const exactTotals = {
+    valueExact: sumDecimalTexts(rows.map((row) => row.valueExact)),
+    costExact: sumDecimalTexts(rows.map((row) => row.costExact)),
+    plExact: sumDecimalTexts(rows.map((row) => row.plExact)),
   };
-  const totalPct = percentChange(totals.cost, totals.value) ?? 0;
+  const totals = {
+    ...exactTotals,
+    value: Number(exactTotals.valueExact),
+    cost: Number(exactTotals.costExact),
+    pl: Number(exactTotals.plExact),
+  };
+  const totalPctExact = formatPercentChangeFixed(totals.costExact, totals.valueExact) ?? "0.00";
+  const totalPct = Number(totalPctExact);
 
   const sectorData = useMemo(() => {
     const map: Record<string, number> = {};
@@ -205,10 +225,10 @@ function PortfoyPage() {
     const rows_csv = rows
       .map(
         (r) =>
-          `${r.symbol},${r.lots},${formatDecimalFixed(r.avgPrice, 2)},${formatDecimalFixed(r.price, 2)},${formatDecimalFixed(r.value, 2)},${formatDecimalFixed(r.pl, 2)},${formatDecimalFixed(r.plPct, 2)}`,
+          `${r.symbol},${r.lots},${formatDecimalFixed(r.avgPrice, 2)},${formatDecimalFixed(r.priceExact, 2)},${formatDecimalFixed(r.valueExact, 2)},${formatDecimalFixed(r.plExact, 2)},${formatDecimalFixed(r.plPctExact, 2)}`,
       )
       .join("\n");
-    const total = `\nToplam,,,,${formatDecimalFixed(totals.value, 2)},${formatDecimalFixed(totals.pl, 2)},${formatDecimalFixed(totalPct, 2)}`;
+    const total = `\nToplam,,,,${formatDecimalFixed(totals.valueExact, 2)},${formatDecimalFixed(totals.plExact, 2)},${formatDecimalFixed(totalPctExact, 2)}`;
     const blob = new Blob([header + rows_csv + total], {
       type: "text/csv;charset=utf-8;",
     });
