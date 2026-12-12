@@ -1,4 +1,5 @@
 import { MarketDataStatus } from "@/components/MarketDataStatus";
+import { SessionOutcome } from "@/components/SessionOutcome";
 import { OhlcvChart } from "@/components/OhlcvChart";
 import { historyThroughSource } from "@/lib/ohlcv-chart";
 import type { MarketQuote } from "@/lib/market-feed";
@@ -232,7 +233,7 @@ function ScreenerPage() {
               : <p role="status">Seçili sinyalin kaynak mumu alınamadı.</p>)}
           <div className="overflow-x-auto">
             <table className="w-full text-xs"><thead><tr className="text-left text-muted-foreground"><th className="py-2">Sembol</th><th>Sinyal / puan ve açıklama</th><th>Kaynak kapanışı</th><th>Sonraki seans</th><th>Gerçek kapanış / yön</th></tr></thead><tbody>
-              {sessionSignalsQuery.data.items.map((row) => <tr key={row.symbol} className="border-t border-border"><td className="py-2 font-semibold"><Link to="/grafik" search={{ symbol: row.symbol }}>{row.symbol}</Link></td><td>{row.analysis.decision} · {row.analysis.rawScore} puan · {row.analysis.explanation?.join("; ")}</td><td>{row.analysis.currentPriceText?.replace(".", ",")} {row.currency}</td><td>{row.analysis.targetSessionDate ?? "—"}</td><td>{row.analysis.targetCloseText?.replace(".", ",")} · {row.analysis.outcome === undefined ? "—" : row.analysis.outcome > 0 ? "Yükseldi" : row.analysis.outcome < 0 ? "Düştü" : "Değişmedi"}</td></tr>)}
+              {sessionSignalsQuery.data.items.map((row) => <tr key={row.symbol} className="border-t border-border"><td className="py-2 font-semibold"><Link to="/grafik" search={{ symbol: row.symbol }}>{row.symbol}</Link></td><td>{row.analysis.decision} · {row.analysis.rawScore} puan · {row.analysis.explanation?.join("; ")}</td><td>{row.analysis.currentPriceText?.replace(".", ",")} {row.currency}</td><td>{row.analysis.targetSessionDate ?? "—"}</td><td>{row.analysis.targetCloseText?.replace(".", ",") ?? "—"}<br /><SessionOutcome decision={row.analysis.decision} direction={row.analysis.outcome} originClose={row.analysis.currentPriceText} targetClose={row.analysis.targetCloseText} /></td></tr>)}
               {sessionSignalsQuery.data.items.length === 0 && <tr><td colSpan={5} className="py-3 text-muted-foreground">Bu sayfada doğrulanmış seans sonucu yok.</td></tr>}
             </tbody></table>
           </div>

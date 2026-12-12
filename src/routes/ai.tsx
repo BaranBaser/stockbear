@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { OhlcvChart } from "@/components/OhlcvChart";
+import { SessionOutcome } from "@/components/SessionOutcome";
 import { historyThroughSource } from "@/lib/ohlcv-chart";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import {
@@ -152,7 +153,7 @@ function BacktestSection({ symbol }: { symbol: string }) {
                 <div className="max-h-64 overflow-auto">
                   <label className="mb-2 inline-flex items-center gap-2 text-xs">Kaynak seans tarihi <input aria-label="Replay seans tarihi" type="date" min={sessionReplay.rows[0]?.sessionDate} max={sessionReplay.rows.at(-1)?.sessionDate} value={availableReplayDate} onChange={(event) => setReplayDate(event.target.value)} className="rounded border border-border bg-background px-2 py-1" /></label>
                   <table className="w-full text-xs"><thead className="sticky top-0 bg-card"><tr className="text-left"><th className="py-1">Kaynak seans</th><th>Sinyal</th><th>Puan / açıklama</th><th>Sonraki seans</th><th>Gerçek kapanış</th><th>Gerçekleşen yön</th></tr></thead><tbody>
-                    {selectedReplayRows.map((row) => <tr key={row.sessionDate} className="border-t border-border"><td className="py-1">{row.sessionDate}</td><td>{row.decision}</td><td>{row.score} · {row.explanation.join("; ")}</td><td>{row.targetSessionDate} · kaynak kapanışı {row.originCloseText}</td><td>{row.targetCloseText}</td><td>{row.outcome > 0 ? "Yükseldi" : row.outcome < 0 ? "Düştü" : "Değişmedi"}</td></tr>)}
+                    {selectedReplayRows.map((row) => <tr key={row.sessionDate} className="border-t border-border"><td className="py-1">{row.sessionDate}</td><td>{row.decision}</td><td>{row.score} · {row.explanation.join("; ")}</td><td>{row.targetSessionDate} · kaynak kapanışı {row.originCloseText}</td><td>{row.targetCloseText}</td><td><SessionOutcome decision={row.decision} direction={row.outcome} originClose={row.originCloseText} targetClose={row.targetCloseText} /></td></tr>)}
                     {sessionReplay.rows.length === 0 && <tr><td colSpan={6} className="py-3 text-muted-foreground">En az 50 öncü seans ve bir sonraki kapanış gerekir.</td></tr>}
                     {sessionReplay.rows.length > 0 && selectedReplayRows.length === 0 && <tr><td colSpan={6} className="py-3 text-muted-foreground">Bu kaynak seansta doğrulanmış replay sonucu yok.</td></tr>}
                   </tbody></table>

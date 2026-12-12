@@ -123,7 +123,7 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 
 ## Resume checkpoint after shared OHLCV (`83f7c99`)
 
-Latest verified state: full Windows suite 228/228. Production build uses `NITRO_PRESET=node-server`. Release smoke covers 15 pages/48 assets, 404 handling and retired worker. Cached Playwright and Chromium ran in the approved terminal against local fixture data. UI checks cover Chart Studio at 1440/1280/390 px, Analysis candle selection at 390 px, replay and the submitted screener session at 390 px. The standard sandbox failed Chromium pipe startup and the CDP renderer crashed. Local work since `59f64dc` includes shared OHLCV (`83f7c99`), single-session evaluation (`512db4c`) and net buy-and-hold (`b9f13a6`). `src/routeTree.gen.ts` has the same blob as HEAD.
+Latest verified state: full Windows suite 234/234, typecheck and full semantic lint passed. Production build uses `NITRO_PRESET=node-server`. Release smoke covers 15 pages/49 assets, 404 handling and retired worker. Cached Playwright and Chromium ran in the approved terminal against local fixture data. UI checks cover Chart Studio at 1440/1280/390 px, Analysis candle selection at 390 px, replay and the submitted screener session at 390 px. The standard sandbox failed Chromium pipe startup and the CDP renderer crashed. Local work since `59f64dc` includes shared OHLCV (`83f7c99`), single-session evaluation (`512db4c`), net buy-and-hold (`b9f13a6`) and explicit screener submission (`7f20a15`). `src/routeTree.gen.ts` has the same blob as HEAD.
 
 Current 52-item inventory: 8 TESTED, 35 IN_PROGRESS, 4 TODO, 5 BLOCKED. Continue with these exact open criteria:
 
@@ -148,6 +148,8 @@ Explicit blockers: no local Linux/WSL/Docker runner for Linux lock execution; of
 - ID 29 / SB-019. Buy-and-hold now applies the same user-entered round-trip commission, spread and slippage assumptions as the strategy. Full and held-out comparisons use their own first entry and last actual close. The UI distinguishes gross figures and identifies both net figures. Focused backtest tests 9/9. Model validation and point-in-time corporate actions remain open.
 
 - ID 23. Submitting the date starts the scan and labels the results with the submitted date. Editing the input leaves the last submitted results intact. Headless Playwright verified explicit submission and exact source candle selection at 390 px. The next local criteria are matured signal and invalidation evidence, forecast validation, and account data isolation. Calendar coverage and point-in-time source constraints remain in the inventory.
+
+- ID 24. Replay and the screener now share the observed next-session outcome display. It uses source decimals for the close-to-close change and distinguishes matching direction, opposite direction, flat closes, neutral signals and absent outcomes. Focused replay/outcome tests 10/10 and headless 390 px checks passed. Continue with the trigger/invalidation lifecycle and history revisions, forecast validation, and account data isolation. The 95 audit, 46 SB and 14 REL rows still require individual evidence reconciliation.
 
 - 2026-12-12 continuation from `105dc8a`: ping annotations now also persist editable optional buy/sell tags with backward-compatible schema validation. Focused `chart-pings.test.ts` 7/7, TypeScript and semantic lint passed. ID 14 remains IN_PROGRESS pending device/account sync and the remaining cross-device/editor criteria. No user data migration was needed; existing ping documents remain valid.
 
