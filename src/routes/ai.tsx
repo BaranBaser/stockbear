@@ -14,7 +14,7 @@ import { TrendingUp } from "lucide-react";
 import { stocks } from "@/lib/market-data";
 import { BIST_SYMBOLS, GLOBAL_SYMBOLS } from "@/lib/ai.functions";
 import { AiAnalysisResult } from "@/components/AiAnalysisResult";
-import { runWalkForwardBacktest } from "@/lib/backtest";
+import { runWalkForwardBacktest, type BacktestCosts } from "@/lib/backtest";
 import {
   LineChart,
   Line,
@@ -28,6 +28,10 @@ import {
 
 function BacktestSection({ symbol }: { symbol: string }) {
   const fetchHistory = useServerFn(fetchStockHistory);
+  const [costText, setCostText] = useState({ commissionBps: "", spreadBps: "", slippageBps: "" });
+  const [costs, setCosts] = useState<BacktestCosts>();
+  const validCosts = Object.values(costText).every((value) => value !== "" &&
+    Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1000);
   const {
     data: historyData,
     isLoading: historyLoading,
@@ -45,8 +49,8 @@ function BacktestSection({ symbol }: { symbol: string }) {
     isError: engineError,
     refetch: refreshBacktest,
   } = useQuery({
-    queryKey: ["backtest-walkforward", symbol, historyData],
-    queryFn: () => runWalkForwardBacktest(historyData!, symbol),
+    queryKey: ["backtest-walkforward", symbol, historyData, costs],
+    queryFn: () => runWalkForwardBacktest(historyData!, symbol, undefined, costs),
     enabled: !!historyData && historyData.length >= 56,
     staleTime: 300_000,
     retry: false,
@@ -75,8 +79,27 @@ function BacktestSection({ symbol }: { symbol: string }) {
         Her tahminde yalnızca o tarihe kadar bilinen mumlar kullanılır. 5 işlem
         gününü kapsayan, çakışmayan dönemlerde yükseliş tahmininde ertesi seans
         açılışında alım; diğer durumda nakitte bekleme varsayılır. Sonuçlar
-        komisyon, kayma, vergi ve temettü öncesidir.
+        varsayımsaldır. Vergi, temettü, şirket işlemleri ve geçmiş endeks üyeliği doğrulanmamıştır.
       </p>
+      <form className="mb-4 flex flex-wrap items-end gap-3 text-xs" onSubmit={(event) => {
+        event.preventDefault();
+        if (validCosts) setCosts({ commissionBps: Number(costText.commissionBps),
+          spreadBps: Number(costText.spreadBps), slippageBps: Number(costText.slippageBps) });
+      }}>
+        {([
+          ["commissionBps", "Tek yön komisyon (bp)"],
+          ["spreadBps", "Tam alış-satış farkı (bp)"],
+          ["slippageBps", "Tek yön fiyat kayması (bp)"],
+        ] as const).map(([field, label]) => (
+          <label key={field} className="grid gap-1">
+            {label}
+            <input type="number" min="0" max="1000" step="any" value={costText[field]}
+              className="w-full rounded border border-border bg-background px-2 py-1"
+              onChange={(event) => setCostText({ ...costText, [field]: event.target.value })} />
+          </label>
+        ))}
+        <button type="submit" disabled={!validCosts} className="rounded border border-border px-3 py-1.5 disabled:opacity-50">Masrafları uygula</button>
+      </form>
       {loading ? (
         <p className="text-sm text-muted-foreground animate-pulse">
           Geçmiş tahminler hesaplanıyor…
@@ -154,6 +177,7 @@ function BacktestSection({ symbol }: { symbol: string }) {
               { label: "Karekök ortalama kare hata (RMSE, fiyat birimi)", value: result.rmse, unit: "" },
               ...(result.mase === null ? [] : [{ label: "Naif ölçekli hata (MASE)", value: result.mase, unit: "" }]),
               { label: "Naif son-kapanış MAE (fiyat birimi)", value: result.baselineNaiveMae, unit: "" },
+              ...(result.strategyNetReturn === null ? [] : [{ label: "Strateji getirisi (girilen masraflarla)", value: result.strategyNetReturn, unit: "%" }]),
               {
                 label: "Strateji getirisi (masraf öncesi)",
                 value: result.strategyReturn,
@@ -183,6 +207,18 @@ function BacktestSection({ symbol }: { symbol: string }) {
               </div>
             ))}
           </div>
+          <section aria-label="Ayrılan değerlendirme dönemi" className="mt-4 text-sm">
+            <h3 className="font-semibold">Ayrılan son %20 · {result.heldOutSampleCount} hedef</h3>
+            <p className="text-muted-foreground">
+              Başlangıç {result.heldOutFrom.slice(0, 10)}. Sınırı aşan tahminler bu özete alınmaz.
+            </p>
+            {result.heldOut ? (
+              <p>MAE {result.heldOut.mae.toFixed(2)} · Naif MAE {result.heldOut.baselineNaiveMae.toFixed(2)}
+                {result.heldOut.strategyNetReturn !== null && " · Masraflı getiri %" + result.heldOut.strategyNetReturn.toFixed(2)}
+              </p>
+            ) : <p>Bu dönem için en az üç çakışmayan hedef gerekir.</p>}
+            {result.costs && <p className="text-muted-foreground">Uygulanan varsayımlar (bp): komisyon {result.costs.commissionBps}, fark {result.costs.spreadBps}, kayma {result.costs.slippageBps}.</p>}
+          </section>
         </>
       )}
     </div>

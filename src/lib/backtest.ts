@@ -10,6 +10,12 @@ type Predictor = (
   horizon: number,
   symbol: string,
 ) => Promise<number>;
+export type BacktestCosts = {
+  commissionBps: number;
+  spreadBps: number;
+  slippageBps: number;
+};
+
 export type BacktestPoint = {
   originDate: string;
   date: string;
@@ -19,6 +25,7 @@ export type BacktestPoint = {
   entryPrice: number;
   invested: boolean;
   tradeReturn: number;
+  netTradeReturn: number | null;
 };
 
 const predict: Predictor = async (past, horizon, symbol) => {
@@ -32,11 +39,18 @@ export async function runWalkForwardBacktest(
   history: Candle[],
   symbol: string,
   predictor: Predictor = predict,
+  costs?: BacktestCosts,
 ) {
   validateAnalysisCandles(history);
   if (history.some((candle) => candle.partial))
     throw new Error("Kısmi seans mumları backtest verisine alınamaz.");
+  if (costs && [costs.commissionBps, costs.spreadBps, costs.slippageBps].some(
+    (value) => !Number.isFinite(value) || value < 0 || value > 1000,
+  )) throw new Error("Masraf varsayımları 0–1000 baz puan arasında olmalıdır.");
+  // Commission and slippage are per side; spread is the full bid/ask width.
+  const sideCost = costs ? (costs.commissionBps + costs.slippageBps + costs.spreadBps / 2) / 10_000 : 0;
   const horizon = 5;
+  const heldOutStart = Math.floor(history.length * 0.8);
   const start = Math.max(50, Math.floor(history.length / 2));
   if (start + horizon >= history.length)
     throw new Error("Backtest için yeterli geçmiş veri bulunamadı.");
@@ -76,6 +90,9 @@ export async function runWalkForwardBacktest(
     const entryPrice = history[i + 1].open;
     const invested = predicted > currentPrice;
     const tradeReturn = invested ? (actualAtHorizon / entryPrice - 1) * 100 : 0;
+    const netTradeReturn = !costs ? null : invested
+      ? (actualAtHorizon * (1 - sideCost) / (entryPrice * (1 + sideCost)) - 1) * 100
+      : 0;
     capital *= 1 + tradeReturn / 100;
     peakCapital = Math.max(peakCapital, capital);
     maxDrawdown = Math.max(maxDrawdown, ((peakCapital - capital) / peakCapital) * 100);
@@ -106,10 +123,30 @@ export async function runWalkForwardBacktest(
       entryPrice,
       invested,
       tradeReturn,
+      netTradeReturn,
     });
   }
+  // Origins crossing the split are not part of either reported split.
+  const heldOutPoints = points.filter(({ originDate }) => originDate >= history[heldOutStart].date);
+  const heldOutSampleCount = heldOutPoints.length;
+  const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const compoundNet = (trades: BacktestPoint[]) => costs
+    ? (trades.reduce((balance, point) => balance * (1 + point.netTradeReturn! / 100), 1) - 1) * 100
+    : null;
   return {
     points,
+    costs: costs ?? null,
+    strategyNetReturn: compoundNet(points),
+    heldOutSampleCount,
+    heldOutFrom: history[heldOutStart].date,
+    heldOut: heldOutSampleCount >= 3 ? {
+      mae: average(heldOutPoints.map((point) => Math.abs(point.predicted - point.actualAtHorizon))),
+      baselineNaiveMae: average(heldOutPoints.map((point) => Math.abs(point.currentPrice - point.actualAtHorizon))),
+      directionAccuracy: average(heldOutPoints.map((point) => Number(
+        Math.sign(point.predicted - point.currentPrice) === Math.sign(point.actualAtHorizon - point.currentPrice),
+      ))) * 100,
+      strategyNetReturn: compoundNet(heldOutPoints),
+    } : null,
     directionAccuracy: (matches / points.length) * 100,
     mape: error / points.length,
     mae: absoluteError / points.length,

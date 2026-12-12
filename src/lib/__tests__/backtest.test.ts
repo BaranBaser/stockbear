@@ -62,6 +62,40 @@ describe("walk-forward evaluation", () => {
     expect(result.points[0].tradeReturn).toBeLessThan(0);
   });
 
+  it("charges two sides of commission and slippage and one full spread", async () => {
+    const result = await runWalkForwardBacktest(history, "TEST", async (past) => past.at(-1)!.close + 5,
+      { commissionBps: 10, spreadBps: 20, slippageBps: 5 });
+    const first = result.points[0];
+    expect(first.netTradeReturn).toBeCloseTo((first.actualAtHorizon * 0.9975 /
+      (first.entryPrice * 1.0025) - 1) * 100, 10);
+    expect(result.strategyNetReturn).toBeLessThan(result.strategyReturn);
+    expect(result.heldOutSampleCount).toBe(2);
+    expect(result.heldOut).toBeNull();
+  });
+
+  it("holds out a fixed final period, excludes split-crossing origins and compares its naive baseline", async () => {
+    const longer = Array.from({ length: 128 }, (_, i) => ({
+      ...history[0], date: new Date(Date.UTC(2025, 0, i + 1)).toISOString(),
+      open: 100 + i, low: 99 + i, high: 101 + i, close: 100 + i,
+    }));
+    const seen: string[] = [];
+    const result = await runWalkForwardBacktest(longer, "TEST", async (past) => {
+      seen.push(past.at(-1)!.date);
+      return past.at(-1)!.close + 5;
+    });
+    expect(seen).toEqual(result.points.map((point) => point.originDate));
+    expect(result.heldOutFrom).toBe(longer[102].date);
+    expect(result.points.find((point) => point.originDate < result.heldOutFrom && point.date >= result.heldOutFrom)).toBeDefined();
+    expect(result.heldOutSampleCount).toBe(4);
+    expect(result.heldOut).toMatchObject({ mae: 0, baselineNaiveMae: 5, strategyNetReturn: null });
+  });
+
+  it("rejects invalid trading costs before the predictor runs", async () => {
+    const predictor = async () => { throw new Error("Predictor should not run"); };
+    await expect(runWalkForwardBacktest(history, "TEST", predictor,
+      { commissionBps: -1, spreadBps: 0, slippageBps: 0 })).rejects.toThrow("baz puan");
+  });
+
   it("rejects insufficient, unsorted or invalid prediction data", async () => {
     await expect(
       runWalkForwardBacktest(history.slice(0, 50), "TEST", async () => 1),
