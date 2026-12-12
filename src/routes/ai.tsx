@@ -33,6 +33,7 @@ function BacktestSection({ symbol }: { symbol: string }) {
   const fetchHistory = useServerFn(fetchStockHistory);
   const [costText, setCostText] = useState({ commissionBps: "", spreadBps: "", slippageBps: "" });
   const [costs, setCosts] = useState<BacktestCosts>();
+  const [replayDate, setReplayDate] = useState("");
   const validCosts = Object.values(costText).every((value) => value !== "" &&
     Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1000);
   const {
@@ -83,6 +84,8 @@ function BacktestSection({ symbol }: { symbol: string }) {
       return { rows: [], issue: error instanceof Error ? error.message : "Replay doğrulanamadı." };
     }
   }, [historyData, symbol]);
+  const availableReplayDate = replayDate || sessionReplay.rows.at(-1)?.sessionDate || "";
+  const selectedReplayRows = sessionReplay.rows.filter((row) => row.sessionDate === availableReplayDate);
   const loading = historyLoading || engineLoading;
   return (
     <div className="bg-card border border-border p-5 rounded-xl shadow-sm">
@@ -143,9 +146,11 @@ function BacktestSection({ symbol }: { symbol: string }) {
               <p className="my-2 text-xs text-muted-foreground">Her karar yalnızca kaynak seans kapanışına kadar olan mumları kullanır; sonraki doğrulanmış seans kapanışı ayrı gerçekleşen sonuç olarak gösterilir. Bu liste başarı veya getiri iddiası değildir.</p>
               {sessionReplay.issue ? <p role="status" className="text-xs text-amber-600">BLOCKED: {sessionReplay.issue}</p> : (
                 <div className="max-h-64 overflow-auto">
-                  <table className="w-full text-xs"><thead className="sticky top-0 bg-card"><tr className="text-left"><th className="py-1">Kaynak seans</th><th>Sinyal</th><th>Puan / açıklama</th><th>Sonraki seans</th><th>Gerçek kapanış</th></tr></thead><tbody>
-                    {sessionReplay.rows.slice().reverse().map((row) => <tr key={row.sessionDate} className="border-t border-border"><td className="py-1">{row.sessionDate}</td><td>{row.decision}</td><td>{row.score} · {row.explanation.join("; ")}</td><td>{row.targetSessionDate} · kaynak kapanışı {row.originCloseText}</td><td>{row.targetCloseText}</td></tr>)}
-                    {sessionReplay.rows.length === 0 && <tr><td colSpan={5} className="py-3 text-muted-foreground">En az 50 öncü seans ve bir sonraki kapanış gerekir.</td></tr>}
+                  <label className="mb-2 inline-flex items-center gap-2 text-xs">Kaynak seans tarihi <input aria-label="Replay seans tarihi" type="date" min={sessionReplay.rows[0]?.sessionDate} max={sessionReplay.rows.at(-1)?.sessionDate} value={availableReplayDate} onChange={(event) => setReplayDate(event.target.value)} className="rounded border border-border bg-background px-2 py-1" /></label>
+                  <table className="w-full text-xs"><thead className="sticky top-0 bg-card"><tr className="text-left"><th className="py-1">Kaynak seans</th><th>Sinyal</th><th>Puan / açıklama</th><th>Sonraki seans</th><th>Gerçek kapanış</th><th>Gerçekleşen yön</th></tr></thead><tbody>
+                    {selectedReplayRows.map((row) => <tr key={row.sessionDate} className="border-t border-border"><td className="py-1">{row.sessionDate}</td><td>{row.decision}</td><td>{row.score} · {row.explanation.join("; ")}</td><td>{row.targetSessionDate} · kaynak kapanışı {row.originCloseText}</td><td>{row.targetCloseText}</td><td>{row.outcome > 0 ? "Yükseldi" : row.outcome < 0 ? "Düştü" : "Değişmedi"}</td></tr>)}
+                    {sessionReplay.rows.length === 0 && <tr><td colSpan={6} className="py-3 text-muted-foreground">En az 50 öncü seans ve bir sonraki kapanış gerekir.</td></tr>}
+                    {sessionReplay.rows.length > 0 && selectedReplayRows.length === 0 && <tr><td colSpan={6} className="py-3 text-muted-foreground">Bu kaynak seansta doğrulanmış replay sonucu yok.</td></tr>}
                   </tbody></table>
                 </div>
               )}

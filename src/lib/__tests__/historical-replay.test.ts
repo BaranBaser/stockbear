@@ -29,6 +29,7 @@ describe("verified BIST historical session replay", () => {
       calendarVersion: "BIST-2026-verified",
     });
     expect(replay[0].explanation.join(" ")).toMatch(/Puan eşiği/);
+    expect([-1, 0, 1]).toContain(replay[0].outcome);
   });
 
   it("blocks missing verified sessions, closed-day bars and unsupported calendar years", () => {

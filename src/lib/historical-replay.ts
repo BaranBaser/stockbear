@@ -1,5 +1,6 @@
 import { bistCalendarDay, istanbulCalendarDay } from "./bist-calendar";
 import { runSimpleTechnicalEngine, validateAnalysisCandles, type AnalysisCandle } from "./ml.engine";
+import { compareDecimal } from "./decimal";
 
 export type ReplayCandle = AnalysisCandle & { date: string; open: number; partial?: boolean };
 
@@ -45,6 +46,7 @@ export function replayVerifiedBistSessions(history: ReplayCandle[], symbol: stri
       sourceTimestamp: candle.date,
       originCloseText: candle.decimalText?.close ?? String(candle.close),
       targetCloseText: ordered[index + 1].decimalText?.close ?? String(ordered[index + 1].close),
+      outcome: compareDecimal(ordered[index + 1].decimalText?.close ?? String(ordered[index + 1].close), candle.decimalText?.close ?? String(candle.close)),
       decision: analysis.decision,
       score: analysis.rawScore,
       explanation: analysis.explanation,
