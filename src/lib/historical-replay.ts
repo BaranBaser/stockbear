@@ -5,11 +5,17 @@ import { compareDecimal } from "./decimal";
 export type ReplayCandle = AnalysisCandle & { date: string; open: number; partial?: boolean };
 
 export function verifiedBistSignalForSession(history: ReplayCandle[], symbol: string, sessionDate: string) {
-  const row = replayVerifiedBistSessions(history, symbol).find((item) => item.sessionDate === sessionDate);
-  return row ?? null;
+  const { ordered, days } = validateReplayHistory(history);
+  const index = days.indexOf(sessionDate);
+  return index < 49 || index >= ordered.length - 1 ? null : evaluateSession(ordered, days, index, symbol);
 }
 
 export function replayVerifiedBistSessions(history: ReplayCandle[], symbol: string) {
+  const { ordered, days } = validateReplayHistory(history);
+  return ordered.slice(49, -1).map((_, offset) => evaluateSession(ordered, days, offset + 49, symbol));
+}
+
+function validateReplayHistory(history: ReplayCandle[]) {
   if (history.length < 51) throw new Error("Tek seans replay için en az 51 günlük mum gerekir.");
   const sessionByDate = new Map<string, ReplayCandle>();
   for (const candle of history) {
@@ -28,8 +34,11 @@ export function replayVerifiedBistSessions(history: ReplayCandle[], symbol: stri
     sessionByDate.set(day, candle);
   }
 
-  const firstDay = [...sessionByDate.keys()][0];
-  const lastDay = [...sessionByDate.keys()].at(-1)!;
+  const days = [...sessionByDate.keys()];
+  const ordered = [...sessionByDate.values()];
+  validateAnalysisCandles(ordered);
+  const firstDay = days[0];
+  const lastDay = days.at(-1)!;
   for (let cursor = Date.parse(`${firstDay}T00:00:00Z`); cursor <= Date.parse(`${lastDay}T00:00:00Z`); cursor += 86_400_000) {
     const day = new Date(cursor).toISOString().slice(0, 10);
     const calendar = bistCalendarDay(day);
@@ -39,24 +48,27 @@ export function replayVerifiedBistSessions(history: ReplayCandle[], symbol: stri
     }
   }
 
-  const ordered = [...sessionByDate.values()];
-  validateAnalysisCandles(ordered);
-  return ordered.slice(49, -1).map((candle, offset) => {
-    const index = offset + 49;
-    const analysis = runSimpleTechnicalEngine(ordered.slice(0, index + 1), symbol);
-    return {
-      symbol: symbol.trim().toUpperCase(),
-      sessionDate: istanbulCalendarDay(Date.parse(candle.date)),
-      targetSessionDate: istanbulCalendarDay(Date.parse(ordered[index + 1].date)),
-      sourceTimestamp: candle.date,
-      originCloseText: candle.decimalText?.close ?? String(candle.close),
-      targetCloseText: ordered[index + 1].decimalText?.close ?? String(ordered[index + 1].close),
-      outcome: compareDecimal(ordered[index + 1].decimalText?.close ?? String(ordered[index + 1].close), candle.decimalText?.close ?? String(candle.close)),
-      decision: analysis.decision,
-      score: analysis.rawScore,
-      explanation: analysis.explanation,
-      ruleVersion: "baseline-v1",
-      calendarVersion: "BIST-2026-verified",
-    };
-  });
+  return { ordered, days };
+}
+
+function evaluateSession(ordered: ReplayCandle[], days: string[], index: number, symbol: string) {
+  const origin = ordered[index];
+  const target = ordered[index + 1];
+  const originCloseText = origin.decimalText?.close ?? String(origin.close);
+  const targetCloseText = target.decimalText?.close ?? String(target.close);
+  const analysis = runSimpleTechnicalEngine(ordered.slice(0, index + 1), symbol);
+  return {
+    symbol: symbol.trim().toUpperCase(),
+    sessionDate: days[index],
+    targetSessionDate: days[index + 1],
+    sourceTimestamp: origin.date,
+    originCloseText,
+    targetCloseText,
+    outcome: compareDecimal(targetCloseText, originCloseText),
+    decision: analysis.decision,
+    score: analysis.rawScore,
+    explanation: analysis.explanation,
+    ruleVersion: "baseline-v1",
+    calendarVersion: "BIST-2026-verified",
+  };
 }

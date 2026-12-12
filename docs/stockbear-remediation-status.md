@@ -121,7 +121,7 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 
 - 2026-12-12 locking/recovery reconciliation: current catalog writer uses a persistent SQLite sidecar transaction (`BEGIN IMMEDIATE`) for both `sync` and `rollback`; it no longer shells out to Unix `flock`. Full Windows test suite is green at 217/217, including catalog concurrency/rollback/recovery cases. Same Node 24 locking API is cross-platform, but Linux execution remains unverified without a runner. Updated the catalog scope documentation and requirement row 1; `src/routeTree.gen.ts` was rechecked and remains a status-only modification with blob hash identical to HEAD.
 
-## Resume checkpoint after `ed2ed8c`
+## Resume checkpoint after shared OHLCV (`83f7c99`)
 
 Latest verified state: full Windows suite 226/226; typecheck and full semantic lint pass. Production build passes with the required `NITRO_PRESET=node-server`; release smoke covers 15 pages/46 assets, 404 handling and retired worker. Headless Playwright verifies chart 1440/1280/390 px, Analysis source precision at 390 px, verified replay, and date-selected multi-symbol screener outcomes at 390 px. Current keyboard movement/boundary and editable ping-link validation are unit-tested; UI-level Playwright is unavailable because this checkout has no Playwright package or headless browser executable. Local commits since `105dc8a`: `22f9392`, `06a45e8`, `9d995b1`, `50f3d43`, `3b262de`, `aadd22c`, `fc3805b`, `1b10683`, `628904e`, `a25950f`, `2aa19c1`, `ed2ed8c`. `src/routeTree.gen.ts` remains M but has the same blob as HEAD; preserve it.
 
@@ -142,6 +142,8 @@ Explicit blockers: no local Linux/WSL/Docker runner for Linux lock execution; of
 - 2026-12-12 shared-chart navigation continuation: Analysis and backtest surfaces now link to the canonical OHLCV chart with symbol preserved; the screener already links each signal row to it, and the chart links back to analysis. ID 12 stays IN_PROGRESS because direct in-route OHLCV chart reuse, full UI parity and headless browser acceptance remain open. No market data or calculation behavior changed.
 
 - Closed ID 12. Chart Studio, Analysis, AI replay and the historical screener share candle rendering and the exact source inspector. Replay and screener previews stop at the source candle. The existing npm cache contained Playwright and the existing Chromium cache worked in the approved terminal run. Headless Analysis keyboard, replay and screener previews passed at 390 px. Chart Studio passed at 1440/1280/390 px. Focused chart and replay tests 10/10. Production build and smoke passed (15 pages, 48 assets). Full UI reference parity is tracked under ID 19.
+
+- IDs 23/27. The historical screener validates the complete input window and evaluates only the selected source session. A regression test compares the result with batch replay, proves only its 50-candle prefix reaches the engine for the first eligible session, and confirms that missing sessions and an absent next close still prevent publishing an outcome. Targeted replay, screener and OHLCV tests 18/18. Coverage and data blockers in the requirements inventory still apply.
 
 - 2026-12-12 continuation from `105dc8a`: ping annotations now also persist editable optional buy/sell tags with backward-compatible schema validation. Focused `chart-pings.test.ts` 7/7, TypeScript and semantic lint passed. ID 14 remains IN_PROGRESS pending device/account sync and the remaining cross-device/editor criteria. No user data migration was needed; existing ping documents remain valid.
 

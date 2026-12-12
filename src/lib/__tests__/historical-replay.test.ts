@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { bistCalendarDay } from "../bist-calendar";
+import * as engine from "../ml.engine";
 import { replayVerifiedBistSessions, verifiedBistSignalForSession, type ReplayCandle } from "../historical-replay";
 
 function verifiedHistory(end = "2026-06-30") {
@@ -35,8 +36,18 @@ describe("verified BIST historical session replay", () => {
   it("returns only the selected source session without including later candles in its rule prefix", () => {
     const history = verifiedHistory();
     const all = replayVerifiedBistSessions(history, "THYAO");
-    expect(verifiedBistSignalForSession(history, "THYAO", all[0].sessionDate)).toEqual(all[0]);
-    expect(verifiedBistSignalForSession(history, "THYAO", "2026-07-01")).toBeNull();
+    const evaluate = vi.spyOn(engine, "runSimpleTechnicalEngine");
+    try {
+      expect(verifiedBistSignalForSession(history, "THYAO", all[0].sessionDate)).toEqual(all[0]);
+      expect(verifiedBistSignalForSession(history, "THYAO", "2026-07-01")).toBeNull();
+      expect(verifiedBistSignalForSession(history, "THYAO", history.at(-1)!.date.slice(0, 10))).toBeNull();
+      expect(evaluate).toHaveBeenCalledExactlyOnceWith(history.slice(0, 50), "THYAO");
+      const gap = history.filter((_, index) => index !== 70);
+      expect(() => verifiedBistSignalForSession(gap, "THYAO", all[0].sessionDate)).toThrow("günlük mum eksik");
+      expect(evaluate).toHaveBeenCalledTimes(1);
+    } finally {
+      evaluate.mockRestore();
+    }
   });
 
   it("blocks missing verified sessions, closed-day bars and unsupported calendar years", () => {
