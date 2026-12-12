@@ -54,3 +54,9 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 - Replaced the external flock wrapper with a Node 24 SQLite writer transaction on a persistent sidecar. Sync and rollback acquire it before reading the active snapshot. The OS releases the lock on process exit. Leave the sidecar in place and run only the upgraded publisher against that catalog.
 - Windows validation: catalog 6/6, including concurrent publication, rollback and forced process exit; full suite 179/179. Linux execution was not verified locally.
 - Recovered IMPLEMENTATION.md and UI-REFERENCE.html from the prior task's temporary attachments. MASTER_AUDIT.md and TASK_REGISTER.md remain available in Git history; their unfinished requirements still apply.
+
+## Chart Studio viewport and inspection
+
+- REL-07/08: price, RSI and Williams %R now use one chart time scale. Oscillators keep their fixed bounds and guide lines. Cursor and tap show the selected bar's original timestamp and unrounded values from the parsed history response, including the partial flag when present. Zoom is saved per symbol, range and interval in browser storage.
+- Validation: headless Chromium at 1440, 1280 and 390 px with synthetic history exercised candle details, cursor/touch and no document overflow. Desktop exercised zoom storage and reload. Full Windows suite 179/179, typecheck, semantic lint (existing piyasa warning), build and smoke (15 pages, 46 assets) passed. The generated route tree retains its pre-build bytes and working-tree status.
+- Chart drawing tools, explicit ping snapping/intersections, verification against the full reference, and exact upstream decimal strings remain open. Next implement drawing persistence and chart interaction, then resume screener/signals, replay, forecast validation, account/alarms and UX gates in that order. Historical MASTER_AUDIT and TASK_REGISTER items remain in scope.

@@ -145,6 +145,12 @@ function GrafikPage() {
     }));
   }, [history]);
 
+  const sourceBars = useMemo(() => new Map(
+    history.map((bar) => [Math.floor(Date.parse(bar.date) / 1000), bar]),
+  ), [history]);
+  const [inspectedTime, setInspectedTime] = useState<number>();
+  const inspectedBar = sourceBars.get(inspectedTime ?? NaN) ?? history.at(-1);
+
   const closes = useMemo(() => history.map((p: { close: number }) => p.close), [history]);
 
   const sma20Data = useMemo(() => {
@@ -245,11 +251,11 @@ function GrafikPage() {
 
       const chart = createChart(chartContainerRef.current, {
         width: chartContainerRef.current.clientWidth,
-        height: 500,
+        height: 420 + 125 * (Number(rsiData.length > 0) + Number(williamsRData.length > 0)),
         layout: { background: { color: "transparent" }, textColor: "#7f8897" },
         grid: { vertLines: { color: "rgba(127, 136, 151, 0.17)" }, horzLines: { color: "rgba(127, 136, 151, 0.17)" } },
         crosshair: { mode: 0 },
-        timeScale: { timeVisible: false, borderColor: "#7f8897" },
+        timeScale: { timeVisible: interval !== "1d", borderColor: "#7f8897" },
       });
 
       const candleSeries = chart.addSeries(CandlestickSeries, {
@@ -262,6 +268,32 @@ function GrafikPage() {
       });
 
       candleSeries.setData(candleData.map(point => ({ ...point, time: point.time as UTCTimestamp })));
+      const inspect = ({ time }: { time?: unknown }) => {
+        if (typeof time === "number") setInspectedTime(time);
+      };
+      chart.subscribeCrosshairMove(inspect);
+      chart.subscribeClick(inspect);
+
+      let paneIndex = 0;
+      for (const { data, title, color, minValue, maxValue, guides } of [
+        { data: rsiData, title: "RSI (14)", color: "#06b6d4", minValue: 0, maxValue: 100, guides: [30, 70] },
+        { data: williamsRData, title: "Williams %R (14)", color: "#b49af6", minValue: -100, maxValue: 0, guides: [-80, -20] },
+      ]) {
+        if (!data.length) continue;
+        const series = chart.addSeries(LineSeries, {
+          title,
+          color,
+          priceLineVisible: false,
+          autoscaleInfoProvider: () => ({ priceRange: { minValue, maxValue } }),
+        }, ++paneIndex);
+        series.setData(data.map((point) => ({ ...point, time: point.time as UTCTimestamp })));
+        chart.panes()[paneIndex].setStretchFactor(1);
+        for (const price of guides) {
+          series.createPriceLine({ price, color: "#7f8897", lineStyle: 2, axisLabelVisible: true });
+        }
+      }
+      chart.panes()[0].setStretchFactor(3.4);
+
       createSeriesMarkers(
         candleSeries,
         pingState.data.pings
@@ -358,14 +390,31 @@ function GrafikPage() {
         lowerSeries.setData(bollingerData.lower.map(point => ({ ...point, time: point.time as UTCTimestamp })));
       }
 
-      chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-        visibleLogicalRangeRef.current = range;
-      });
+      const zoomKey = ["stockbear:chart:zoom:v1", symbol, range, interval].join(":");
+      if (!visibleLogicalRangeRef.current) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(zoomKey) ?? "null");
+          if (saved && Number.isFinite(saved.from) && Number.isFinite(saved.to) && saved.from < saved.to) {
+            visibleLogicalRangeRef.current = saved;
+          }
+        } catch {
+          // Browser storage may be unavailable.
+        }
+      }
       if (visibleLogicalRangeRef.current) {
         chart.timeScale().setVisibleLogicalRange(visibleLogicalRangeRef.current);
       } else {
         chart.timeScale().fitContent();
       }
+      chart.timeScale().subscribeVisibleLogicalRangeChange((visible) => {
+        visibleLogicalRangeRef.current = visible;
+        if (!visible) return;
+        try {
+          localStorage.setItem(zoomKey, JSON.stringify(visible));
+        } catch {
+          // In-memory viewport preservation remains available.
+        }
+      });
       chartRef.current = chart;
     };
 
@@ -387,7 +436,7 @@ function GrafikPage() {
         chartRef.current = null;
       }
     };
-  }, [candleData, sma20Data, sma50Data, ema12Data, bollingerData, pingState.data.pings, symbol]);
+  }, [candleData, sma20Data, sma50Data, ema12Data, bollingerData, rsiData, williamsRData, range, interval, pingState.data.pings, symbol]);
 
   const toggleIndicator = (key: keyof typeof indicators) => {
     setIndicators((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -530,79 +579,25 @@ function GrafikPage() {
             Veri bulunamadı
           </div>
         ) : (
-          <div ref={chartContainerRef} className="w-full" />
+          <>
+            {inspectedBar && (
+              <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1 break-all text-xs tabular-nums" aria-label="Seçili mum bilgileri">
+                <time dateTime={inspectedBar.date}>Kaynak zamanı: {inspectedBar.date}</time>
+                {inspectedBar.partial && <span>Tamamlanmamış mum</span>}
+                {[
+                  ["Açılış", inspectedBar.open],
+                  ["Yüksek", inspectedBar.high],
+                  ["Düşük", inspectedBar.low],
+                  ["Kapanış", inspectedBar.close],
+                  ["Hacim", inspectedBar.volume],
+                ].map(([label, value]) => <span key={label}>{label}: {value ?? "—"}</span>)}
+              </div>
+            )}
+            <div ref={chartContainerRef} className="w-full" />
+          </>
         )}
       </div>
 
-      {indicators.rsi && rsiData.length > 0 && (
-        <div className="rounded-xl bg-card border border-border p-4">
-          <div className="flex items-center justify-between text-sm font-semibold mb-2">
-            <span>RSI (14)</span>
-            <span className="text-xs text-muted-foreground">30 / 70</span>
-          </div>
-          <div className="h-[120px]">
-            <div className="relative h-full">
-              <div className="absolute inset-0 flex items-center" style={{ top: "30%" }}>
-                <div className="w-full border-t border-dashed border-red-500/50" />
-              </div>
-              <div className="absolute inset-0 flex items-center" style={{ top: "70%" }}>
-                <div className="w-full border-t border-dashed border-green-500/50" />
-              </div>
-              <svg
-                width="100%"
-                height="100%"
-                viewBox={`0 0 ${rsiData.length * 3} 100`}
-                preserveAspectRatio="none"
-              >
-                <polyline
-                  points={rsiData
-                    .map(
-                      (d: { value: number }, i: number) =>
-                        `${i * 3},${100 - d.value}`,
-                    )
-                    .join(" ")}
-                  fill="none"
-                  stroke="#06b6d4"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            </div>
-          </div>
-        </div>
-      )}
-      {indicators.williamsR && williamsRData.length > 0 && (
-        <div className="rounded-xl bg-card border border-border p-4">
-          <div className="flex items-center justify-between text-sm font-semibold mb-2">
-            <span>Williams %R (14)</span>
-            <span className="text-xs text-muted-foreground">−20 / −80</span>
-          </div>
-          <div className="relative h-[120px]">
-            <div className="absolute inset-0 border-t border-dashed border-border" style={{ top: "20%" }} />
-            <div className="absolute inset-0 border-t border-dashed border-border" style={{ top: "80%" }} />
-            <svg
-              width="100%"
-              height="100%"
-              viewBox={`0 0 ${williamsRData.length * 3} 100`}
-              preserveAspectRatio="none"
-              role="img"
-              aria-label="Williams %R 14 göstergesi, -100 ile 0 arasında"
-            >
-              <polyline
-                points={williamsRData
-                  .map((point, index) => `${index * 3},${-point.value}`)
-                  .join(" ")}
-                fill="none"
-                stroke="#b49af6"
-                strokeWidth="1.5"
-              />
-            </svg>
-            <span className="absolute right-0 -top-2 text-[10px] text-muted-foreground">0</span>
-            <span className="absolute right-0 top-[17%] text-[10px] text-muted-foreground">−20</span>
-            <span className="absolute right-0 top-[77%] text-[10px] text-muted-foreground">−80</span>
-            <span className="absolute right-0 bottom-0 text-[10px] text-muted-foreground">−100</span>
-          </div>
-        </div>
-      )}
       <div className="rounded-xl bg-card border border-border p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="font-semibold">Ping arşivi <span className="text-xs text-muted-foreground">{authLoading ? "hesap bilgisi yükleniyor" : user ? "hesap kapsamı · sunucu eşitlemesi doğrulanmadı" : "bu cihazda · misafir, eşitlenmiyor"}</span></div>
