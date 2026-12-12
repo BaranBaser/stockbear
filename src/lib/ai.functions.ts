@@ -118,6 +118,8 @@ export const fetchStockHistory = createServerFn({ method: "GET" })
 import { loadNews, loadCalendar } from "./content-feed";
 import { createResourceLoader, fetchJson } from "./http";
 import { scanPage } from "./technical-scan";
+import { bistCalendarDay } from "./bist-calendar";
+import { verifiedBistSignalForSession } from "./historical-replay";
 export const kronosEnabled = import.meta.env.VITE_KRONOS_ENABLED === "true";
 const newsLoader = createResourceLoader(async (key: string) => {
   const feed = await loadNews(key);
@@ -195,6 +197,47 @@ const scanLoader = createResourceLoader(async (key: string) => {
 export const fetchTechnicalSignals = createServerFn({ method: "GET" })
   .validator((input: unknown) => scanInput.parse(input ?? {}))
   .handler(({ data }) => scanLoader(JSON.stringify(data)));
+
+const sessionSignalInput = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  offset: z.number().int().min(0).max(BIST_SYMBOLS.length).default(0),
+});
+export const fetchBistSessionSignals = createServerFn({ method: "GET" })
+  .validator((input: unknown) => sessionSignalInput.parse(input ?? {}))
+  .handler(async ({ data }) => {
+    const calendar = bistCalendarDay(data.date);
+    if (calendar.kind === "unverified") throw new Error(`Takvim kapsamı doğrulanmadı: ${data.date}.`);
+    if (calendar.kind === "closed") throw new Error(`BIST seansı kapalı: ${data.date}.`);
+    return scanPage(
+      BIST_SYMBOLS,
+      async (symbol) => {
+        const chart = await yfFetch(formatYfSymbol(symbol), "1y", "1d", "history");
+        const history = parseHistory(chart).filter((candle) => {
+          const time = Date.parse(candle.date);
+          return Number.isFinite(time) && new Date(time).toISOString().startsWith("2026-") && !candle.partial;
+        });
+        const replay = verifiedBistSignalForSession(history, symbol, data.date);
+        return replay ? {
+          symbol,
+          currency: readMarketCurrency(chart.meta, formatYfSymbol(symbol)),
+          analysis: {
+            decision: replay.decision,
+            rawScore: replay.score,
+            currentPrice: Number(replay.originCloseText),
+            currentPriceText: replay.originCloseText,
+            explanation: replay.explanation,
+            asOf: replay.sourceTimestamp,
+            targetSessionDate: replay.targetSessionDate,
+            targetCloseText: replay.targetCloseText,
+            outcome: replay.outcome,
+          },
+        } : null;
+      },
+      data.offset,
+      20,
+      20_000,
+    );
+  });
 
 // ─── Kronos Foundation Model Prediction ─────────────────────────────────────
 

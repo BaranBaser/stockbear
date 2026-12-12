@@ -7,6 +7,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { Filter, RefreshCw, TrendingUp, TrendingDown, BarChart3, Activity } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { fetchBistSessionSignals } from "@/lib/ai.functions";
 import { z } from "zod";
 
 const screenerSearchSchema = z.object({
@@ -42,6 +45,16 @@ const returnDirection = (quote: MarketQuote) => compareDecimal(exactPrice(quote)
 function ScreenerPage() {
   const { preset: urlPreset, sector: urlSector, sort: urlSort } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const fetchSessionSignals = useServerFn(fetchBistSessionSignals);
+  const [signalDate, setSignalDate] = useState("");
+  const [signalOffset, setSignalOffset] = useState(0);
+  const sessionSignalsQuery = useQuery({
+    queryKey: ["bist-session-signals", signalDate, signalOffset],
+    queryFn: () => fetchSessionSignals({ data: { date: signalDate, offset: signalOffset } }),
+    enabled: !!signalDate,
+    retry: false,
+    staleTime: 300_000,
+  });
   const [preset, setPresetState] = useState<FilterPreset>((urlPreset as FilterPreset) || "hepsi");
   const [sector, setSectorState] = useState(urlSector || "Tümü");
   const [minChange, setMinChange] = useState("");
@@ -165,6 +178,33 @@ function ScreenerPage() {
       />
 
       <MarketDataStatus {...market} hasData={liveData.length > 0} onRetry={() => refetch()} label="En eski fiyat zamanı" />
+      <section className="rounded-xl border border-border bg-card p-4 space-y-3" aria-label="Tarihe göre BIST sinyal taraması">
+        <div>
+          <h2 className="font-semibold">Tarihe göre tek seans sinyal taraması</h2>
+          <p className="text-xs text-muted-foreground">Yalnız doğrulanmış BIST 2026 günlük seansları. Her puan yalnızca seçilen seansa kadar olan mumlardan hesaplanır; sonraki seans kapanışı gerçekleşen sonuç olarak ayrı gösterilir.</p>
+        </div>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); setSignalOffset(0); }}>
+          <label className="grid gap-1 text-xs">Seans tarihi
+            <input aria-label="Sinyal taraması seans tarihi" type="date" min="2026-01-02" max={new Date().toISOString().slice(0, 10)} required value={signalDate} onChange={(event) => { setSignalDate(event.target.value); setSignalOffset(0); }} className="rounded border border-border bg-background px-2 py-1.5" />
+          </label>
+          <button type="submit" disabled={!signalDate || sessionSignalsQuery.isFetching} className="rounded-lg border border-primary/50 px-3 py-1.5 text-sm disabled:opacity-50">Tara</button>
+          {sessionSignalsQuery.isFetching && <span role="status" className="text-xs text-muted-foreground">Seçilen seans taranıyor…</span>}
+        </form>
+        {sessionSignalsQuery.isError && <p role="alert" className="text-xs text-destructive">Tarama yapılamadı: {sessionSignalsQuery.error instanceof Error ? sessionSignalsQuery.error.message : "Kaynak verisi alınamadı."}</p>}
+        {sessionSignalsQuery.data && <div aria-live="polite" className="space-y-2">
+          <p className="text-xs text-muted-foreground">{sessionSignalsQuery.data.loadedCount} sembol yüklendi · {sessionSignalsQuery.data.failedSymbols.length} başarısız · {sessionSignalsQuery.data.skippedSymbols.length} süre nedeniyle atlandı · yalnız bu sayfa: {sessionSignalsQuery.data.requestedCount}/{sessionSignalsQuery.data.universeCount}</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs"><thead><tr className="text-left text-muted-foreground"><th className="py-2">Sembol</th><th>Sinyal / puan ve açıklama</th><th>Kaynak kapanışı</th><th>Sonraki seans</th><th>Gerçek kapanış / yön</th></tr></thead><tbody>
+              {sessionSignalsQuery.data.items.map((row) => <tr key={row.symbol} className="border-t border-border"><td className="py-2 font-semibold"><Link to="/grafik" search={{ symbol: row.symbol }}>{row.symbol}</Link></td><td>{row.analysis.decision} · {row.analysis.rawScore} puan · {row.analysis.explanation?.join("; ")}</td><td>{row.analysis.currentPriceText?.replace(".", ",")} {row.currency}</td><td>{row.analysis.targetSessionDate ?? "—"}</td><td>{row.analysis.targetCloseText?.replace(".", ",")} · {row.analysis.outcome === undefined ? "—" : row.analysis.outcome > 0 ? "Yükseldi" : row.analysis.outcome < 0 ? "Düştü" : "Değişmedi"}</td></tr>)}
+              {sessionSignalsQuery.data.items.length === 0 && <tr><td colSpan={5} className="py-3 text-muted-foreground">Bu sayfada doğrulanmış AL/SAT sinyali yok.</td></tr>}
+            </tbody></table>
+          </div>
+          <div className="flex justify-between">
+            <button type="button" disabled={!signalOffset || sessionSignalsQuery.isFetching} onClick={() => setSignalOffset(Math.max(0, signalOffset - 20))} className="text-xs underline disabled:opacity-40">Önceki 20</button>
+            <button type="button" disabled={sessionSignalsQuery.data.nextOffset === null || sessionSignalsQuery.isFetching} onClick={() => setSignalOffset(sessionSignalsQuery.data!.nextOffset ?? signalOffset)} className="text-xs underline disabled:opacity-40">Sonraki 20</button>
+          </div>
+        </div>}
+      </section>
       {/* Preset butonları */}
       <div className="flex flex-wrap gap-2">
         {([

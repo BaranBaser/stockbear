@@ -4,6 +4,11 @@ import { compareDecimal } from "./decimal";
 
 export type ReplayCandle = AnalysisCandle & { date: string; open: number; partial?: boolean };
 
+export function verifiedBistSignalForSession(history: ReplayCandle[], symbol: string, sessionDate: string) {
+  const row = replayVerifiedBistSessions(history, symbol).find((item) => item.sessionDate === sessionDate);
+  return row ?? null;
+}
+
 export function replayVerifiedBistSessions(history: ReplayCandle[], symbol: string) {
   if (history.length < 51) throw new Error("Tek seans replay için en az 51 günlük mum gerekir.");
   const sessionByDate = new Map<string, ReplayCandle>();

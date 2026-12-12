@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bistCalendarDay } from "../bist-calendar";
-import { replayVerifiedBistSessions, type ReplayCandle } from "../historical-replay";
+import { replayVerifiedBistSessions, verifiedBistSignalForSession, type ReplayCandle } from "../historical-replay";
 
 function verifiedHistory(end = "2026-06-30") {
   const candles: ReplayCandle[] = [];
@@ -30,6 +30,13 @@ describe("verified BIST historical session replay", () => {
     });
     expect(replay[0].explanation.join(" ")).toMatch(/Puan eşiği/);
     expect([-1, 0, 1]).toContain(replay[0].outcome);
+  });
+
+  it("returns only the selected source session without including later candles in its rule prefix", () => {
+    const history = verifiedHistory();
+    const all = replayVerifiedBistSessions(history, "THYAO");
+    expect(verifiedBistSignalForSession(history, "THYAO", all[0].sessionDate)).toEqual(all[0]);
+    expect(verifiedBistSignalForSession(history, "THYAO", "2026-07-01")).toBeNull();
   });
 
   it("blocks missing verified sessions, closed-day bars and unsupported calendar years", () => {
