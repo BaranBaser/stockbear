@@ -56,7 +56,17 @@ describe("local user data", () => {
     stores.portfolio.add({ symbol: "thyao", lots: 10, avgPrice: 100 });
     stores.portfolio.add({ symbol: "THYAO", lots: 30, avgPrice: 120 });
     expect(stores.portfolio.getSnapshot().data).toEqual([
-      { symbol: "THYAO", lots: 40, avgPrice: 115 },
+      { symbol: "THYAO", lots: 40, avgPrice: 115, avgPriceText: "115.000000000000" },
+    ]);
+  });
+
+  it("preserves precise average-cost input through a weighted position merge", () => {
+    const storage = memoryStorage();
+    const store = createLocalDataStores(() => storage).portfolio;
+    store.add({ symbol: "THYAO", lots: 1, avgPrice: 100, avgPriceText: "100.000000000001" });
+    store.add({ symbol: "THYAO", lots: 1, avgPrice: 100, avgPriceText: "100.000000000003" });
+    expect(store.getSnapshot().data).toEqual([
+      { symbol: "THYAO", lots: 2, avgPrice: 100.000000000002, avgPriceText: "100.000000000002" },
     ]);
   });
 

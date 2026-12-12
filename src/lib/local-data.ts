@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeBistSymbol } from "./instruments";
+import { compareDecimal, weightedAverageText } from "./decimal";
 
 export const DATA_KEYS = {
   watchlist: "stockbear.watchlist",
@@ -14,8 +15,11 @@ const symbol = z
   .toUpperCase()
   .regex(/^[A-Z0-9^][A-Z0-9.^=-]{0,24}$/);
 const positive = z.number().finite().positive();
+const positiveDecimalText = z.string().max(32)
+  .regex(/^\d+(?:\.\d{1,12})?$/)
+  .refine((value) => compareDecimal(value, "0") > 0);
 const position = z
-  .object({ symbol, lots: positive, avgPrice: positive })
+  .object({ symbol, lots: positive, avgPrice: positive, avgPriceText: positiveDecimalText.optional() })
   .strict();
 const alarm = z
   .object({
@@ -286,12 +290,14 @@ export function createLocalDataStores(
           const existing = previous.find((item) => item.symbol === next.symbol);
           if (!existing) return [...previous, next];
           const lots = existing.lots + next.lots;
-          const avgPrice =
-            existing.avgPrice +
-            (next.avgPrice - existing.avgPrice) * (next.lots / lots);
+          const avgPriceText = weightedAverageText(
+            existing.avgPriceText ?? String(existing.avgPrice), existing.lots,
+            next.avgPriceText ?? String(next.avgPrice), next.lots, 12,
+          );
+          const avgPrice = Number(avgPriceText);
           return previous.map((item) =>
             item.symbol === next.symbol
-              ? { symbol: next.symbol, lots, avgPrice }
+              ? { symbol: next.symbol, lots, avgPrice, avgPriceText }
               : item,
           );
         }),

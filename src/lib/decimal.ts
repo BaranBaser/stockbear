@@ -78,6 +78,36 @@ export function sumDecimalTexts(values: readonly (number | string)[]): string {
   return decimalText(total, scale);
 }
 
+/** Weighted average with a documented, half-away-from-zero stored precision. */
+export function weightedAverageText(
+  valueA: number | string,
+  weightA: number | string,
+  valueB: number | string,
+  weightB: number | string,
+  places = 8,
+): string {
+  if (!Number.isInteger(places) || places < 0 || places > 12)
+    throw new Error("Ortalama basamak sayısı desteklenmiyor.");
+  const a = decimalParts(valueA);
+  const b = decimalParts(valueB);
+  const wa = decimalParts(weightA);
+  const wb = decimalParts(weightB);
+  const scale = Math.max(a.scale + wa.scale, b.scale + wb.scale);
+  const numerator =
+    a.coefficient * wa.coefficient * 10n ** BigInt(scale - a.scale - wa.scale) +
+    b.coefficient * wb.coefficient * 10n ** BigInt(scale - b.scale - wb.scale);
+  const weightScale = Math.max(wa.scale, wb.scale);
+  const totalWeight =
+    wa.coefficient * 10n ** BigInt(weightScale - wa.scale) +
+    wb.coefficient * 10n ** BigInt(weightScale - wb.scale);
+  if (totalWeight <= 0n) throw new Error("Ortalama ağırlığı pozitif olmalıdır.");
+  const scaledNumerator = numerator * 10n ** BigInt(weightScale + places);
+  const denominator = 10n ** BigInt(scale) * totalWeight;
+  let rounded = scaledNumerator / denominator;
+  if ((scaledNumerator % denominator) * 2n >= denominator) rounded += 1n;
+  return decimalText(rounded, places);
+}
+
 export function formatDecimalFixed(value: number | string, places: number): string {
   if (!Number.isInteger(places) || places < 0 || places > 12)
     throw new Error("Ondalık basamak sayısı desteklenmiyor.");

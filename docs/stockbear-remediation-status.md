@@ -104,8 +104,9 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 - REL-06/09 partial continuation: local version 1 backup restore now validates only known app records/preferences, previews overwritten keys, rejects changed storage since preview, and rolls back prior writes on a later storage error. Headless Settings UI preview/confirmation/restore passed with synthetic data. The file selector resets after selection to allow re-previewing the same file. Targeted preferences/local-data 21/21, full suite 206/206, typecheck, lint, build and release smoke passed. Account deletion and multi-tab transaction coordination remain open; remote ownership APIs are unavailable.
 - REL-07/08 partial continuation: screener’s exact quote-versus-previous-close bounds are now explicitly labeled “Son seans”; this clarifies existing current-session semantics without implying historical signal replay. Targeted screener tests 6/6, full suite 206/206, typecheck, lint, build and smoke passed. Headless 390 px filter/reset/legacy URL and exact boundary fixture passed; historical one-session signals with prehistory remain open.
 - Current 52-item inventory: 6 TESTED, 35 IN_PROGRESS, 5 TODO, 6 BLOCKED. No external accounts, production data or backend were modified.
+- Continuation from `7b3307a`: portfolio average-cost inputs now retain validated decimal text in an additive optional field; weighted additions use integer-backed arithmetic and store 12 fractional places, while old numeric records remain readable. Targeted suite 28/28, full suite 207/207, typecheck, lint, build, smoke (15 pages/45 reachable assets) and headless exact-cent CSV passed. Alerts, PDF/other adapters and account-level data ownership remain open; no new regression observed.
 
-## Resume checkpoint after `fe57a7e`
+## Resume checkpoint after the latest local commit
 
 Continue with these open local criteria from `stockbear-requirement-coverage.md`:
 

@@ -14,7 +14,7 @@ brief. The historical ID registers remain in Git:
 | ID | Status | Current evidence or gap |
 | --- | --- | --- |
 | 1 | BLOCKED | Windows catalog concurrency, rollback and crash recovery tested. No local Linux runner. |
-| 2 | IN_PROGRESS | Yahoo source price lexeme now flows through portfolio row/aggregate multiplication, P/L percentage and two-cent CSV formatting via decimal strings. Stored average prices and precision in alerts, PDF and other adapters remain open. |
+| 2 | IN_PROGRESS | Yahoo quote lexeme flows through portfolio row/aggregate multiplication, P/L percentage and two-cent CSV formatting. Average-cost input now persists as validated decimal text and weighted merges retain 12 places while legacy numeric rows still load. Alert, PDF and other adapter precision remains open. |
 | 3 | IN_PROGRESS | Separate quote asOf/fetchedAt, cache hits preserve times, synthetic HTTP 429 and partial failure. Live delay and catalog verification timestamp open. |
 | 4 | IN_PROGRESS | Wrong explicit BIST currency rejected; all six index symbols and COMEX units retained. Full canonical migration open. |
 | 5 | TESTED | Independent Yahoo history/quote validation and caches. Comparison no longer caches fetch errors as successful empty data. |

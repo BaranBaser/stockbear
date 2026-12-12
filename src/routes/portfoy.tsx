@@ -142,7 +142,8 @@ function PortfoyPage() {
           ? String(it.avgPrice)
           : quote?.decimalText?.regularMarketPrice ?? String(livePrice);
         const valueExact = multiplyDecimalText(priceExact, it.lots);
-        const costExact = multiplyDecimalText(it.avgPrice, it.lots);
+        const avgPriceExact = it.avgPriceText ?? String(it.avgPrice);
+        const costExact = multiplyDecimalText(avgPriceExact, it.lots);
         const plExact = subtractDecimalText(valueExact, costExact);
         const value = Number(valueExact);
         const cost = Number(costExact);
@@ -153,6 +154,7 @@ function PortfoyPage() {
           ...it,
           price,
           priceExact,
+          avgPriceExact,
           value,
           valueExact,
           cost,
@@ -225,7 +227,7 @@ function PortfoyPage() {
     const rows_csv = rows
       .map(
         (r) =>
-          `${r.symbol},${r.lots},${formatDecimalFixed(r.avgPrice, 2)},${formatDecimalFixed(r.priceExact, 2)},${formatDecimalFixed(r.valueExact, 2)},${formatDecimalFixed(r.plExact, 2)},${formatDecimalFixed(r.plPctExact, 2)}`,
+          `${r.symbol},${r.lots},${formatDecimalFixed(r.avgPriceExact, 2)},${formatDecimalFixed(r.priceExact, 2)},${formatDecimalFixed(r.valueExact, 2)},${formatDecimalFixed(r.plExact, 2)},${formatDecimalFixed(r.plPctExact, 2)}`,
       )
       .join("\n");
     const total = `\nToplam,,,,${formatDecimalFixed(totals.valueExact, 2)},${formatDecimalFixed(totals.plExact, 2)},${formatDecimalFixed(totalPctExact, 2)}`;
@@ -263,6 +265,7 @@ function PortfoyPage() {
           symbol,
           lots: Number(form.lots),
           avgPrice: Number(form.avgPrice),
+          avgPriceText: form.avgPrice,
         })
       )
         setForm({ symbol: "", lots: "", avgPrice: "" });
@@ -397,7 +400,7 @@ function PortfoyPage() {
           <input
             id="pfPrice"
             type="number"
-            step="0.01"
+            step="any"
             value={form.avgPrice}
             onChange={(e) => setForm({ ...form, avgPrice: e.target.value })}
             className="w-full mt-1 bg-secondary border border-border rounded-lg px-3 py-2 text-sm"
@@ -444,7 +447,7 @@ function PortfoyPage() {
                   <td className="text-right">{r.lots}</td>
                   <td className="text-right">
                     {r.supported
-                      ? `${r.avgPrice.toFixed(2)} TL`
+                      ? `${formatDecimalFixed(r.avgPriceExact, 2)} TL`
                       : "Para birimi bilinmiyor"}
                   </td>
                   <td className="text-right">
