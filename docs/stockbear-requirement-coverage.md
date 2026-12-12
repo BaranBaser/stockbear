@@ -13,7 +13,7 @@ brief. The historical ID registers remain in Git:
 
 | ID | Status | Current evidence or gap |
 | --- | --- | --- |
-| 1 | BLOCKED | Windows catalog concurrency, rollback and crash recovery tested. No local Linux runner. |
+| 1 | IN_PROGRESS | Catalog `sync`/`rollback` replace Unix `flock` with a persistent SQLite sidecar `BEGIN IMMEDIATE` writer lock. Full Windows suite passes including concurrency, rollback and crash-recovery cases; Linux runtime execution remains unverified because no local runner is available. |
 | 2 | IN_PROGRESS | Yahoo quote lexeme flows through portfolio row/aggregate multiplication, P/L percentage and two-place CSV formatting. Average-cost inputs persist as validated decimal text; weighted merges retain 12 places. Alarm targets/source trigger prices retain exact text through evaluation/history. Watchlist, Compare, Analysis and screener signal tables display provider price lexemes; analysis current-position total multiplies the source close lexeme exactly. PDF quote/base values already retain source text. Generated forecast prices and other model-derived values remain approximate and are not source precision claims. Legacy numeric rows remain readable. |
 | 3 | IN_PROGRESS | Separate quote asOf/fetchedAt, cache hits preserve times, synthetic HTTP 429 and partial failure. Live delay and catalog verification timestamp open. |
 | 4 | IN_PROGRESS | Wrong explicit BIST currency rejected; all six index symbols and COMEX units retained. Full canonical migration open. |

@@ -119,6 +119,8 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 
 - 2026-12-12 chart overlay continuation: added close-confirmed breakout markers above/below the prior 20-session high/low; event is timestamped at the confirming close, prior source bars only are used, and a partial tail is excluded. No signal scores or trading behavior changed. Focused pivot/breakout/replay tests 7/7, full suite 217/217, typecheck, lint, build and smoke (15 pages/46 assets) passed. Headless chart verification at 1440/1280/390 px retained exact OHLCV, touch/cursor behavior, persistent zoom and no overflow. Pattern families, correction versioning and authoritative session closure remain open; no new regressions observed.
 
+- 2026-12-12 locking/recovery reconciliation: current catalog writer uses a persistent SQLite sidecar transaction (`BEGIN IMMEDIATE`) for both `sync` and `rollback`; it no longer shells out to Unix `flock`. Full Windows test suite is green at 217/217, including catalog concurrency/rollback/recovery cases. Same Node 24 locking API is cross-platform, but Linux execution remains unverified without a runner. Updated the catalog scope documentation and requirement row 1; `src/routeTree.gen.ts` was rechecked and remains a status-only modification with blob hash identical to HEAD.
+
 ## Resume checkpoint after the latest local commit
 
 Continue with these open local criteria from `stockbear-requirement-coverage.md`:
