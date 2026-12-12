@@ -415,6 +415,7 @@ function AIEnginePage() {
                         decision: string;
                         rawScore: number;
                         currentPrice: number;
+                        currentPriceText?: string;
                       };
                     }) => (
                       <tr
@@ -434,7 +435,7 @@ function AIEnginePage() {
                           {item.analysis.rawScore.toFixed(0)} Puan
                         </td>
                         <td className="py-3 pr-4 text-right">
-                          {item.analysis.currentPrice.toFixed(2)}{" "}
+                          {(item.analysis.currentPriceText ?? item.analysis.currentPrice.toFixed(2)).replace(".", ",")} {" "}
                           {item.currency}
                         </td>
                       </tr>

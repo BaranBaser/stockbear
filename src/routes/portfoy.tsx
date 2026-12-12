@@ -455,7 +455,7 @@ function PortfoyPage() {
                       className={r.hasLivePrice ? "" : "text-muted-foreground"}
                     >
                       {r.hasLivePrice
-                        ? `${r.price.toFixed(2)} TL`
+                        ? `${r.priceExact.replace(".", ",")} TL`
                         : r.currency && r.currency !== "TRY"
                           ? `${livePrices[r.symbol].price.toFixed(2)} ${r.currency} (toplama dahil değil)`
                           : !r.supported

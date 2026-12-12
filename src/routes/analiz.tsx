@@ -100,6 +100,7 @@ function AnalizPage() {
     sector: SECTOR_MAP[selectedSymbol] || staticStock?.sector || "Diğer", price: liveStock?.price ?? 0,
     change: liveStock?.changePercent ?? 0, volume: liveStock?.volume ?? 0,
     priceText: liveStock?.decimalText?.regularMarketPrice ?? String(liveStock?.price ?? 0),
+    decimalText: liveStock?.decimalText,
     changeText: liveStock
       ? formatPercentChangeFixed(
           liveStock.decimalText?.previousClose ?? liveStock.decimalText?.chartPreviousClose ?? liveStock.prevClose,
@@ -457,11 +458,11 @@ function AnalizPage() {
             </div>
             <div className="space-y-2">
               {[
-                { l: "Günün Açılışı", v: history.length > 0 && history.at(-1)?.open != null ? `${history.at(-1)!.open.toFixed(2)} TL` : "-" },
-                { l: "Gün İçi En Yüksek", v: history.length > 0 ? `${history.at(-1)!.high.toFixed(2)} TL` : "-" },
-                { l: "Gün İçi En Düşük", v: history.length > 0 ? `${history.at(-1)!.low.toFixed(2)} TL` : "-" },
-                { l: "52 Hafta Yüksek", v: `${stock.high52} TL` },
-                { l: "52 Hafta Düşük", v: `${stock.low52} TL` },
+                { l: "Günün Açılışı", v: history.length > 0 && history.at(-1)?.open != null ? `${(history.at(-1)!.decimalText?.open ?? String(history.at(-1)!.open)).replace(".", ",")} TL` : "-" },
+                { l: "Gün İçi En Yüksek", v: history.length > 0 ? `${(history.at(-1)!.decimalText?.high ?? String(history.at(-1)!.high)).replace(".", ",")} TL` : "-" },
+                { l: "Gün İçi En Düşük", v: history.length > 0 ? `${(history.at(-1)!.decimalText?.low ?? String(history.at(-1)!.low)).replace(".", ",")} TL` : "-" },
+                { l: "52 Hafta Yüksek", v: `${(stock.decimalText?.fiftyTwoWeekHigh ?? String(stock.high52)).replace(".", ",")} TL` },
+                { l: "52 Hafta Düşük", v: `${(stock.decimalText?.fiftyTwoWeekLow ?? String(stock.low52)).replace(".", ",")} TL` },
                 { l: "52H Orta Nokta", v: `${((stock.high52 + stock.low52) / 2).toFixed(2)} TL` },
                 { l: "Fiyat / 52H Yüksek", v: stock.high52 > 0 ? `${((stock.price / stock.high52) * 100).toFixed(1)}%` : "—" },
               ].map((item) => (

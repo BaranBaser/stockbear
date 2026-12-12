@@ -31,6 +31,7 @@ type DisplayItem = {
   symbol: string;
   name: string;
   price: number;
+  priceText?: string;
   change: number;
   changePercent: number;
   volume: number;
@@ -127,6 +128,7 @@ function Dashboard() {
       bistData.length > 0
         ? bistData.map((d: StockData) => ({
             ...d,
+            priceText: d.decimalText?.regularMarketPrice,
             change: d.change,
             changePercent: d.changePercent,
             sector: SECTOR_MAP[d.symbol] || "Diğer",
@@ -458,7 +460,7 @@ function Dashboard() {
                 </div>
                 <div className="text-right">
                   <div className="text-sm">
-                    {typeof s.price === "number" ? s.price.toFixed(2) : s.price}{" "}
+                    {String(s.priceText ?? (typeof s.price === "number" ? s.price.toFixed(2) : s.price)).replace(".", ",")}{" "}
                     TL
                   </div>
                   <div className="text-xs text-[color:var(--success)] font-semibold">
@@ -501,7 +503,7 @@ function Dashboard() {
                 </div>
                 <div className="text-right">
                   <div className="text-sm">
-                    {typeof s.price === "number" ? s.price.toFixed(2) : s.price}{" "}
+                    {String(s.priceText ?? (typeof s.price === "number" ? s.price.toFixed(2) : s.price)).replace(".", ",")}{" "}
                     TL
                   </div>
                   <div className="text-xs text-destructive font-semibold">
@@ -589,7 +591,7 @@ function Dashboard() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">
-                  {typeof s.price === "number" ? s.price.toFixed(2) : s.price}{" "}
+                  {String(s.priceText ?? (typeof s.price === "number" ? s.price.toFixed(2) : s.price)).replace(".", ",")}{" "}
                   TL
                 </span>
                 <span
