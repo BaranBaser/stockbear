@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { BIST_HOLIDAY_SOURCE, bistCalendarDay, istanbulCalendarDay, type BistCalendarDay } from "@/lib/bist-calendar";
 import {
   AlertTriangle,
   ChevronDown,
@@ -67,6 +69,17 @@ export function HomeMarketStatus({
   isRefreshing,
   onRefresh,
 }: Props) {
+  const [calendar, setCalendar] = useState<BistCalendarDay>();
+  useEffect(() => {
+    const refresh = () => setCalendar(bistCalendarDay(istanbulCalendarDay(Date.now())));
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const calendarLabel = calendar?.kind === "closed"
+    ? calendar.reason === "holiday" ? "Tatil · kapalı" : "Hafta sonu · kapalı"
+    : calendar?.kind === "half-day" ? "Yarım gün · 13:00 kapanış"
+    : calendar?.kind === "trading-day" ? "İşlem günü · seans durumu belirsiz" : "Takvim doğrulanmadı";
   const issues = [
     { label: "Hisse verileri", feed: stocks },
     { label: "Endeks ve kur verileri", feed: indexes },
@@ -78,11 +91,12 @@ export function HomeMarketStatus({
     <section className="market-status" aria-label="Piyasa veri durumu">
       <div className="market-status-bar">
         <div className="market-status-metric market-status-session">
-          <span>BIST seansı</span>
+          <span>BIST pay piyasası takvimi</span>
           <strong>
-            <span className="market-status-dot" aria-hidden="true" /> Bilinmiyor
+            <span className="market-status-dot" aria-hidden="true" /> {calendarLabel}
           </strong>
         </div>
+        {calendar && calendar.kind !== "unverified" && <a className="sr-only focus:not-sr-only" href={BIST_HOLIDAY_SOURCE}>Borsa İstanbul takvim kaynağı</a>}
         <FeedUpdate label="Hisseler · Son güncelleme" feed={stocks} />
         <div className="market-status-provider">
           <span>{provider ?? "Yahoo Finance"}</span>

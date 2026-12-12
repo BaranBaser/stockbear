@@ -1,0 +1,88 @@
+# Outstanding StockBear requirement coverage
+
+This inventory follows the 52 numbered requirements in the December recovery
+brief. The historical ID registers remain in Git:
+
+- MASTER_AUDIT: `git show 17429d1:docs/development/MASTER_AUDIT.md` (95 audit IDs).
+- TASK_REGISTER: `git show 6abef2c:docs/development/TASK_REGISTER.md` (46 SB tasks).
+- REL-01–14: recovered IMPLEMENTATION.md. The progress tracker records current
+  evidence. The 95 audit and 46 SB historical statuses are not carried forward
+  as current completion. A row-by-row audit of those historical IDs remains open.
+- No standalone TV register was located in the inspected project attachments or
+  Git paths. Preserve existing TV IDs if the source is recovered.
+
+| ID | Status | Current evidence or gap |
+| --- | --- | --- |
+| 1 | BLOCKED | Windows catalog concurrency, rollback and crash recovery tested. No local Linux runner. |
+| 2 | IN_PROGRESS | Yahoo lexemes and exact bounds in chart, market and screener. Full monetary precision across portfolio, alerts, PDF/CSV and other adapters open. |
+| 3 | IN_PROGRESS | Separate quote asOf/fetchedAt, cache hits preserve times, synthetic HTTP 429 and partial failure. Live delay and catalog verification timestamp open. |
+| 4 | IN_PROGRESS | Wrong explicit BIST currency rejected; all six index symbols and COMEX units retained. Full canonical migration open. |
+| 5 | TESTED | Independent Yahoo history/quote validation and caches. Comparison no longer caches fetch errors as successful empty data. |
+| 6 | IN_PROGRESS | Official BIST 2026 holidays and half-day close, Istanbul date and unknown years. 2027+, full auction hours, US and crypto open. |
+| 7 | TODO | Full indicator inventory across every surface. Existing numerical tests retained. |
+| 8 | TESTED | Williams calculation, invalid/flat fixture and synchronized guides. Verified closure coverage remains separate. |
+| 9 | IN_PROGRESS | Stochastic zero, MACD warm-up and pane guides covered by checkpoints. Independent warm-up browsing all timeframes open. |
+| 10 | IN_PROGRESS | Positive, unique nearest-first support/resistance and observed vs calculated distinction. Full ATR and missing case matrix open. |
+| 11 | IN_PROGRESS | Six closes and +50% fixture. Verified asset-specific sessions open. |
+| 12 | IN_PROGRESS | Technical chart OHLCV/source timestamp. Shared chart integration open. |
+| 13 | IN_PROGRESS | Four drawing tools, tag/color edit and deletion, visibility, pointer and form, resize observer and stable drawing layer. Remaining style and independent indicator controls open. |
+| 14 | IN_PROGRESS | Stable pings and name/sequence storage. Complete labels, notes and vertical markers open. |
+| 15 | IN_PROGRESS | Signed directed differences and existing consecutive series links. Explicit link editor and wider export/UI precision open. |
+| 16 | TESTED | Price-pane intersections, touching, gaps, snapping and navigation. Broader scale and mobile visual acceptance open. |
+| 17 | IN_PROGRESS | Browser-local account or guest drawings/pings and local zoom. Full preference ownership and device sync open. |
+| 18 | TODO | Confirmed point-in-time overlays and append-invariance. |
+| 19 | IN_PROGRESS | Headless 1440/1280/390 px fixtures. Full UI reference and keyboard/touch acceptance matrix open. |
+| 20 | TESTED | Unrestricted reset, exact bounds/order and range validation. Reported provider 99.99% incident not reproduced. |
+| 21 | IN_PROGRESS | Source 52-week labels and strict 15% tests. Full responsive and all volume surfaces open. |
+| 22 | IN_PROGRESS | Unsupported P/E removed; legacy P/E URL falls back. Catalog sector coverage open. |
+| 23 | TODO | Verified 1G single-session/1-session signal filters and prehistory. |
+| 24 | IN_PROGRESS | Existing decision reason, score, timestamps and rule version. Full trigger, invalidation and matured history open. |
+| 25 | IN_PROGRESS | Existing thresholds and volatility gate retained. Separate distributions and five-label experiments open. |
+| 26 | IN_PROGRESS | MGROS/THYAO/KTLEV synthetic quote/history/analysis and 50-symbol batch exist. Shared screener/chart/tracker event evidence open. |
+| 27 | IN_PROGRESS | BIST holiday coverage foundation. Verified replay hours, auctions and point-in-time inputs missing. |
+| 28 | TODO | Verified next-session forecast cards. |
+| 29 | IN_PROGRESS | Chronological walk-forward, naive baseline, final split and explicit simulated cost inputs. Model acceptance and corporate actions not validated. |
+| 30 | IN_PROGRESS | Kronos default off and response validation retained. Real input contract, recency and external service evidence open. |
+| 31 | TODO | Report base/reference and equal-state fixes across exports. |
+| 32 | IN_PROGRESS | Historical owner RLS migration and tests restored. No local PostgreSQL rerun, application sync or real two-account/device check. |
+| 33 | TODO | Versioned import, conflict preview, rollback and account deletion. |
+| 34 | IN_PROGRESS | Existing portfolio restrictions retained. Audited accounting and multi-asset portfolio open. |
+| 35 | IN_PROGRESS | Durable local history separation, cross-tab claim locking, freshness/creation guard, supported-unit input and enable refresh. Full delivery and genuine device testing open. |
+| 36 | BLOCKED | No verified scheduler, provider, or real delivery environment. |
+| 37 | IN_PROGRESS | Existing strip and top-ten mover work retained. Official KAP mapping and tick rules open. |
+| 38 | IN_PROGRESS | Six home tiles open the exact chart symbol. Central shared analysis routing audit open. |
+| 39 | BLOCKED | Verified logo rights/approved assets not supplied. |
+| 40 | IN_PROGRESS | Mobile three-headline text fallback present. Carousel and full acceptance open. |
+| 41 | TODO | Full news classification, calendar metadata and authoritative integration. |
+| 42 | TESTED | Six market identities and partial-429 styling tested headlessly. Sparklines already use their own series. |
+| 43 | IN_PROGRESS | Local empty/error and touch improvements. Cross-app UX and export matrix open. |
+| 44 | TODO | Remaining onboarding, support and retention work. |
+| 45 | BLOCKED | Original TV coverage register unavailable. Listed requirements remain in scope. |
+| 46 | IN_PROGRESS | Git credential check and moderate audit gate. Historic security work not blanket-transferred; distributed protections and auth tests open. |
+| 47 | BLOCKED | Provider redistribution, cache and derived-data rights require verified authorization. |
+| 48 | BLOCKED | Real operator identity, legal approvals and data safety declarations unavailable. Local policy work open. |
+| 49 | IN_PROGRESS | Windows build/smoke/audit. Full REL-01–14 reconciliation and release environment checks open. |
+| 50 | TODO | PWA enablement, update/offline and real-device validation. |
+| 51 | IN_PROGRESS | Android origin/manifest/signature checker and three fixture tests restored. SDK, verified origins/keys and device verification open. No APK/AAB. |
+| 52 | IN_PROGRESS | Silent beta protocol and observation template below. Actual volunteers and results pending authorization. |
+
+## Silent beta protocol
+
+Use an isolated guest build with explicitly labelled test prices and alarms.
+Assign five consented volunteers: M1–M3 on mobile and D1–D2 on desktop.
+Ask them to think aloud and let them try the tasks unaided before offering
+help. Keep personal details and real notifications outside the test record.
+
+1. Find the MGROS quote and tell the observer its source timestamp and whether the price is delayed or live.
+2. Open THYAO analysis and explain its current signal and any listed invalidation. An explicit absence of invalidation is an acceptable answer when none was generated.
+3. Create a KTLEV test alarm, reload, and show that the alarm is still present. Record the observed notification behavior separately from persistence.
+
+Record one row for each of the 15 attempts.
+
+| Volunteer ID | Device and viewport | Build SHA | Task | Elapsed seconds | First click | Help | Result | Errors |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+Pass requires at least four of five unaided successes on each task, all five
+volunteers correctly interpreting latency, and zero critical errors. Record
+unfinished tests, exclusions and support separately. No volunteers have been
+recruited or tested in this work.
