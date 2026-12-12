@@ -26,7 +26,7 @@ brief. The historical ID registers remain in Git:
 | 11 | IN_PROGRESS | Six closes and +50% fixture. Verified asset-specific sessions open. |
 | 12 | IN_PROGRESS | Technical chart OHLCV/source timestamp. Shared chart integration open. |
 | 13 | IN_PROGRESS | Four drawing tools, tag/color edit and deletion, visibility, pointer and form, resize observer and stable drawing layer. Remaining style and independent indicator controls open. |
-| 14 | IN_PROGRESS | Stable pings and name/sequence storage with editable bounded labels/notes; archived annotations remain account/guest local. The chart already draws ping markers and consecutive series links. Server/device sync remains unverified. |
+| 14 | IN_PROGRESS | Stable pings and name/sequence storage with editable bounded labels/notes and optional buy/sell tags; archived annotations remain account/guest local. The chart already draws ping markers and consecutive series links. Server/device sync remains unverified. |
 | 15 | IN_PROGRESS | Signed directed differences and existing consecutive series links. Explicit link editor and wider export/UI precision open. |
 | 16 | TESTED | Price-pane intersections, touching, gaps, snapping and navigation. Broader scale and mobile visual acceptance open. |
 | 17 | IN_PROGRESS | Browser-local account or guest drawings/pings and local zoom. Full preference ownership and device sync open. |

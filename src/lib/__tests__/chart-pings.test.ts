@@ -61,11 +61,11 @@ describe("chart ping persistence", () => {
     const store = createChartPingStore("scope", () => storage, async (_name, action) => { action(); return true; }, () => id(1));
     await store.addSeries("Alfa");
     const seriesId = store.getSnapshot().data.series[0].id;
-    await store.addPing({ seriesId, symbol: "MGROS", time: "2026-12-10T10:00:00.000Z", price: 100, label: "Kırılım", note: "Seans kapanışında doğrula" });
+    await store.addPing({ seriesId, symbol: "MGROS", time: "2026-12-10T10:00:00.000Z", price: 100, label: "Kırılım", note: "Seans kapanışında doğrula", side: "buy" });
     const ping = store.getSnapshot().data.pings[0];
-    expect(ping).toMatchObject({ label: "Kırılım", note: "Seans kapanışında doğrula" });
-    expect(await store.updatePing(ping.id, { label: "Retest", note: undefined })).toBe(true);
-    expect(createChartPingStore("scope", () => storage, async () => true, () => id(2)).getSnapshot().data.pings[0]).toMatchObject({ label: "Retest" });
+    expect(ping).toMatchObject({ label: "Kırılım", note: "Seans kapanışında doğrula", side: "buy" });
+    expect(await store.updatePing(ping.id, { label: "Retest", note: undefined, side: "sell" })).toBe(true);
+    expect(createChartPingStore("scope", () => storage, async () => true, () => id(2)).getSnapshot().data.pings[0]).toMatchObject({ label: "Retest", side: "sell" });
     expect(createChartPingStore("scope", () => storage, async () => true, () => id(2)).getSnapshot().data.pings[0].note).toBeUndefined();
   });
 
