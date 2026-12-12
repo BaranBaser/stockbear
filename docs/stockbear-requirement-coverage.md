@@ -35,7 +35,7 @@ brief. The historical ID registers remain in Git:
 | 20 | TESTED | Unrestricted reset, exact bounds/order and range validation. Reported provider 99.99% incident not reproduced. |
 | 21 | IN_PROGRESS | Source 52-week labels and strict 15% tests. Full responsive and all volume surfaces open. |
 | 22 | IN_PROGRESS | Unsupported P/E removed; legacy P/E URL falls back. Catalog sector coverage open. |
-| 23 | IN_PROGRESS | Existing exact price/previous-close quote filtering is labeled as the current session. Screener now offers date-selectable, paginated multi-symbol signals for verified BIST 2026 sessions using 50-session prefixes, rule explanations and exact next-session close/direction outcomes. Other years remain open. |
+| 23 | IN_PROGRESS | The verified 2026 BIST date screener starts on explicit submit, reuses only the selected session evaluation per symbol, and reports exact next-session closes and observed direction. Headless mobile checked submission and the source chart. Other years remain open. |
 | 24 | IN_PROGRESS | Existing decision reason, score, timestamps and rule version; lightweight scanner exposes each triggered score contribution and threshold. Date-specific signal rows now show the realized next-session direction. Full trigger/invalidation lifecycle and matured-history analysis remain open. |
 | 25 | IN_PROGRESS | Existing thresholds and volatility gate retained. Separate distributions and five-label experiments open. |
 | 26 | IN_PROGRESS | MGROS/THYAO/KTLEV synthetic quote/history/analysis and 50-symbol batch exist. Shared screener/chart/tracker event evidence open. |
