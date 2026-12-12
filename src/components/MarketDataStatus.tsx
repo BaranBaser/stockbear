@@ -37,7 +37,7 @@ export function MarketDataStatus({
         ) : !hasData ? (
           "Gösterilecek piyasa verisi bulunamadı."
         ) : (
-          "Kaynak: Yahoo Finance. Veriler gecikmeli olabilir."
+          "Kaynak: Yahoo Finance. Gecikme durumu ve süresi doğrulanmadı; canlı olduğu varsayılmamalıdır."
         )}
       </span>
       {asOf && (

@@ -117,8 +117,9 @@ export function HomeMarketStatus({
               aria-label="Veri ayrıntıları"
             >
               <p>
-                Veriler gecikmeli olabilir. Saatler İstanbul saatidir. Son
-                güncelleme, başarılı sorgu zamanıdır.
+                Gecikme durumu ve süresi sağlayıcı sözleşmesiyle doğrulanmadı;
+                verinin canlı olduğu varsayılmamalıdır. Saatler İstanbul
+                saatidir. Son güncelleme başarılı sorgu zamanıdır.
               </p>
               <p>
                 Sağlayıcının uygulamaya döndürdüğü veride BIST seans durumu yer
