@@ -1,7 +1,7 @@
 import { LocalDataNotice } from "@/components/LocalDataNotice";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
-import { formatShareVolume } from "@/lib/decimal";
+import { formatPercentChangeFixed, formatShareVolume } from "@/lib/decimal";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader, Sparkline } from "@/components/AppShell";
 import { searchShares } from "@/lib/catalog";
@@ -99,6 +99,13 @@ function AnalizPage() {
     symbol: selectedSymbol, name: liveStock?.name ?? staticStock?.name ?? selectedSymbol,
     sector: SECTOR_MAP[selectedSymbol] || staticStock?.sector || "Diğer", price: liveStock?.price ?? 0,
     change: liveStock?.changePercent ?? 0, volume: liveStock?.volume ?? 0,
+    priceText: liveStock?.decimalText?.regularMarketPrice ?? String(liveStock?.price ?? 0),
+    changeText: liveStock
+      ? formatPercentChangeFixed(
+          liveStock.decimalText?.previousClose ?? liveStock.decimalText?.chartPreviousClose ?? liveStock.prevClose,
+          liveStock.decimalText?.regularMarketPrice ?? liveStock.price,
+        ) ?? String(liveStock.changePercent)
+      : "0.00",
     high52: liveStock?.high52 ?? 0, low52: liveStock?.low52 ?? 0, pe: 0, marketCap: 0,
   };
 
@@ -301,10 +308,10 @@ function AnalizPage() {
             <div className="flex items-start justify-between mb-4">
               <div>
                 <div className="text-xs text-muted-foreground">{SECTOR_MAP[stock.symbol] || stock.sector}</div>
-                <div className="text-3xl font-bold mt-1">{stock.price.toFixed(2)} <span className="text-lg text-muted-foreground">TL</span></div>
+                <div className="text-3xl font-bold mt-1">{stock.priceText.replace(".", ",")} <span className="text-lg text-muted-foreground">TL</span></div>
                 <div className={`text-sm flex items-center gap-1 mt-1 ${stock.change >= 0 ? "text-[color:var(--success)]" : "text-destructive"}`}>
                   {stock.change >= 0 ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
-                  {stock.change >= 0 ? "+" : ""}{stock.change.toFixed(2)}% bugün
+                  {stock.change >= 0 ? "+" : ""}{stock.changeText.replace(".", ",")}% bugün
                 </div>
               </div>
               {loadingLive && <RefreshCw className="w-4 h-4 animate-spin text-muted-foreground" />}
