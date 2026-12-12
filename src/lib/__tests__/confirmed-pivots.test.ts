@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findConfirmedBreakouts, findConfirmedPivots, type BreakoutBar, type PivotBar } from "../confirmed-pivots";
+import { findConfirmedBreakouts, findConfirmedEngulfingPatterns, findConfirmedPivots, type BreakoutBar, type PatternBar, type PivotBar } from "../confirmed-pivots";
 
 const bars: PivotBar[] = [
   [10, 8], [11, 9], [14, 10], [12, 9], [11, 7], [10, 8], [9, 8],
@@ -67,5 +67,32 @@ describe("confirmed close breakouts", () => {
       ));
     }
     expect(findConfirmedBreakouts([...bars, { ...bars.at(-1)!, partial: true }])).toEqual(full);
+  });
+});
+
+describe("confirmed engulfing patterns", () => {
+  const bars: PatternBar[] = [
+    { date: "2026-04-01T12:00:00Z", open: 100, close: 95, high: 101, low: 94 },
+    { date: "2026-04-02T12:00:00Z", open: 94, close: 102, high: 103, low: 93 },
+    { date: "2026-04-03T12:00:00Z", open: 103, close: 93, high: 104, low: 92 },
+    { date: "2026-04-04T12:00:00Z", open: 92, close: 106, high: 107, low: 91 },
+  ];
+
+  it("confirms bullish and bearish engulfing markers on the second closed bar", () => {
+    expect(findConfirmedEngulfingPatterns(bars)).toEqual([
+      { kind: "bullish-engulfing", time: Date.parse(bars[1].date) / 1000, confirmedAt: Date.parse(bars[1].date) / 1000, price: 102 },
+      { kind: "bearish-engulfing", time: Date.parse(bars[2].date) / 1000, confirmedAt: Date.parse(bars[2].date) / 1000, price: 93 },
+      { kind: "bullish-engulfing", time: Date.parse(bars[3].date) / 1000, confirmedAt: Date.parse(bars[3].date) / 1000, price: 106 },
+    ]);
+  });
+
+  it("does not publish an available partial tail or repaint prior patterns", () => {
+    const full = findConfirmedEngulfingPatterns(bars);
+    for (let length = 1; length <= bars.length; length++) {
+      expect(findConfirmedEngulfingPatterns(bars.slice(0, length))).toEqual(full.filter((event) =>
+        event.confirmedAt <= Date.parse(bars[length - 1].date) / 1000,
+      ));
+    }
+    expect(findConfirmedEngulfingPatterns([...bars, { ...bars.at(-1)!, partial: true }])).toEqual(full);
   });
 });

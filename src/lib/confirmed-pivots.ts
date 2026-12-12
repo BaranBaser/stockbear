@@ -21,6 +21,35 @@ export type ConfirmedBreakout = {
   boundary: number;
 };
 
+export type PatternBar = BreakoutBar & { open: number };
+export type ConfirmedPattern = {
+  kind: "bullish-engulfing" | "bearish-engulfing";
+  time: number;
+  confirmedAt: number;
+  price: number;
+};
+
+/** Engulfing markers are confirmed only by the completed second candle. */
+export function findConfirmedEngulfingPatterns(bars: readonly PatternBar[]): ConfirmedPattern[] {
+  const end = bars.length - (bars.at(-1)?.partial ? 1 : 0);
+  const events: ConfirmedPattern[] = [];
+  for (let i = 1; i < end; i++) {
+    const previous = bars[i - 1];
+    const current = bars[i];
+    const stamp = Date.parse(current.date);
+    if (!Number.isFinite(stamp) ||
+      [previous.open, previous.close, previous.high, previous.low, current.open, current.close, current.high, current.low].some((value) => !Number.isFinite(value) || value <= 0) ||
+      previous.low > Math.min(previous.open, previous.close) || previous.high < Math.max(previous.open, previous.close) ||
+      current.low > Math.min(current.open, current.close) || current.high < Math.max(current.open, current.close)) continue;
+    if (previous.close < previous.open && current.close > current.open && current.open <= previous.close && current.close >= previous.open) {
+      events.push({ kind: "bullish-engulfing", time: stamp / 1000, confirmedAt: stamp / 1000, price: current.close });
+    } else if (previous.close > previous.open && current.close < current.open && current.open >= previous.close && current.close <= previous.open) {
+      events.push({ kind: "bearish-engulfing", time: stamp / 1000, confirmedAt: stamp / 1000, price: current.close });
+    }
+  }
+  return events;
+}
+
 /** A close-only breakout is published on its completed source bar after the prior range is known. */
 export function findConfirmedBreakouts(
   bars: readonly BreakoutBar[],

@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/useAuth";
 import { compareChartPings, drawingTools, useChartPings, type DrawingTool, type DrawingAnchor } from "@/lib/chart-pings";
 import { createDrawingLayer } from "@/lib/chart-drawing-layer";
 import { findDrawingIntersections, type DrawingIntersection } from "@/lib/chart-intersections";
-import { findConfirmedBreakouts, findConfirmedPivots } from "@/lib/confirmed-pivots";
+import { findConfirmedBreakouts, findConfirmedEngulfingPatterns, findConfirmedPivots } from "@/lib/confirmed-pivots";
 
 const searchSchema = z.object({
   symbol: z.string().default("THYAO"),
@@ -241,6 +241,7 @@ function GrafikPage() {
   const closes = useMemo(() => history.map((p: { close: number }) => p.close), [history]);
   const confirmedPivots = useMemo(() => findConfirmedPivots(history), [history]);
   const confirmedBreakouts = useMemo(() => findConfirmedBreakouts(history), [history]);
+  const confirmedPatterns = useMemo(() => findConfirmedEngulfingPatterns(history), [history]);
 
   const sma20Data = useMemo(() => {
     if (!indicators.sma20 || closes.length === 0) return [];
@@ -454,6 +455,15 @@ function GrafikPage() {
             text: breakout.kind === "up" ? "K+" : "K−",
             size: 1,
           })),
+          ...confirmedPatterns.map((pattern): SeriesMarker<UTCTimestamp> => ({
+            id: `pattern-${pattern.kind}-${pattern.time}`,
+            time: pattern.time as UTCTimestamp,
+            position: pattern.kind === "bullish-engulfing" ? "belowBar" : "aboveBar",
+            color: pattern.kind === "bullish-engulfing" ? "#60a5fa" : "#f97316",
+            shape: "circle",
+            text: pattern.kind === "bullish-engulfing" ? "Yutan+" : "Yutan−",
+            size: 1,
+          })),
           ...pingState.data.pings
           .filter((ping) => ping.symbol === symbol)
           .flatMap((ping): SeriesMarker<UTCTimestamp>[] => {
@@ -593,7 +603,7 @@ function GrafikPage() {
         chartRef.current = null;
       }
     };
-  }, [candleData, sma20Data, sma50Data, ema12Data, bollingerData, rsiData, williamsRData, range, interval, pingState.data.pings, symbol, sourceBars, resolveAnchorTime, confirmedPivots, confirmedBreakouts]);
+  }, [candleData, sma20Data, sma50Data, ema12Data, bollingerData, rsiData, williamsRData, range, interval, pingState.data.pings, symbol, sourceBars, resolveAnchorTime, confirmedPivots, confirmedBreakouts, confirmedPatterns]);
 
   const toggleIndicator = (key: keyof typeof indicators) => {
     setIndicators((prev) => ({ ...prev, [key]: !prev[key] }));
