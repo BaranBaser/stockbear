@@ -13,6 +13,7 @@ import { z } from "zod";
 import { calcRSI, calcWilliamsR } from "@/lib/ml.engine";
 import { useAuth } from "@/lib/useAuth";
 import { compareChartPings, drawingTools, useChartPings, type DrawingTool, type DrawingAnchor } from "@/lib/chart-pings";
+import { moveChartSelection } from "@/lib/chart-keyboard";
 import { createDrawingLayer } from "@/lib/chart-drawing-layer";
 import { findDrawingIntersections, type DrawingIntersection } from "@/lib/chart-intersections";
 import { findConfirmedBreakouts, findConfirmedEngulfingPatterns, findConfirmedPivots } from "@/lib/confirmed-pivots";
@@ -811,7 +812,7 @@ function GrafikPage() {
               Destek/direnç işaretleri iki sonraki mumla; K+/K− kırılım işaretleri ise 20 önceki seans aralığını aşan kapanışla doğrulanır. Kısmi son mum işaretlenmez.
             </p>
             {inspectedBar && (
-              <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1 break-all text-xs tabular-nums" aria-label="Seçili mum bilgileri">
+              <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1 break-all text-xs tabular-nums" role="status" aria-live="polite" aria-label="Seçili mum bilgileri">
                 <time dateTime={inspectedBar.date}>Kaynak zamanı: {inspectedBar.date}</time>
                 {inspectedBar.partial && <span>Tamamlanmamış mum</span>}
                 {[
@@ -823,7 +824,20 @@ function GrafikPage() {
                 ].map(([label, value]) => <span key={label}>{label}: {value ?? "—"}</span>)}
               </div>
             )}
-            <div ref={chartContainerRef} className="w-full" />
+            <div
+              ref={chartContainerRef}
+              className="w-full"
+              role="group"
+              aria-label="Fiyat grafiği. Mumlar arasında gezinmek için sol ve sağ ok tuşlarını kullanın; ilk ve son muma gitmek için Home ve End tuşlarına basın."
+              tabIndex={0}
+              onKeyDown={(event) => {
+                const nextTime = moveChartSelection(history.map((bar) => Math.floor(Date.parse(bar.date) / 1000)), inspectedTime, event.key);
+                if (nextTime !== undefined) {
+                  event.preventDefault();
+                  setInspectedTime(nextTime);
+                }
+              }}
+            />
           </>
         )}
       </div>

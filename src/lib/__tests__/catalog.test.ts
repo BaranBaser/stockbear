@@ -136,7 +136,7 @@ describe("katalog yayın kapısı", () => {
       );
     });
   beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), "stockbear-catalog-"));
+    folder = mkdtempSync(join(process.env.STOCKBEAR_TEST_TMP ?? tmpdir(), "stockbear-catalog-"));
     active = join(folder, "catalog.json");
     source = join(folder, "official.json");
     reference = join(folder, "independent.tsv");
