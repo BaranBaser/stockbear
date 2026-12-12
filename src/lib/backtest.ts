@@ -49,6 +49,8 @@ export async function runWalkForwardBacktest(
   )) throw new Error("Masraf varsayımları 0–1000 baz puan arasında olmalıdır.");
   // Commission and slippage are per side; spread is the full bid/ask width.
   const sideCost = costs ? (costs.commissionBps + costs.slippageBps + costs.spreadBps / 2) / 10_000 : 0;
+  const netReturn = (entry: number, exit: number) =>
+    (exit * (1 - sideCost) / (entry * (1 + sideCost)) - 1) * 100;
   const horizon = 5;
   const heldOutStart = Math.floor(history.length * 0.8);
   const start = Math.max(50, Math.floor(history.length / 2));
@@ -91,7 +93,7 @@ export async function runWalkForwardBacktest(
     const invested = predicted > currentPrice;
     const tradeReturn = invested ? (actualAtHorizon / entryPrice - 1) * 100 : 0;
     const netTradeReturn = !costs ? null : invested
-      ? (actualAtHorizon * (1 - sideCost) / (entryPrice * (1 + sideCost)) - 1) * 100
+      ? netReturn(entryPrice, actualAtHorizon)
       : 0;
     capital *= 1 + tradeReturn / 100;
     peakCapital = Math.max(peakCapital, capital);
@@ -133,10 +135,14 @@ export async function runWalkForwardBacktest(
   const compoundNet = (trades: BacktestPoint[]) => costs
     ? (trades.reduce((balance, point) => balance * (1 + point.netTradeReturn! / 100), 1) - 1) * 100
     : null;
+  const netBuyHold = (period: BacktestPoint[]) => costs
+    ? netReturn(period[0].entryPrice, period[period.length - 1].actualAtHorizon)
+    : null;
   return {
     points,
     costs: costs ?? null,
     strategyNetReturn: compoundNet(points),
+    buyHoldNetReturn: netBuyHold(points),
     heldOutSampleCount,
     heldOutFrom: history[heldOutStart].date,
     heldOut: heldOutSampleCount >= 3 ? {
@@ -146,6 +152,7 @@ export async function runWalkForwardBacktest(
         Math.sign(point.predicted - point.currentPrice) === Math.sign(point.actualAtHorizon - point.currentPrice),
       ))) * 100,
       strategyNetReturn: compoundNet(heldOutPoints),
+      buyHoldNetReturn: netBuyHold(heldOutPoints),
     } : null,
     directionAccuracy: (matches / points.length) * 100,
     mape: error / points.length,

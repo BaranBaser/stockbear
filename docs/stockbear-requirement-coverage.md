@@ -41,7 +41,7 @@ brief. The historical ID registers remain in Git:
 | 26 | IN_PROGRESS | MGROS/THYAO/KTLEV synthetic quote/history/analysis and 50-symbol batch exist. Shared screener/chart/tracker event evidence open. |
 | 27 | IN_PROGRESS | Date-selectable daily BIST replay and paginated multi-symbol screener are implemented only for verified 2026: check covered trading dates for missing/closed/partial bars, compute each score from its own historical prefix, and pair it with the next observed session close/direction. Unknown years explicitly block. Intraday/auction hours, other asset calendars, point-in-time universe/corporate actions and source repair history remain open. |
 | 28 | TODO | Verified next-session forecast cards. |
-| 29 | IN_PROGRESS | Chronological walk-forward, naive baseline, final split and explicit simulated cost inputs. Model acceptance and corporate actions not validated. |
+| 29 | IN_PROGRESS | Chronological walk-forward, naive baseline, final split and explicit simulated cost inputs. The strategy and buy-and-hold now use the same cost assumptions for full and held-out comparisons. Model acceptance and point-in-time corporate actions remain open. |
 | 30 | IN_PROGRESS | Kronos default off and response validation retained. Real input contract, recency and external service evidence open. |
 | 31 | TESTED | Report shows model base/time separately, equal states are neutral, PDF/PNG downloads verified with fixtures. |
 | 32 | IN_PROGRESS | Historical owner RLS migration and tests restored. No local PostgreSQL rerun, application sync or real two-account/device check. |

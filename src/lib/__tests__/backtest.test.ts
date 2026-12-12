@@ -69,6 +69,8 @@ describe("walk-forward evaluation", () => {
     expect(first.netTradeReturn).toBeCloseTo((first.actualAtHorizon * 0.9975 /
       (first.entryPrice * 1.0025) - 1) * 100, 10);
     expect(result.strategyNetReturn).toBeLessThan(result.strategyReturn);
+    expect(result.buyHoldNetReturn).toBeCloseTo((result.points.at(-1)!.actualAtHorizon * 0.9975 /
+      (first.entryPrice * 1.0025) - 1) * 100, 10);
     expect(result.heldOutSampleCount).toBe(2);
     expect(result.heldOut).toBeNull();
   });
@@ -87,7 +89,12 @@ describe("walk-forward evaluation", () => {
     expect(result.heldOutFrom).toBe(longer[102].date);
     expect(result.points.find((point) => point.originDate < result.heldOutFrom && point.date >= result.heldOutFrom)).toBeDefined();
     expect(result.heldOutSampleCount).toBe(4);
-    expect(result.heldOut).toMatchObject({ mae: 0, baselineNaiveMae: 5, strategyNetReturn: null });
+    expect(result.heldOut).toMatchObject({ mae: 0, baselineNaiveMae: 5, strategyNetReturn: null, buyHoldNetReturn: null });
+    const withCosts = await runWalkForwardBacktest(longer, "TEST", async (past) => past.at(-1)!.close + 5,
+      { commissionBps: 10, spreadBps: 20, slippageBps: 5 });
+    const heldOut = withCosts.points.filter((point) => point.originDate >= withCosts.heldOutFrom);
+    expect(withCosts.heldOut?.buyHoldNetReturn).toBeCloseTo((heldOut.at(-1)!.actualAtHorizon * 0.9975 /
+      (heldOut[0].entryPrice * 1.0025) - 1) * 100, 10);
   });
 
   it("rejects invalid trading costs before the predictor runs", async () => {

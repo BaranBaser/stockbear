@@ -220,18 +220,19 @@ function BacktestSection({ symbol }: { symbol: string }) {
               ...(result.mase === null ? [] : [{ label: "Naif ölçekli hata (MASE)", value: result.mase, unit: "" }]),
               { label: "Naif son-kapanış MAE (fiyat birimi)", value: result.baselineNaiveMae, unit: "" },
               ...(result.strategyNetReturn === null ? [] : [{ label: "Strateji getirisi (girilen masraflarla)", value: result.strategyNetReturn, unit: "%" }]),
+              ...(result.buyHoldNetReturn === null ? [] : [{ label: "Aynı dönemde al-tut getirisi (girilen masraflarla)", value: result.buyHoldNetReturn, unit: "%" }]),
               {
                 label: "Strateji getirisi (masraf öncesi)",
                 value: result.strategyReturn,
                 unit: "%",
               },
               {
-                label: "Strateji en yüksek düşüşü",
+                label: "Strateji en yüksek düşüşü (masraf öncesi)",
                 value: result.maxDrawdown,
                 unit: "%",
               },
               {
-                label: "Aynı dönemde al-tut getirisi",
+                label: "Aynı dönemde al-tut getirisi (masraf öncesi)",
                 value: result.buyHoldReturn,
                 unit: "%",
               },
@@ -256,7 +257,8 @@ function BacktestSection({ symbol }: { symbol: string }) {
             </p>
             {result.heldOut ? (
               <p>MAE {result.heldOut.mae.toFixed(2)} · Naif MAE {result.heldOut.baselineNaiveMae.toFixed(2)}
-                {result.heldOut.strategyNetReturn !== null && " · Masraflı getiri %" + result.heldOut.strategyNetReturn.toFixed(2)}
+                {result.heldOut.strategyNetReturn !== null && " · Masraflı strateji %" + result.heldOut.strategyNetReturn.toFixed(2)}
+                {result.heldOut.buyHoldNetReturn !== null && " · Masraflı al-tut %" + result.heldOut.buyHoldNetReturn.toFixed(2)}
               </p>
             ) : <p>Bu dönem için en az üç çakışmayan hedef gerekir.</p>}
             {result.costs && <p className="text-muted-foreground">Uygulanan varsayımlar (bp): komisyon {result.costs.commissionBps}, fark {result.costs.spreadBps}, kayma {result.costs.slippageBps}.</p>}
