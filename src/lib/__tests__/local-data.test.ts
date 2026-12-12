@@ -189,6 +189,16 @@ describe("local user data", () => {
     expect(alarms.check("THYAO", 90)).toEqual([]);
   });
 
+  it("keeps high-precision alarm thresholds through local evaluation", () => {
+    const alarms = createLocalDataStores(() => memoryStorage()).alarms;
+    alarms.add({
+      symbol: "THYAO", type: "above", targetPrice: 100,
+      targetPriceText: "100.000000000001", active: true,
+    });
+    expect(alarms.check("THYAO", "100.000000000000")[0].triggered).toBe(false);
+    expect(alarms.check("THYAO", "100.000000000001")[0].triggered).toBe(true);
+  });
+
   it("notifies every consumer and reloads changes from another tab", () => {
     const storage = memoryStorage({ [DATA_KEYS.watchlist]: "[]" });
     let onStorage: ((key: string | null) => void) | undefined;

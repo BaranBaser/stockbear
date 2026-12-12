@@ -27,12 +27,14 @@ const alarm = z
     symbol,
     type: z.enum(["above", "below"]),
     targetPrice: positive,
+    targetPriceText: positiveDecimalText.optional(),
     active: z.boolean(),
     createdAt: z.string().datetime({ offset: true }),
   })
   .strict();
 const historyEntry = alarm.omit({ active: true, createdAt: true }).extend({
   triggeredPrice: positive,
+  triggeredPriceText: positiveDecimalText.optional(),
   triggeredAt: z.string().datetime({ offset: true }),
   alarmId: z.string().optional(),
   quoteAsOf: z.string().datetime({ offset: true }).optional(),
@@ -322,8 +324,11 @@ export function createLocalDataStores(
             item.id === id ? { ...item, active: !item.active } : item,
           ),
         ),
-      check: (value: string, price: number) => {
-        if (!Number.isFinite(price) || price <= 0) return [];
+      check: (value: string, price: number | string) => {
+        const priceText = String(price);
+        try {
+          if (compareDecimal(priceText, "0") <= 0) return [];
+        } catch { return []; }
         return alarms
           .getSnapshot()
           .data.filter(
@@ -333,8 +338,8 @@ export function createLocalDataStores(
             ...item,
             triggered:
               item.type === "above"
-                ? price >= item.targetPrice
-                : price <= item.targetPrice,
+                ? compareDecimal(priceText, item.targetPriceText ?? item.targetPrice) >= 0
+                : compareDecimal(priceText, item.targetPriceText ?? item.targetPrice) <= 0,
           }));
       },
     },

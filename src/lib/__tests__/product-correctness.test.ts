@@ -257,4 +257,20 @@ describe("persistent alarm event claims", () => {
       expect(alarmQuoteIssue(q, now)).toBeTruthy();
     }
   });
+  it("compares alarm thresholds with their persisted decimal text", () => {
+    const now = Date.parse("2026-11-13T11:00:00Z");
+    const alarm = {
+      id: "precise", symbol: "THYAO", type: "above" as const,
+      targetPrice: 100, targetPriceText: "100.000000000001", active: true,
+      createdAt: "2026-11-13T09:00:00Z",
+    };
+    expect(alarmEvent(alarm, {
+      ...quote(), price: 100,
+      decimalText: { regularMarketPrice: "100.000000000000" },
+    }, now)).toBeNull();
+    expect(alarmEvent(alarm, {
+      ...quote(), price: 100,
+      decimalText: { regularMarketPrice: "100.000000000001" },
+    }, now)).toMatchObject({ targetPriceText: alarm.targetPriceText, triggeredPriceText: "100.000000000001" });
+  });
 });

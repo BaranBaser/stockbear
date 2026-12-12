@@ -22,14 +22,18 @@ export function alarmEvent(
   if (!alarm.active || alarmQuoteIssue(quote, now) || !quote) return null;
   const createdAt = Date.parse(alarm.createdAt);
   if (!Number.isFinite(createdAt) || Date.parse(quote.asOf) < createdAt) return null;
-  const comparison = compareDecimal(quote.decimalText?.regularMarketPrice ?? quote.price, alarm.targetPrice);
+  const targetPriceText = alarm.targetPriceText ?? String(alarm.targetPrice);
+  const triggeredPriceText = quote.decimalText?.regularMarketPrice ?? String(quote.price);
+  const comparison = compareDecimal(triggeredPriceText, targetPriceText);
   if (alarm.type === "above" ? comparison < 0 : comparison > 0) return null;
   return {
     alarmId: alarm.id,
     symbol: alarm.symbol,
     type: alarm.type,
     targetPrice: alarm.targetPrice,
+    targetPriceText,
     triggeredPrice: quote.price,
+    triggeredPriceText,
     quoteAsOf: quote.asOf,
     triggeredAt: new Date(now).toISOString(),
   };

@@ -18,6 +18,7 @@ import {
   BellRing,
 } from "lucide-react";
 import { useState, useEffect } from "react";
+import { compareDecimal, formatDecimalFixed, subtractDecimalText } from "@/lib/decimal";
 
 export const Route = createFileRoute("/alarm")({
   head: () => ({
@@ -47,6 +48,7 @@ function AlarmPage() {
     type: "above" as "above" | "below",
     targetPrice: "",
   });
+  const [formError, setFormError] = useState("");
   const fetchSingle = useServerFn(fetchSingleStock);
   const [hasAlarmLocks, setHasAlarmLocks] = useState<boolean>();
   const [notifPermission, setNotifPermission] =
@@ -123,7 +125,7 @@ function AlarmPage() {
         try {
           sendNotification(
             "stockbear Alarm: " + alarm.symbol,
-            alarm.symbol + " fiyatı " + event.triggeredPrice + " TRY · Hedef: " + alarm.targetPrice + " TRY",
+            alarm.symbol + " fiyatı " + event.triggeredPriceText + " TRY · Hedef: " + event.targetPriceText + " TRY",
           );
         } catch (error) {
           console.warn("Tarayıcı bildirimi gönderilemedi.", error);
@@ -142,12 +144,24 @@ function AlarmPage() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const price = Number(form.targetPrice);
+    setFormError("");
+    const targetPriceText = form.targetPrice.trim();
+    if (targetPriceText.length > 32 || !/^\d+(?:\.\d{1,12})?$/.test(targetPriceText) ||
+      compareDecimal(targetPriceText, "0") <= 0) {
+      setFormError("Hedef fiyatı sıfırdan büyük, en fazla 12 ondalık basamakla gir.");
+      return;
+    }
+    const price = Number(targetPriceText);
+    if (!Number.isFinite(price) || price <= 0) {
+      setFormError("Hedef fiyat desteklenen aralığın dışında.");
+      return;
+    }
     if (
       add({
         symbol: form.symbol,
         type: form.type,
         targetPrice: price,
+        targetPriceText,
         active: true,
       })
     ) {
@@ -242,12 +256,13 @@ function AlarmPage() {
           <input
             id="alarmTarget"
             type="number"
-            step="0.01"
+            step="any"
             value={form.targetPrice}
-            onChange={(e) => setForm({ ...form, targetPrice: e.target.value })}
+            onChange={(e) => { setFormError(""); setForm({ ...form, targetPrice: e.target.value }); }}
             placeholder="0.00"
             className="w-full mt-1 bg-secondary border border-border rounded-lg px-3 py-2 text-sm"
           />
+          {formError && <p role="alert" className="mt-1 text-xs text-destructive">{formError}</p>}
         </div>
         <button
           type="submit"
@@ -270,6 +285,10 @@ function AlarmPage() {
               const quote = livePrices[a.symbol];
               const issue = alarmQuoteIssue(quote);
               const livePrice = issue ? undefined : quote?.price;
+              const livePriceText = issue ? undefined : quote?.decimalText?.regularMarketPrice ?? (livePrice === undefined ? undefined : String(livePrice));
+              const targetPriceText = a.targetPriceText ?? String(a.targetPrice);
+              const threshold = livePriceText ? compareDecimal(livePriceText, targetPriceText) : undefined;
+              const reached = threshold !== undefined && (a.type === "above" ? threshold >= 0 : threshold <= 0);
               const triggered = Boolean(alarmEvent(a, quote));
               return (
                 <div
@@ -295,7 +314,7 @@ function AlarmPage() {
                       {a.type === "above" ? "Üzeri" : "Altı"}
                     </span>
                     <span className="text-sm text-muted-foreground">
-                      {a.targetPrice.toFixed(2)} TL
+                      {targetPriceText.replace(".", ",")} TL
                     </span>
                     {issue && (
                       <span className="text-xs text-destructive">{issue}</span>
@@ -316,9 +335,9 @@ function AlarmPage() {
                   <div className="flex items-center gap-2">
                     {livePrice && (
                       <span
-                        className={`text-sm font-medium ${livePrice >= a.targetPrice ? "text-[color:var(--success)]" : "text-destructive"}`}
+                        className={`text-sm font-medium ${reached ? "text-[color:var(--success)]" : "text-destructive"}`}
                       >
-                        {livePrice.toFixed(2)} TL
+                        {livePriceText!.replace(".", ",")} TL
                       </span>
                     )}
                     <button
@@ -363,7 +382,7 @@ function AlarmPage() {
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {a.type === "above" ? "Üzeri" : "Altı"}{" "}
-                    {a.targetPrice.toFixed(2)} TL
+                      {(a.targetPriceText ?? String(a.targetPrice)).replace(".", ",")} TL
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -455,9 +474,13 @@ function AlarmPage() {
               </thead>
               <tbody className="divide-y divide-border">
                 {alarmHistory.slice(0, 20).map((entry) => {
-                  const diff = entry.triggeredPrice - entry.targetPrice;
+                  const diff = subtractDecimalText(
+                    entry.triggeredPriceText ?? String(entry.triggeredPrice),
+                    entry.targetPriceText ?? String(entry.targetPrice),
+                  );
+                  const diffDirection = compareDecimal(diff, "0");
                   const isProfit =
-                    entry.type === "above" ? diff >= 0 : diff <= 0;
+                    entry.type === "above" ? diffDirection >= 0 : diffDirection <= 0;
                   return (
                     <tr key={entry.id} className="hover:bg-secondary/40">
                       <td className="px-4 py-2 text-muted-foreground">
@@ -486,16 +509,16 @@ function AlarmPage() {
                         </span>
                       </td>
                       <td className="px-4 py-2 text-right">
-                        {entry.targetPrice.toFixed(2)} ₺
+                        {(entry.targetPriceText ?? String(entry.targetPrice)).replace(".", ",")} ₺
                       </td>
                       <td className="px-4 py-2 text-right font-medium">
-                        {entry.triggeredPrice.toFixed(2)} ₺
+                        {(entry.triggeredPriceText ?? String(entry.triggeredPrice)).replace(".", ",")} ₺
                       </td>
                       <td
                         className={`px-4 py-2 text-right font-medium ${isProfit ? "text-[color:var(--success)]" : "text-destructive"}`}
                       >
-                        {diff >= 0 ? "+" : ""}
-                        {diff.toFixed(2)} ₺
+                        {diffDirection >= 0 ? "+" : ""}
+                        {formatDecimalFixed(diff, 2).replace(".", ",")} ₺
                       </td>
                     </tr>
                   );
