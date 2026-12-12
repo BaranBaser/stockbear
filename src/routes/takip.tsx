@@ -26,7 +26,7 @@ export const Route = createFileRoute("/takip")({
 
 function WatchlistCard({ symbol, onToggle }: { symbol: string; onToggle: () => void }) {
   const quote = useLivePrice(symbol);
-  const { price, changePercent, volume, isLoading, hasData } = quote;
+  const { changePercent, priceText, changePercentText, volume, isLoading, hasData } = quote;
   const staticStock = findStock(symbol);
   const fetchHistory = useServerFn(fetchStockHistory);
 
@@ -38,7 +38,6 @@ function WatchlistCard({ symbol, onToggle }: { symbol: string; onToggle: () => v
     throwOnError: false,
   });
 
-  const finalPrice = price;
   const finalChange = changePercent;
   const finalVolume = volume;
 
@@ -52,9 +51,9 @@ function WatchlistCard({ symbol, onToggle }: { symbol: string; onToggle: () => v
         <button onClick={onToggle} aria-label="Takipten çıkar" className="text-muted-foreground hover:text-destructive"><X className="w-4 h-4" /></button>
       </div>
       <div className="mt-3 flex items-baseline gap-2">
-        <div className="text-2xl font-bold">{isLoading ? "…" : hasData ? `${finalPrice.toFixed(2)} TL` : "Fiyat alınamadı"}</div>
+        <div className="text-2xl font-bold">{isLoading ? "…" : hasData ? `${priceText.replace(".", ",")} TL` : "Fiyat alınamadı"}</div>
         <div className={`text-sm ${finalChange >= 0 ? "text-[color:var(--success)]" : "text-destructive"}`}>
-          {hasData ? `${finalChange >= 0 ? "+" : ""}${finalChange.toFixed(2)}%` : "—"}
+          {hasData ? `${finalChange >= 0 ? "+" : ""}${changePercentText.replace(".", ",")}%` : "—"}
         </div>
         {!isLoading && hasData && !quote.isError && <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--success)] inline-block" />}
       </div>

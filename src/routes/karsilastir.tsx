@@ -44,7 +44,7 @@ function StockRow({
   history: Array<{ close: number; high: number; low: number; volume: number }>;
 }) {
   const quote = useLivePrice(symbol);
-  const { price, changePercent, hasData } = quote;
+  const { changePercent, priceText, changePercentText, hasData } = quote;
 
   const analysis = useMemo(() => {
     if (history.length < 50) return null;
@@ -73,7 +73,7 @@ function StockRow({
         <div>
           <div className="text-xs text-muted-foreground">{stockName}</div>
           <div className="text-xl font-bold">
-            {hasData ? `${price.toFixed(2)} TL` : "Fiyat alınamadı"}
+            {hasData ? `${priceText.replace(".", ",")} TL` : "Fiyat alınamadı"}
           </div>
           <div
             className={`text-sm font-medium ${
@@ -83,7 +83,7 @@ function StockRow({
             }`}
           >
             {changePercent >= 0 ? "+" : ""}
-            {hasData ? `${changePercent.toFixed(2)}%` : "—"}
+            {hasData ? `${changePercentText.replace(".", ",")}%` : "—"}
           </div>
         </div>
         <div
