@@ -1,7 +1,7 @@
 import { catalogDate, catalogNotice, searchShares } from "@/lib/catalog";
 import { MarketDataStatus } from "@/components/MarketDataStatus";
 import { useBistData } from "@/lib/useBistData";
-import { formatShareVolume } from "@/lib/decimal";
+import { compareDecimal, comparePriceReturns, formatShareVolume } from "@/lib/decimal";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { TrendingUp, TrendingDown, RefreshCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter, AlertCircle } from "lucide-react";
@@ -33,9 +33,9 @@ function PiyasaPage() {
   const liveData = market.stocks;
   const { isLoading, refetch, isFetching, isError } = market;
 
-  const displayData = liveData.map(d => ({ ...d, pe: 0, marketCap: 0 }));
+  const displayData = liveData;
 
-  const catalogMatches = search.trim() ? searchShares(search) : [];
+  const catalogMatches = useMemo(() => search.trim() ? searchShares(search) : [], [search]);
   const missingQuotes = catalogMatches.filter(({ symbol }) => !liveData.some((quote) => quote.symbol === symbol));
   const sectors = ["Tümü", ...Array.from(new Set(displayData.map((s) => s.sector)))];
 
@@ -56,23 +56,27 @@ function PiyasaPage() {
     // Tab filtresi
     if (tab === "gainers") arr = arr.filter((s) => s.changePercent > 0);
     if (tab === "losers") arr = arr.filter((s) => s.changePercent < 0);
-    if (tab === "volume") arr = [...arr].sort((a, b) => b.volume - a.volume);
+    if (tab === "volume") arr.sort((a, b) => compareDecimal(b.decimalText?.regularMarketVolume ?? b.volume, a.decimalText?.regularMarketVolume ?? a.volume));
 
     // Sıralama
     if (sortKey) {
       arr.sort((a, b) => {
-        let av: number | string, bv: number | string;
+        const [left, right] = sortAsc ? [a, b] : [b, a];
         switch (sortKey) {
-          case "symbol": av = a.symbol; bv = b.symbol; return sortAsc ? av.localeCompare(bv as string) : (bv as string).localeCompare(av as string);
-          case "sector": av = a.sector; bv = b.sector; return sortAsc ? av.localeCompare(bv as string) : (bv as string).localeCompare(av as string);
-          case "price": av = a.price; bv = b.price; break;
-          case "changePercent": av = a.changePercent; bv = b.changePercent; break;
-          case "volume": av = a.volume; bv = b.volume; break;
-          case "high52": av = a.high52; bv = b.high52; break;
-          case "low52": av = a.low52; bv = b.low52; break;
+          case "symbol": return left.symbol.localeCompare(right.symbol);
+          case "sector": return left.sector.localeCompare(right.sector);
+          case "price": return compareDecimal(left.decimalText?.regularMarketPrice ?? left.price, right.decimalText?.regularMarketPrice ?? right.price);
+          case "changePercent": return comparePriceReturns(
+            left.decimalText?.previousClose ?? left.decimalText?.chartPreviousClose ?? left.prevClose,
+            left.decimalText?.regularMarketPrice ?? left.price,
+            right.decimalText?.previousClose ?? right.decimalText?.chartPreviousClose ?? right.prevClose,
+            right.decimalText?.regularMarketPrice ?? right.price,
+          );
+          case "volume": return compareDecimal(left.decimalText?.regularMarketVolume ?? left.volume, right.decimalText?.regularMarketVolume ?? right.volume);
+          case "high52": return compareDecimal(left.decimalText?.fiftyTwoWeekHigh ?? left.high52, right.decimalText?.fiftyTwoWeekHigh ?? right.high52);
+          case "low52": return compareDecimal(left.decimalText?.fiftyTwoWeekLow ?? left.low52, right.decimalText?.fiftyTwoWeekLow ?? right.low52);
           default: return 0;
         }
-        return sortAsc ? (av as number) - (bv as number) : (bv as number) - (av as number);
       });
     }
 
