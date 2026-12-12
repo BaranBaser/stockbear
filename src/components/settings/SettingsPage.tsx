@@ -437,7 +437,11 @@ function DataSettings() {
               className="sr-only"
               aria-label="JSON yedek dosyası seç"
               disabled={busy}
-              onChange={(event) => void selectBackup(event.currentTarget.files?.[0])}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                void selectBackup(file);
+              }}
             />
           </label>
           {importName && importPlan && (
