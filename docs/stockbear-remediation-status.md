@@ -117,6 +117,8 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 
 - 2026-12-12 replay continuation: added verified-calendar daily replay on the AI/backtest page for BIST 2026 only. Each signal uses a 50-candle prefix through its source close; the next real session close is shown separately as a realized observation, not a forecast or accuracy claim. Missing expected sessions, weekend/holiday bars, partial candles, future timestamps and unsupported years fail closed. Focused replay/backtest 12/12, full suite 215/215, typecheck, lint, build and smoke (15 pages/46 assets) passed. Headless Playwright 390 px with a synthetic complete 2026 session fixture showed the replay panel and exact source closes without page errors or horizontal overflow. No new regressions observed. Intraday replay, 2027+, other calendars and point-in-time corporate-action/universe inputs remain blocked/open.
 
+- 2026-12-12 chart overlay continuation: added close-confirmed breakout markers above/below the prior 20-session high/low; event is timestamped at the confirming close, prior source bars only are used, and a partial tail is excluded. No signal scores or trading behavior changed. Focused pivot/breakout/replay tests 7/7, full suite 217/217, typecheck, lint, build and smoke (15 pages/46 assets) passed. Headless chart verification at 1440/1280/390 px retained exact OHLCV, touch/cursor behavior, persistent zoom and no overflow. Pattern families, correction versioning and authoritative session closure remain open; no new regressions observed.
+
 ## Resume checkpoint after the latest local commit
 
 Continue with these open local criteria from `stockbear-requirement-coverage.md`:

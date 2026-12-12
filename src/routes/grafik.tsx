@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/useAuth";
 import { compareChartPings, drawingTools, useChartPings, type DrawingTool, type DrawingAnchor } from "@/lib/chart-pings";
 import { createDrawingLayer } from "@/lib/chart-drawing-layer";
 import { findDrawingIntersections, type DrawingIntersection } from "@/lib/chart-intersections";
-import { findConfirmedPivots } from "@/lib/confirmed-pivots";
+import { findConfirmedBreakouts, findConfirmedPivots } from "@/lib/confirmed-pivots";
 
 const searchSchema = z.object({
   symbol: z.string().default("THYAO"),
@@ -240,6 +240,7 @@ function GrafikPage() {
 
   const closes = useMemo(() => history.map((p: { close: number }) => p.close), [history]);
   const confirmedPivots = useMemo(() => findConfirmedPivots(history), [history]);
+  const confirmedBreakouts = useMemo(() => findConfirmedBreakouts(history), [history]);
 
   const sma20Data = useMemo(() => {
     if (!indicators.sma20 || closes.length === 0) return [];
@@ -444,6 +445,15 @@ function GrafikPage() {
             text: pivot.kind === "support" ? "D" : "R",
             size: 1,
           })),
+          ...confirmedBreakouts.map((breakout): SeriesMarker<UTCTimestamp> => ({
+            id: `breakout-${breakout.kind}-${breakout.time}`,
+            time: breakout.time as UTCTimestamp,
+            position: breakout.kind === "up" ? "aboveBar" : "belowBar",
+            color: breakout.kind === "up" ? "#22c55e" : "#ef4444",
+            shape: breakout.kind === "up" ? "arrowUp" : "arrowDown",
+            text: breakout.kind === "up" ? "K+" : "K−",
+            size: 1,
+          })),
           ...pingState.data.pings
           .filter((ping) => ping.symbol === symbol)
           .flatMap((ping): SeriesMarker<UTCTimestamp>[] => {
@@ -583,7 +593,7 @@ function GrafikPage() {
         chartRef.current = null;
       }
     };
-  }, [candleData, sma20Data, sma50Data, ema12Data, bollingerData, rsiData, williamsRData, range, interval, pingState.data.pings, symbol, sourceBars, resolveAnchorTime, confirmedPivots]);
+  }, [candleData, sma20Data, sma50Data, ema12Data, bollingerData, rsiData, williamsRData, range, interval, pingState.data.pings, symbol, sourceBars, resolveAnchorTime, confirmedPivots, confirmedBreakouts]);
 
   const toggleIndicator = (key: keyof typeof indicators) => {
     setIndicators((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -788,7 +798,7 @@ function GrafikPage() {
         ) : (
           <>
             <p className="mb-2 text-xs text-muted-foreground">
-              Destek/direnç işaretleri, iki sonraki mum tamamlandığında doğrulanır.
+              Destek/direnç işaretleri iki sonraki mumla; K+/K− kırılım işaretleri ise 20 önceki seans aralığını aşan kapanışla doğrulanır. Kısmi son mum işaretlenmez.
             </p>
             {inspectedBar && (
               <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1 break-all text-xs tabular-nums" aria-label="Seçili mum bilgileri">

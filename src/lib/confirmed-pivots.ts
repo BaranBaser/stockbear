@@ -12,6 +12,38 @@ export type ConfirmedPivot = {
   price: number;
 };
 
+export type BreakoutBar = PivotBar & { close: number };
+export type ConfirmedBreakout = {
+  kind: "up" | "down";
+  time: number;
+  confirmedAt: number;
+  price: number;
+  boundary: number;
+};
+
+/** A close-only breakout is published on its completed source bar after the prior range is known. */
+export function findConfirmedBreakouts(
+  bars: readonly BreakoutBar[],
+  lookback = 20,
+): ConfirmedBreakout[] {
+  if (!Number.isInteger(lookback) || lookback < 2) return [];
+  const end = bars.length - (bars.at(-1)?.partial ? 1 : 0);
+  const events: ConfirmedBreakout[] = [];
+  for (let i = lookback; i < end; i++) {
+    const bar = bars[i];
+    const time = Date.parse(bar.date);
+    const window = bars.slice(i - lookback, i);
+    if (!Number.isFinite(time) || !Number.isFinite(bar.close) || bar.close <= 0 ||
+      !Number.isFinite(bar.high) || !Number.isFinite(bar.low) || bar.low <= 0 || bar.low > bar.high ||
+      window.some((item) => !Number.isFinite(item.high) || !Number.isFinite(item.low) || item.low <= 0 || item.low > item.high)) continue;
+    const priorHigh = Math.max(...window.map((item) => item.high));
+    const priorLow = Math.min(...window.map((item) => item.low));
+    if (bar.close > priorHigh) events.push({ kind: "up", time: time / 1000, confirmedAt: time / 1000, price: bar.close, boundary: priorHigh });
+    else if (bar.close < priorLow) events.push({ kind: "down", time: time / 1000, confirmedAt: time / 1000, price: bar.close, boundary: priorLow });
+  }
+  return events;
+}
+
 /** A pivot becomes visible only after `rightBars` later bars have arrived. */
 export function findConfirmedPivots(
   bars: readonly PivotBar[],

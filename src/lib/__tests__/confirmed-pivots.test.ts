@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findConfirmedPivots, type PivotBar } from "../confirmed-pivots";
+import { findConfirmedBreakouts, findConfirmedPivots, type BreakoutBar, type PivotBar } from "../confirmed-pivots";
 
 const bars: PivotBar[] = [
   [10, 8], [11, 9], [14, 10], [12, 9], [11, 7], [10, 8], [9, 8],
@@ -39,5 +39,33 @@ describe("confirmed chart pivots", () => {
       partial: true,
     }];
     expect(findConfirmedPivots(withPartialTail)).toEqual(full);
+  });
+});
+
+describe("confirmed close breakouts", () => {
+  const bars: BreakoutBar[] = Array.from({ length: 24 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 0, i + 1)).toISOString(),
+    low: 99,
+    high: 101,
+    close: 100,
+  }));
+
+  it("marks an up or down range breakout only at that completed close", () => {
+    bars[20] = { ...bars[20], high: 103, close: 102 };
+    bars[22] = { ...bars[22], low: 97, close: 98 };
+    expect(findConfirmedBreakouts(bars)).toEqual([
+      { kind: "up", time: Date.parse(bars[20].date) / 1000, confirmedAt: Date.parse(bars[20].date) / 1000, price: 102, boundary: 101 },
+      { kind: "down", time: Date.parse(bars[22].date) / 1000, confirmedAt: Date.parse(bars[22].date) / 1000, price: 98, boundary: 99 },
+    ]);
+  });
+
+  it("is prefix invariant and omits an available partial tail", () => {
+    const full = findConfirmedBreakouts(bars);
+    for (let length = 1; length <= bars.length; length++) {
+      expect(findConfirmedBreakouts(bars.slice(0, length))).toEqual(full.filter((event) =>
+        event.confirmedAt <= Date.parse(bars[length - 1].date) / 1000,
+      ));
+    }
+    expect(findConfirmedBreakouts([...bars, { ...bars.at(-1)!, partial: true }])).toEqual(full);
   });
 });

@@ -30,7 +30,7 @@ brief. The historical ID registers remain in Git:
 | 15 | IN_PROGRESS | Signed directed differences and existing consecutive series links. Explicit link editor and wider export/UI precision open. |
 | 16 | TESTED | Price-pane intersections, touching, gaps, snapping and navigation. Broader scale and mobile visual acceptance open. |
 | 17 | IN_PROGRESS | Browser-local account or guest drawings/pings and local zoom. Full preference ownership and device sync open. |
-| 18 | IN_PROGRESS | Chart now marks two-bars-later-confirmed swing support/resistance, omits an available partial tail, and has append-prefix invariance tests. Pattern/breakout overlays and authoritative closed-session state remain open. |
+| 18 | IN_PROGRESS | Chart marks two-bars-later-confirmed swing support/resistance and 20-session close breakouts, anchors at source/confirmation time, omits available partial tails, and has append-prefix invariance tests. Pattern families, provider correction versioning and authoritative closed-session state remain open. |
 | 19 | IN_PROGRESS | Headless Playwright fixtures at 1440/1280/390 px verify exact OHLCV/source timestamp, cursor/touch crosshair, persistent zoom and no horizontal overflow. Full UI reference and keyboard/touch acceptance matrix remains open. |
 | 20 | TESTED | Unrestricted reset, exact bounds/order and range validation. Reported provider 99.99% incident not reproduced. |
 | 21 | IN_PROGRESS | Source 52-week labels and strict 15% tests. Full responsive and all volume surfaces open. |
