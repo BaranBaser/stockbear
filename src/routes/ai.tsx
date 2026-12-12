@@ -15,6 +15,9 @@ import { stocks } from "@/lib/market-data";
 import { BIST_SYMBOLS, GLOBAL_SYMBOLS } from "@/lib/ai.functions";
 import { AiAnalysisResult } from "@/components/AiAnalysisResult";
 import { runWalkForwardBacktest, type BacktestCosts } from "@/lib/backtest";
+import { replayVerifiedBistSessions } from "@/lib/historical-replay";
+import { istanbulCalendarDay } from "@/lib/bist-calendar";
+import { normalizeBistSymbol } from "@/lib/instruments";
 import {
   LineChart,
   Line,
@@ -68,6 +71,18 @@ function BacktestSection({ symbol }: { symbol: string }) {
       })) ?? [],
     [result],
   );
+  const sessionReplay = useMemo(() => {
+    if (!historyData || !normalizeBistSymbol(symbol)) return { rows: [], issue: undefined as string | undefined };
+    const verifiedYear = historyData.filter((candle) => {
+      const time = Date.parse(candle.date);
+      return Number.isFinite(time) && istanbulCalendarDay(time).startsWith("2026-");
+    });
+    try {
+      return { rows: replayVerifiedBistSessions(verifiedYear, symbol), issue: undefined as string | undefined };
+    } catch (error) {
+      return { rows: [], issue: error instanceof Error ? error.message : "Replay doğrulanamadı." };
+    }
+  }, [historyData, symbol]);
   const loading = historyLoading || engineLoading;
   return (
     <div className="bg-card border border-border p-5 rounded-xl shadow-sm">
@@ -122,6 +137,20 @@ function BacktestSection({ symbol }: { symbol: string }) {
         </p>
       ) : (
         <>
+          {normalizeBistSymbol(symbol) && (
+            <section className="mb-5 rounded-lg border border-border p-3" aria-label="Doğrulanmış tek seans replay">
+              <h3 className="font-semibold text-sm">BIST 2026 · Tek seans geçmiş sinyalleri</h3>
+              <p className="my-2 text-xs text-muted-foreground">Her karar yalnızca kaynak seans kapanışına kadar olan mumları kullanır; sonraki doğrulanmış seans kapanışı ayrı gerçekleşen sonuç olarak gösterilir. Bu liste başarı veya getiri iddiası değildir.</p>
+              {sessionReplay.issue ? <p role="status" className="text-xs text-amber-600">BLOCKED: {sessionReplay.issue}</p> : (
+                <div className="max-h-64 overflow-auto">
+                  <table className="w-full text-xs"><thead className="sticky top-0 bg-card"><tr className="text-left"><th className="py-1">Kaynak seans</th><th>Sinyal</th><th>Puan / açıklama</th><th>Sonraki seans</th><th>Gerçek kapanış</th></tr></thead><tbody>
+                    {sessionReplay.rows.slice().reverse().map((row) => <tr key={row.sessionDate} className="border-t border-border"><td className="py-1">{row.sessionDate}</td><td>{row.decision}</td><td>{row.score} · {row.explanation.join("; ")}</td><td>{row.targetSessionDate} · kaynak kapanışı {row.originCloseText}</td><td>{row.targetCloseText}</td></tr>)}
+                    {sessionReplay.rows.length === 0 && <tr><td colSpan={5} className="py-3 text-muted-foreground">En az 50 öncü seans ve bir sonraki kapanış gerekir.</td></tr>}
+                  </tbody></table>
+                </div>
+              )}
+            </section>
+          )}
           <p className="text-xs text-muted-foreground mb-3">
             {result.points.length} test dönemi · {result.trades} alım ·{" "}
             {new Date(result.startDate).toLocaleDateString("tr-TR")} –{" "}

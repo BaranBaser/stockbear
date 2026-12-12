@@ -35,11 +35,11 @@ brief. The historical ID registers remain in Git:
 | 20 | TESTED | Unrestricted reset, exact bounds/order and range validation. Reported provider 99.99% incident not reproduced. |
 | 21 | IN_PROGRESS | Source 52-week labels and strict 15% tests. Full responsive and all volume surfaces open. |
 | 22 | IN_PROGRESS | Unsupported P/E removed; legacy P/E URL falls back. Catalog sector coverage open. |
-| 23 | IN_PROGRESS | Existing exact price/previous-close quote filtering is now labeled as the current session in the screener. Historical one-session signal filtering with sufficient prehistory and verified exchange session timestamps remain open. |
+| 23 | IN_PROGRESS | Existing exact price/previous-close quote filtering is labeled as the current session. AI page now shows one-session historical signals for the verified BIST 2026 window using 50-session prefixes and explicit next-session source closes; date-selectable screener filtering and other years remain open. |
 | 24 | IN_PROGRESS | Existing decision reason, score, timestamps and rule version; lightweight scanner now exposes each triggered score contribution and final threshold in the UI, with source candle date. Full trigger/invalidation lifecycle and matured history open. |
 | 25 | IN_PROGRESS | Existing thresholds and volatility gate retained. Separate distributions and five-label experiments open. |
 | 26 | IN_PROGRESS | MGROS/THYAO/KTLEV synthetic quote/history/analysis and 50-symbol batch exist. Shared screener/chart/tracker event evidence open. |
-| 27 | IN_PROGRESS | BIST holiday coverage foundation. Verified replay hours, auctions and point-in-time inputs missing. |
+| 27 | IN_PROGRESS | Daily BIST replay is implemented only for verified 2026: checks every covered trading date for missing/closed/partial bars, computes each score from its own historical prefix, and pairs it with the next observed session close. Unknown years explicitly block. Intraday/auction hours, other asset calendars, point-in-time universe/corporate actions and source repair history remain open. |
 | 28 | TODO | Verified next-session forecast cards. |
 | 29 | IN_PROGRESS | Chronological walk-forward, naive baseline, final split and explicit simulated cost inputs. Model acceptance and corporate actions not validated. |
 | 30 | IN_PROGRESS | Kronos default off and response validation retained. Real input contract, recency and external service evidence open. |

@@ -115,6 +115,8 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 
 - 2026-12-12 screener signal explanation continuation: lightweight scanner now returns plain-language explanations for each actually triggered score contribution, the final threshold, and the source candle date; score remains a technical rule score, not a probability. Focused analysis/content tests 22/22, full suite 212/212, typecheck, lint, build and smoke (15 pages/45 assets) passed. Historical one-session signal filtering still requires verified closed-session/calendar data and is not represented as complete. No new regressions observed.
 
+- 2026-12-12 replay continuation: added verified-calendar daily replay on the AI/backtest page for BIST 2026 only. Each signal uses a 50-candle prefix through its source close; the next real session close is shown separately as a realized observation, not a forecast or accuracy claim. Missing expected sessions, weekend/holiday bars, partial candles, future timestamps and unsupported years fail closed. Focused replay/backtest 12/12, full suite 215/215, typecheck, lint, build and smoke (15 pages/46 assets) passed. No new regressions observed. Intraday replay, 2027+, other calendars and point-in-time corporate-action/universe inputs remain blocked/open.
+
 ## Resume checkpoint after the latest local commit
 
 Continue with these open local criteria from `stockbear-requirement-coverage.md`:
