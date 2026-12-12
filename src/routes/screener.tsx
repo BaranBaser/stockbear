@@ -223,7 +223,7 @@ function ScreenerPage() {
               {invalidPriceRange && <p role="alert" className="text-xs text-destructive">Minimum fiyat, maksimum değerden büyük olamaz.</p>}
 
               <div>
-                <label className="text-xs text-muted-foreground">Değişim aralığı, boş değer sınır koymaz</label>
+                <label className="text-xs text-muted-foreground">Son seans değişim aralığı (güncel fiyat / önceki kapanış), boş değer sınır koymaz</label>
                 <div className="flex gap-2 mt-1">
                   <input type="number" step="any" value={minChange} onChange={(e) => setMinChange(decimalBound(e.target.value))} aria-label="Minimum değişim" placeholder="Sınır yok" className="w-1/2 bg-secondary border border-border rounded-lg px-2 py-1.5 text-xs" />
                   <input type="number" step="any" value={maxChange} onChange={(e) => setMaxChange(decimalBound(e.target.value))} aria-label="Maksimum değişim" placeholder="Sınır yok" className="w-1/2 bg-secondary border border-border rounded-lg px-2 py-1.5 text-xs" />
