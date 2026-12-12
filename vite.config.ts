@@ -1,6 +1,6 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
-// Online beta: PWA remains disabled until verified in a supported browser.
+// PWA registration is opt-in via VITE_STOCKBEAR_PWA.
 export default defineConfig({
   tanstackStart: { server: { entry: "server" } },
 });

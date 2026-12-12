@@ -62,7 +62,7 @@ brief. The historical ID registers remain in Git:
 | 47 | BLOCKED | Provider redistribution, cache and derived-data rights require verified authorization. |
 | 48 | BLOCKED | Real operator identity, legal approvals and data safety declarations unavailable. Local policy work open. |
 | 49 | IN_PROGRESS | Windows build/smoke/audit. Full REL-01–14 reconciliation and release environment checks open. |
-| 50 | TODO | PWA enablement, update/offline and real-device validation. |
+| 50 | IN_PROGRESS | Opt-in PWA, safe offline shell and recovery tested in Chromium. Native install and update validation remain open. |
 | 51 | IN_PROGRESS | Android origin/manifest/signature checker and three fixture tests restored. SDK, verified origins/keys and device verification open. No APK/AAB. |
 | 52 | IN_PROGRESS | Silent beta protocol and observation template below. Actual volunteers and results pending authorization. |
 
