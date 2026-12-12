@@ -52,6 +52,7 @@ scripts/*
 !scripts/catalog.mjs
 src/lib/catalog-active.json.history/
 src/lib/catalog-active.json.lock
+src/lib/catalog-active.json.lock.sqlite*
 components.json
 .prettierrc
 .prettierignore

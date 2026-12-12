@@ -4,11 +4,12 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmdirSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 
 const text = z.string().trim().min(1);
@@ -333,27 +334,27 @@ const path = resolve(
   process.env.STOCKBEAR_CATALOG_PATH ?? "src/lib/catalog-active.json",
 );
 const [action, ...args] = process.argv.slice(2);
-if (action === "sync" || action === "rollback") {
-  const child = spawnSync(
-    "flock",
-    [
-      "-x",
-      `${path}.lock`,
-      process.execPath,
-      process.argv[1],
-      "locked",
-      action,
-      ...args,
-    ],
-    { stdio: "inherit" },
-  );
-  if (child.error) console.error(child.error.message);
-  process.exitCode = child.status ?? 1;
-} else {
-  try {
-    run(action === "locked" ? args : [action, ...args], path);
-  } catch (error) {
-    console.error(error.message);
-    process.exitCode = 1;
+try {
+  if (action === "sync" || action === "rollback") {
+    const { DatabaseSync } = await import("node:sqlite");
+    // All writers take a SQLite reserved lock before reading the active
+    // snapshot. The OS releases it on process exit, including forced exit.
+    // Keep this sidecar on disk so all writers always lock the same file.
+    const lockPath = join(
+      realpathSync(dirname(path)),
+      basename(path) + ".lock.sqlite",
+    );
+    const lock = new DatabaseSync(lockPath, { timeout: 30_000 });
+    try {
+      lock.exec("BEGIN IMMEDIATE");
+      run([action, ...args], path);
+    } finally {
+      lock.close();
+    }
+  } else {
+    run([action, ...args], path);
   }
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
 }

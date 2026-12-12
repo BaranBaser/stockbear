@@ -48,3 +48,9 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 - Kronos remains disabled by default. If explicitly enabled, response symbol and TRY currency metadata are now mandatory and tested, in addition to horizon, timestamp and OHLC geometry validation.
 - Checkpoint `806ea46` contains Phase C. D–H local changes have passed the available verification gates and are ready for a local checkpoint; Phase D–H remain partial as listed above.
 - Local checkpoints `1c1316d` (D–H verified available work) and `c670573` (complete positive, unique, nearest-first support/resistance assertions). Working-tree-only generated `src/routeTree.gen.ts` status is preserved because its content matches the current committed version and was not staged.
+
+## Windows catalog publisher
+
+- Replaced the external flock wrapper with a Node 24 SQLite writer transaction on a persistent sidecar. Sync and rollback acquire it before reading the active snapshot. The OS releases the lock on process exit. Leave the sidecar in place and run only the upgraded publisher against that catalog.
+- Windows validation: catalog 6/6, including concurrent publication, rollback and forced process exit; full suite 179/179. Linux execution was not verified locally.
+- Recovered IMPLEMENTATION.md and UI-REFERENCE.html from the prior task's temporary attachments. MASTER_AUDIT.md and TASK_REGISTER.md remain available in Git history; their unfinished requirements still apply.
