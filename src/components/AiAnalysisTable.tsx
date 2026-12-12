@@ -38,7 +38,7 @@ export function AiAnalysisTable() {
     const arr = data.items.filter(
       (row: {
         symbol: string;
-        analysis: { decision: string; rawScore: number };
+        analysis: { decision: string; rawScore: number; currentPrice: number; currentPriceText?: string };
       }) => row.analysis.decision === "AL" || row.analysis.decision === "SAT",
     );
 
@@ -251,7 +251,7 @@ export function AiAnalysisTable() {
                         </span>
                       </td>
                       <td className="text-right py-3 text-xs font-bold">
-                        {row.analysis.currentPrice.toFixed(2)} {row.currency}
+                        {(row.analysis.currentPriceText ?? row.analysis.currentPrice.toFixed(2)).replace(".", ",")} {row.currency}
                       </td>
                     </tr>
                   ))

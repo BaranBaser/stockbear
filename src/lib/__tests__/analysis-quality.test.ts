@@ -5,6 +5,7 @@ import {
   runAIEngine,
   runSimpleTechnicalEngine,
 } from "../ml.engine";
+import type { AnalysisCandle } from "../ml.engine";
 
 const candles = (count = 80) =>
   Array.from({ length: count }, (_, i) => {
@@ -99,6 +100,17 @@ describe("analysis data quality", () => {
     expect(["SCORE_THRESHOLD", "HIGH_VOLATILITY_GATE"]).toContain(
       analysis.decisionReason,
     );
+  });
+
+  it("preserves the source close lexeme without changing the numeric analysis input", async () => {
+    const history: AnalysisCandle[] = candles(80);
+    history[79].close = 107.123456789;
+    history[79].high = 108.123456789;
+    history[79].low = 106.123456789;
+    history[79].decimalText = { close: "107.1234567890" };
+    const analysis = await runAIEngine(history, "TEST");
+    expect(analysis.currentPrice).toBe(107.123456789);
+    expect(analysis.currentPriceText).toBe("107.1234567890");
   });
 
   it("rejects unordered timestamped candles", async () => {

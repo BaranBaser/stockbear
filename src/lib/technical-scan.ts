@@ -1,7 +1,7 @@
 export type TechnicalSignal = {
   symbol: string;
   currency: string;
-  analysis: { decision: string; rawScore: number; currentPrice: number };
+  analysis: { decision: string; rawScore: number; currentPrice: number; currentPriceText?: string };
 };
 export async function scanPage(
   universe: string[],

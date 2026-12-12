@@ -1,9 +1,15 @@
 import { Brain, CheckCircle2, AlertTriangle, AlertCircle, Target, Zap, Activity, Shield, TrendingUp, TrendingDown, Minus, Sparkles } from "lucide-react";
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import type { EngineResult, HorizonPrediction, KronosPrediction } from "@/lib/ml.engine";
+import { formatDecimalFixed, multiplyDecimalText } from "@/lib/decimal";
 
 type Prediction = HorizonPrediction;
 type AnalysisData = EngineResult;
+
+function exactMoney(value: string) {
+  const [whole, fraction] = formatDecimalFixed(value, 2).split(".");
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${fraction}`;
+}
 
 interface AiAnalysisResultProps {
   analysis: AnalysisData | null;
@@ -36,8 +42,8 @@ function RegimeBadge({ regime }: { regime: string }) {
   );
 }
 
-function DecisionCard({ decision, signalScore, currentPrice, volatility, shareCount, regime, currency, decisionReason, asOf, ruleVersion }: {
-  decision: string; signalScore: number; currentPrice: number; volatility: number; shareCount: number; regime: string; currency: string;
+function DecisionCard({ decision, signalScore, currentPrice, currentPriceText, volatility, shareCount, regime, currency, decisionReason, asOf, ruleVersion }: {
+  decision: string; signalScore: number; currentPrice: number; currentPriceText?: string; volatility: number; shareCount: number; regime: string; currency: string;
   decisionReason: AnalysisData["decisionReason"]; asOf?: string; ruleVersion: string;
 }) {
   return (
@@ -67,8 +73,8 @@ function DecisionCard({ decision, signalScore, currentPrice, volatility, shareCo
 
       <div className="rounded-xl p-6 border border-border bg-card flex flex-col items-center justify-center text-center shadow-md">
         <div className="text-sm font-bold tracking-widest uppercase mb-2 text-muted-foreground">Analiz Kapanışıyla Toplam Değer</div>
-        <div className="text-4xl font-black">{(currentPrice * shareCount).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}</div>
-        <div className="text-sm text-muted-foreground mt-2">Son günlük mumun kapanışı: {currentPrice.toFixed(2)} {currency}{asOf ? ` · ${new Date(asOf).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""} | Yıllık volatilite: %{volatility.toFixed(2)}.</div>
+        <div className="text-4xl font-black">{currentPriceText ? exactMoney(multiplyDecimalText(currentPriceText, shareCount)) : (currentPrice * shareCount).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}</div>
+        <div className="text-sm text-muted-foreground mt-2">Son günlük mumun kapanışı: {(currentPriceText ?? currentPrice.toFixed(2)).replace(".", ",")} {currency}{asOf ? ` · ${new Date(asOf).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}` : ""} | Yıllık volatilite: %{volatility.toFixed(2)}.</div>
         <div className="text-xs text-muted-foreground mt-2">{decisionReason === "HIGH_VOLATILITY_GATE" ? "Volatilite güvenlik eşiği AL kararını BEKLE olarak sınırladı." : "Karar eşikleri: 60 ve üzeri AL, 40 ve altı SAT, arası BEKLE."} Kural {ruleVersion}.</div>
       </div>
 
@@ -280,6 +286,7 @@ export function AiAnalysisResult({ analysis, shareCount, isLoading = false, kron
         decision={analysis.decision}
         signalScore={analysis.signalScore}
         currentPrice={analysis.currentPrice}
+        currentPriceText={analysis.currentPriceText}
         volatility={analysis.volatility}
         shareCount={shareCount}
         regime={analysis.regime}

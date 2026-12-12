@@ -109,6 +109,8 @@ Baseline: `58b2c07` (`main`, clean at start). Source: `stockbear-brief/IMPLEMENT
 - REL-03/09 continuation: shared live-price hook now exposes provider price lexemes and exact two-place percent text computed from the provider's previous close. Watchlist and Compare display these strings without converting them back to floats; a 390 px synthetic Watchlist check passed. Full Windows suite 209/209, typecheck, lint, build and smoke (15 pages/45 reachable assets) passed. Model/PDF rounding and remaining quote adapters are still open.
 - REL-03/09 continuation: Analysis now displays the source price lexeme and calculates the displayed current-session return from the exact provider price/previous-close tokens. Headless synthetic 390 px test showed `107,12345 TL` and `+1,06% bugün`; full suite 209/209, typecheck, lint, build and smoke remain green. Remaining model/PDF and other adapter precision is open.
 
+- 2026-12-12 precision continuation from `92e7423`: analysis history now carries the exact final source close lexeme through `EngineResult`; single-symbol analysis and screener signal table display it without float formatting, and the analysis current-position total multiplies that lexeme with integer-backed decimal arithmetic. Added a regression test for source lexeme preservation. Focused analysis/content tests 21/21, full suite 210/210, typecheck, lint, build and smoke (15 pages/45 assets) passed. This does not claim exact precision for generated forecasts, risk model outputs or indicators; requirement 2 remains IN_PROGRESS. No new regressions observed.
+
 ## Resume checkpoint after the latest local commit
 
 Continue with these open local criteria from `stockbear-requirement-coverage.md`:

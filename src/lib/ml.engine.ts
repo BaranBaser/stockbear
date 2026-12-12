@@ -1,7 +1,7 @@
 // ml.engine.ts
 // Kapsamlı Algoritmik ve Matematiksel Karar Motoru (LLM veya dış API kullanılmaz)
 
-export type AnalysisCandle = { close: number; high: number; low: number; volume: number; date?: string };
+export type AnalysisCandle = { close: number; high: number; low: number; volume: number; date?: string; decimalText?: { close?: string } };
 export const SIGNAL_RULE_VERSION = "baseline-v1";
 export function validateAnalysisCandles(history: AnalysisCandle[]) {
   if (history.length < 50) throw new Error("Analiz için en az 50 geçerli günlük mum gerekir.");
@@ -61,6 +61,7 @@ export interface EngineResult {
   signalScore: number;
   rawScore: number;
   currentPrice: number;
+  currentPriceText?: string;
   volatility: number;
   trend: "YÜKSELEN" | "DÜŞEN" | "YATAY";
   predictions: HorizonPrediction[];
@@ -948,6 +949,7 @@ export async function runAIEngine(
     currency,
     rawScore: score,
     currentPrice,
+    currentPriceText: slicedHistory.at(-1)?.decimalText?.close,
     volatility,
     trend,
     predictions,
