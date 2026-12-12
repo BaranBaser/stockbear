@@ -21,6 +21,13 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { calcVolatility } from "@/lib/ml.engine";
+import {
+  formatDecimalFixed,
+  multiplyDecimal,
+  percentChange,
+  subtractDecimal,
+  sumDecimals,
+} from "@/lib/decimal";
 
 export const Route = createFileRoute("/portfoy")({
   head: () => ({
@@ -130,10 +137,10 @@ function PortfoyPage() {
         const livePrice =
           supported && currency === "TRY" ? quote?.price : undefined;
         const price = livePrice || it.avgPrice;
-        const value = price * it.lots;
-        const cost = it.avgPrice * it.lots;
-        const pl = value - cost;
-        const plPct = (pl / cost) * 100;
+        const value = multiplyDecimal(price, it.lots);
+        const cost = multiplyDecimal(it.avgPrice, it.lots);
+        const pl = subtractDecimal(value, cost);
+        const plPct = percentChange(cost, value) ?? 0;
         return {
           ...it,
           price,
@@ -149,15 +156,12 @@ function PortfoyPage() {
     [items, livePrices],
   );
 
-  const totals = rows.reduce(
-    (acc, r) => ({
-      value: acc.value + r.value,
-      cost: acc.cost + r.cost,
-      pl: acc.pl + r.pl,
-    }),
-    { value: 0, cost: 0, pl: 0 },
-  );
-  const totalPct = totals.cost > 0 ? (totals.pl / totals.cost) * 100 : 0;
+  const totals = {
+    value: sumDecimals(rows.map((row) => row.value)),
+    cost: sumDecimals(rows.map((row) => row.cost)),
+    pl: sumDecimals(rows.map((row) => row.pl)),
+  };
+  const totalPct = percentChange(totals.cost, totals.value) ?? 0;
 
   const sectorData = useMemo(() => {
     const map: Record<string, number> = {};
@@ -201,10 +205,10 @@ function PortfoyPage() {
     const rows_csv = rows
       .map(
         (r) =>
-          `${r.symbol},${r.lots},${r.avgPrice.toFixed(2)},${r.price.toFixed(2)},${r.value.toFixed(0)},${r.pl.toFixed(0)},${r.plPct.toFixed(2)}`,
+          `${r.symbol},${r.lots},${formatDecimalFixed(r.avgPrice, 2)},${formatDecimalFixed(r.price, 2)},${formatDecimalFixed(r.value, 2)},${formatDecimalFixed(r.pl, 2)},${formatDecimalFixed(r.plPct, 2)}`,
       )
       .join("\n");
-    const total = `\nToplam,,,,${totals.value.toFixed(0)},${totals.pl.toFixed(0)},${totalPct.toFixed(2)}`;
+    const total = `\nToplam,,,,${formatDecimalFixed(totals.value, 2)},${formatDecimalFixed(totals.pl, 2)},${formatDecimalFixed(totalPct, 2)}`;
     const blob = new Blob([header + rows_csv + total], {
       type: "text/csv;charset=utf-8;",
     });

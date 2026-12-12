@@ -1,4 +1,11 @@
-import { compareDecimal, comparePercentChange, comparePriceReturns } from "../decimal";
+import {
+  compareDecimal,
+  comparePercentChange,
+  comparePriceReturns,
+  formatDecimalFixed,
+  multiplyDecimal,
+  sumDecimals,
+} from "../decimal";
 import { describe, expect, it } from "vitest";
 import {
   format52WeekRange,
@@ -49,4 +56,14 @@ it("distinguishes exact returns and thresholds before display rounding", () => {
   expect(compareDecimal("1000.00000000000000001", "1000")).toBe(1);
   expect(isNear52WeekLow("114.99999999999999999", "100")).toBe(true);
   expect(isNear52WeekLow("115.00000000000000000", "100")).toBe(false);
+});
+
+it("keeps portfolio amount arithmetic and CSV rounding in decimal space", () => {
+  expect(multiplyDecimal("0.10", 3)).toBe(0.3);
+  expect(sumDecimals(["0.10", "0.20", "0.03"])).toBe(0.33);
+  expect(formatDecimalFixed("0.005", 2)).toBe("0.01");
+  expect(formatDecimalFixed("-0.005", 2)).toBe("-0.01");
+  expect(formatDecimalFixed("123456789012345.6789", 2)).toBe(
+    "123456789012345.68",
+  );
 });

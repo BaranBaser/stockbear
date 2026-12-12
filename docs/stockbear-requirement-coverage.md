@@ -14,7 +14,7 @@ brief. The historical ID registers remain in Git:
 | ID | Status | Current evidence or gap |
 | --- | --- | --- |
 | 1 | BLOCKED | Windows catalog concurrency, rollback and crash recovery tested. No local Linux runner. |
-| 2 | IN_PROGRESS | Yahoo lexemes and exact bounds in chart, market and screener. Full monetary precision across portfolio, alerts, PDF/CSV and other adapters open. |
+| 2 | IN_PROGRESS | Yahoo lexemes and exact bounds in chart, market and screener. Portfolio multiplication, sums, P/L percentages and CSV cents now use decimal helpers; exact provider lexemes and full precision across alerts, PDF and all adapters remain open. |
 | 3 | IN_PROGRESS | Separate quote asOf/fetchedAt, cache hits preserve times, synthetic HTTP 429 and partial failure. Live delay and catalog verification timestamp open. |
 | 4 | IN_PROGRESS | Wrong explicit BIST currency rejected; all six index symbols and COMEX units retained. Full canonical migration open. |
 | 5 | TESTED | Independent Yahoo history/quote validation and caches. Comparison no longer caches fetch errors as successful empty data. |

@@ -31,6 +31,49 @@ function alignDecimals(left: number | string, right: number | string) {
   };
 }
 
+function decimalText(coefficient: bigint, scale: number): string {
+  const negative = coefficient < 0n;
+  const digits = (negative ? -coefficient : coefficient).toString().padStart(scale + 1, "0");
+  const whole = scale ? digits.slice(0, -scale) : digits;
+  const fraction = scale ? `.${digits.slice(-scale)}` : "";
+  return `${negative ? "-" : ""}${whole}${fraction}`;
+}
+
+export function multiplyDecimal(left: number | string, right: number | string): number {
+  const a = decimalParts(left);
+  const b = decimalParts(right);
+  return Number(decimalText(a.coefficient * b.coefficient, a.scale + b.scale));
+}
+
+export function sumDecimals(values: readonly (number | string)[]): number {
+  if (!values.length) return 0;
+  const parts = values.map(decimalParts);
+  const scale = Math.max(...parts.map((part) => part.scale));
+  const total = parts.reduce(
+    (sum, part) => sum + part.coefficient * 10n ** BigInt(scale - part.scale),
+    0n,
+  );
+  return Number(decimalText(total, scale));
+}
+
+export function formatDecimalFixed(value: number | string, places: number): string {
+  if (!Number.isInteger(places) || places < 0 || places > 12)
+    throw new Error("Ondalık basamak sayısı desteklenmiyor.");
+  const { coefficient, scale } = decimalParts(value);
+  const negative = coefficient < 0n;
+  const absolute = negative ? -coefficient : coefficient;
+  let rounded: bigint;
+  if (scale <= places) rounded = absolute * 10n ** BigInt(places - scale);
+  else {
+    const divisor = 10n ** BigInt(scale - places);
+    rounded = absolute / divisor;
+    if ((absolute % divisor) * 2n >= divisor) rounded += 1n;
+  }
+  const signed = negative ? -rounded : rounded;
+  const text = decimalText(signed, places);
+  return text;
+}
+
 export function compareDecimal(left: number | string, right: number | string): number {
   const { left: a, right: b } = alignDecimals(left, right);
   return a < b ? -1 : a > b ? 1 : 0;
