@@ -19,13 +19,15 @@ const parseMeta = parseQuote;
 
 // ─── Market Indexes ─────────────────────────────────────────────────────────
 
-type IndexData = {
+export type IndexData = {
   source: "Yahoo Finance";
   asOf: string;
   fetchedAt: string;
   name: string;
   symbol: string;
   value: number;
+  valueText?: string;
+  unit: string;
   change: number;
   changePercent: number;
   prevClose: number;
@@ -33,13 +35,13 @@ type IndexData = {
   low: number;
 };
 
-const INDEX_SYMBOLS: { name: string; symbol: string }[] = [
-  { name: "BIST 100", symbol: "XU100.IS" },
-  { name: "S&P 500", symbol: "^GSPC" },
-  { name: "NASDAQ", symbol: "^IXIC" },
-  { name: "DOLAR/TL", symbol: "USDTRY=X" },
-  { name: "ALTIN", symbol: "GC=F" },
-  { name: "EUR/TRY", symbol: "EURTRY=X" },
+const INDEX_SYMBOLS = [
+  { name: "BIST 100", symbol: "XU100.IS", unit: "puan" },
+  { name: "S&P 500", symbol: "^GSPC", unit: "puan" },
+  { name: "NASDAQ", symbol: "^IXIC", unit: "puan" },
+  { name: "DOLAR/TL", symbol: "USDTRY=X", unit: "TRY/USD" },
+  { name: "Altın (COMEX)", symbol: "GC=F", unit: "USD/troy oz" },
+  { name: "EUR/TRY", symbol: "EURTRY=X", unit: "TRY/EUR" },
 ];
 
 export const fetchIndexes = createServerFn({ method: "GET" })
@@ -48,8 +50,7 @@ export const fetchIndexes = createServerFn({ method: "GET" })
     const results = await Promise.allSettled(
       INDEX_SYMBOLS.map(async (idx) => {
         const result = await yfFetch(idx.symbol);
-        const meta = parseMeta(result);
-        if (!meta) return null;
+        const meta = parseMeta(result, idx.symbol);
         const { change, changePercent } = meta;
         return {
           source: meta.source,
@@ -58,6 +59,8 @@ export const fetchIndexes = createServerFn({ method: "GET" })
           name: idx.name,
           symbol: idx.symbol,
           value: meta.price,
+          valueText: meta.decimalText?.regularMarketPrice,
+          unit: idx.unit,
           change,
           changePercent,
           prevClose: meta.prevClose,
@@ -66,15 +69,10 @@ export const fetchIndexes = createServerFn({ method: "GET" })
         } as IndexData;
       }),
     );
-    const indexes = results
-      .filter(
-        (r): r is PromiseFulfilledResult<IndexData | null> =>
-          r.status === "fulfilled",
-      )
-      .map((r) => r.value)
-      .filter(Boolean) as IndexData[];
-    if (!indexes.length) throw new Error("Endeks verisi alınamadı.");
-    return indexes;
+    return INDEX_SYMBOLS.map((identity, index) => {
+      const result = results[index];
+      return { ...identity, quote: result.status === "fulfilled" ? result.value : null };
+    });
   });
 
 // ─── BIST Stocks (Genişletilmiş) ───────────────────────────────────────────
@@ -85,7 +83,7 @@ import { BIST_SYMBOLS, GLOBAL_SYMBOLS } from "./instruments";
 export { BIST_SYMBOLS, GLOBAL_SYMBOLS } from "./instruments";
 
 function formatYfSymbol(sym: string): string {
-  if (GLOBAL_SYMBOLS.includes(sym)) return sym;
+  if (GLOBAL_SYMBOLS.includes(sym) || INDEX_SYMBOLS.some(({ symbol }) => symbol === sym)) return sym;
   return sym.includes(".") ? sym : `${sym}.IS`;
 }
 

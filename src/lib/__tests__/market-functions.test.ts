@@ -27,6 +27,7 @@ vi.mock("../market-feed", async (importOriginal) => {
 import {
   BIST_SYMBOLS,
   fetchBistData,
+  fetchIndexes,
   fetchSingleStock,
   fetchStockHistory,
   fetchSingleAiAnalysis,
@@ -190,6 +191,23 @@ describe("market server functions", () => {
   it("passes the requested intraday interval independently from the history range", async () => {
     await fetchStockHistory({ data: { symbol: "MGROS", range: "1d", interval: "5m" } });
     expect(provider).toHaveBeenCalledWith("MGROS.IS", "1d", "5m", "history");
+  });
+
+  it("retains all six market identities when index quotes fail independently", async () => {
+    provider.mockImplementation(async (symbol: string) => {
+      if (symbol === "^IXIC") throw new Error("rate limited");
+      return chart(symbol);
+    });
+    const tiles = await fetchIndexes({});
+    expect(tiles.map(({ symbol }) => symbol)).toEqual(["XU100.IS", "^GSPC", "^IXIC", "USDTRY=X", "GC=F", "EURTRY=X"]);
+    expect(tiles[2]).toMatchObject({ symbol: "^IXIC", quote: null });
+    expect(tiles[4]).toMatchObject({ symbol: "GC=F", unit: "USD/troy oz", quote: { value: 100 } });
+    provider.mockReset();
+    provider.mockImplementation(async (symbol) => chart(symbol));
+    for (const { symbol } of tiles) {
+      expect((await fetchSingleStock({ data: { symbol } })).symbol).toEqual(symbol);
+    }
+    expect(provider.mock.calls).toEqual(tiles.map(({ symbol }) => [symbol]));
   });
 
   it("requests market card history with the provider's exact index, FX and commodity symbols", async () => {

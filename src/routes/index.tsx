@@ -24,8 +24,8 @@ import { formatShareVolume } from "@/lib/decimal";
 import { rankTopMovers } from "@/lib/screener-rules";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchIndexes, fetchNews } from "@/lib/ai.functions";
-import { useQuery } from "@tanstack/react-query";
-import type { StockData } from "@/lib/ai.functions";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { IndexData, StockData } from "@/lib/ai.functions";
 
 type DisplayItem = {
   symbol: string;
@@ -79,7 +79,11 @@ export const Route = createFileRoute("/")({
   component: Dashboard,
 });
 
+type IndexTile = { name: string; symbol: string; unit: string; quote: IndexData | null; retained: boolean };
+const indexesKey = ["indexes"] as const;
+
 function Dashboard() {
+  const queryClient = useQueryClient();
   const fetchIdx = useServerFn(fetchIndexes);
 
   const fetchNewsFn = useServerFn(fetchNews);
@@ -92,8 +96,15 @@ function Dashboard() {
     dataUpdatedAt: indexUpdatedAt,
     refetch: refreshIndexes,
   } = useQuery({
-    queryKey: ["indexes"],
-    queryFn: () => fetchIdx({}),
+    queryKey: indexesKey,
+    queryFn: async (): Promise<IndexTile[]> => {
+      const fresh = await fetchIdx({});
+      const previous = queryClient.getQueryData<IndexTile[]>(indexesKey);
+      return fresh.map((tile) => {
+        const retained = tile.quote ? null : previous?.find(({ symbol }) => symbol === tile.symbol)?.quote;
+        return { ...tile, quote: tile.quote ?? retained ?? null, retained: Boolean(retained) };
+      });
+    },
     staleTime: 60_000,
     refetchInterval: 120_000,
     throwOnError: false,
@@ -123,14 +134,7 @@ function Dashboard() {
         : [],
     [bistData],
   );
-  const displayIndexes = indexes;
-
-  const formatVal = (name: string, val: number) => {
-    if (name.includes("DOLAR") || name.includes("EUR")) return val.toFixed(4);
-    if (name.includes("ALTIN"))
-      return val.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
-    return val.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
-  };
+  const indexPrices = indexes.flatMap(({ quote }) => quote ? [quote] : []);
 
   // Sektör analizi
   const sectors = useMemo(() => {
@@ -218,16 +222,16 @@ function Dashboard() {
       </section>
 
       <HomeMarketStatus
-        provider={market.data?.source ?? indexes[0]?.source}
+        provider={market.data?.source ?? indexPrices[0]?.source}
         stocks={{ ...market, hasData: bistData.length > 0 }}
         indexes={{
           dataUpdatedAt: indexUpdatedAt,
-          hasData: indexes.length > 0,
+          hasData: indexPrices.length > 0,
           isLoading: loadingIdx,
           isError: indexError,
         }}
         oldestStockPrice={market.asOf}
-        indexPrices={indexes}
+        indexPrices={indexPrices}
         missingSymbols={market.unavailableSymbols}
         isRefreshing={market.isFetching || fetchingIdx}
         onRefresh={() => {
@@ -235,7 +239,7 @@ function Dashboard() {
         }}
       />
       {/* Endeksler */}
-      {(loadingIdx || displayIndexes.length > 0) && (
+      {(loadingIdx || indexes.length > 0) && (
         <TooltipProvider delayDuration={250}>
           <section className="market-strip" aria-label="Endeksler ve kurlar">
             {loadingIdx &&
@@ -246,21 +250,25 @@ function Dashboard() {
                   <div className="mt-2 h-3 w-1/3 animate-pulse rounded bg-secondary" />
                 </div>
               ))}
-            {displayIndexes.map((idx) => {
-              const up = idx.changePercent >= 0;
+            {indexes.map((idx) => {
+              const quote = idx.quote;
+              const up = quote ? quote.changePercent >= 0 : false;
               return (
                 <div key={idx.name} className="market-tile">
-                  <div className="market-tile-name">{idx.name}</div>
+                  <Link to="/grafik" search={{ symbol: idx.symbol }} className="market-tile-name">{idx.name}</Link>
                   <div className="market-tile-body">
                     <div>
                       <div className="market-tile-price">
-                        {formatVal(idx.name, idx.value)}
+                        {quote ? (quote.valueText ?? String(quote.value)).replace(".", ",") : "—"} <small className="text-xs">{idx.unit}</small>
                       </div>
-                      <div
-                        className={`market-tile-change ${up ? "text-success" : "text-destructive"}`}
+                      {quote && <div
+                        className={"market-tile-change " + (up ? "text-success" : "text-destructive")}
                       >
-                        <span aria-hidden="true">{up ? "▲" : "▼"}</span>{" "}
-                        {dailyChange.format(idx.changePercent / 100)}
+                        {quote.changePercent >= 0 ? "+" : ""}{String(quote.changePercent).replace(".", ",")}%
+                      </div>}
+                      <div className="text-xs text-muted-foreground">
+                        {quote ? <time dateTime={quote.asOf}>{new Date(quote.asOf).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</time> : "Fiyat alınamadı"}
+                        {quote && (idx.retained || indexError) ? " · Yenilenemedi" : ""}
                       </div>
                     </div>
                     <MarketCardTrend symbol={idx.symbol} name={idx.name} />
