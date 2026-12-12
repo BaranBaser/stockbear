@@ -45,7 +45,7 @@ brief. The historical ID registers remain in Git:
 | 30 | IN_PROGRESS | Kronos default off and response validation retained. Real input contract, recency and external service evidence open. |
 | 31 | TESTED | Report shows model base/time separately, equal states are neutral, PDF/PNG downloads verified with fixtures. |
 | 32 | IN_PROGRESS | Historical owner RLS migration and tests restored. No local PostgreSQL rerun, application sync or real two-account/device check. |
-| 33 | TODO | Versioned import, conflict preview, rollback and account deletion. |
+| 33 | IN_PROGRESS | Version 1 JSON backup import validates known data/preferences schemas, previews overwritten keys, revalidates stale state, and rolls back earlier writes on storage failure. Account deletion remains unsupported without verified server ownership APIs. |
 | 34 | IN_PROGRESS | Existing portfolio restrictions retained. Audited accounting and multi-asset portfolio open. |
 | 35 | IN_PROGRESS | Durable local history separation, cross-tab claim locking, freshness/creation guard, supported-unit input and enable refresh. Full delivery and genuine device testing open. |
 | 36 | BLOCKED | No verified scheduler, provider, or real delivery environment. |

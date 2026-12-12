@@ -15,6 +15,7 @@ import {
   SlidersHorizontal,
   Sun,
   Trash2,
+  Upload,
   UserRound,
   Wifi,
   WifiOff,
@@ -23,7 +24,13 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { LocalDataNotice } from "@/components/LocalDataNotice";
 import { clearAppCache, clearAppData } from "@/lib/local-data";
-import { exportLocalRecords, usePreferences } from "@/lib/preferences";
+import {
+  exportLocalRecords,
+  previewLocalImport,
+  restoreLocalImport,
+  usePreferences,
+  type LocalImportPlan,
+} from "@/lib/preferences";
 import {
   reloadLocalData,
   useAlarmHistory,
@@ -279,12 +286,16 @@ function NotificationSettings() {
 }
 
 function DataSettings() {
+  const preferences = usePreferences();
   const watch = useWatchlist();
   const portfolio = usePortfolio();
   const alarms = useAlarms();
   const history = useAlarmHistory();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
+  const [importPlan, setImportPlan] = useState<LocalImportPlan>();
+  const [importName, setImportName] = useState("");
+  const [importError, setImportError] = useState("");
   const download = () => {
     try {
       const content = exportLocalRecords(localStorage);
@@ -321,6 +332,46 @@ function DataSettings() {
       );
     } finally {
       reloadLocalData();
+      setBusy(false);
+    }
+  };
+  const selectBackup = async (file?: File) => {
+    setImportPlan(undefined);
+    setImportName("");
+    setImportError("");
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setImportError("Yedek dosyası 5 MB sınırını aşıyor.");
+      return;
+    }
+    try {
+      const plan = previewLocalImport(await file.text(), localStorage);
+      setImportPlan(plan);
+      setImportName(file.name);
+    } catch {
+      setImportError("Yedek dosyası okunamadı.");
+    }
+  };
+  const restore = () => {
+    if (!importPlan || importPlan.invalid.length) return;
+    const overwrite = importPlan.conflicts.length;
+    if (!window.confirm(
+      `${Object.keys(importPlan.records).length} yerel kayıt içe aktarılacak. ${overwrite} mevcut kayıt üzerine yazılacak; yedekte olmayan kayıtlar korunacak. Devam edilsin mi?`,
+    )) return;
+    setBusy(true);
+    try {
+      restoreLocalImport(importPlan, localStorage);
+      reloadLocalData();
+      preferences.reload();
+      queryClient.clear();
+      setImportPlan(undefined);
+      setImportName("");
+      toast.success("Yedek yerel kayıtlara geri yüklendi.");
+    } catch {
+      reloadLocalData();
+      preferences.reload();
+      toast.error("Yedek uygulanamadı. Mevcut kayıtları kontrol et.");
+    } finally {
       setBusy(false);
     }
   };
@@ -377,6 +428,27 @@ function DataSettings() {
             <Download className="w-4 h-4" />
             Yedeği indir
           </button>
+          <label className={`${secondaryClass} mt-2 inline-flex cursor-pointer items-center gap-2`}>
+            <Upload className="w-4 h-4" />
+            Yedek dosyası seç
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              aria-label="JSON yedek dosyası seç"
+              disabled={busy}
+              onChange={(event) => void selectBackup(event.currentTarget.files?.[0])}
+            />
+          </label>
+          {importName && importPlan && (
+            <div className="mt-3 rounded-lg border border-border p-3 text-xs space-y-2" aria-live="polite">
+              <p>{importName}: {Object.keys(importPlan.records).length} kayıt önizlendi; {importPlan.conflicts.length} mevcut kayıt çakışıyor.</p>
+              {importPlan.conflicts.length > 0 && <p>Üzerine yazılacak kayıtlar: {importPlan.conflicts.join(", ")}</p>}
+              {importPlan.invalid.map((message) => <p key={message} role="alert" className="text-destructive">{message}</p>)}
+              {!importPlan.invalid.length && <button className={buttonClass} disabled={busy} onClick={restore}>Önizlemeyi geri yükle</button>}
+            </div>
+          )}
+          {importError && <p role="alert" className="mt-2 text-xs text-destructive">{importError}</p>}
         </div>
       </SettingsCard>
       <section className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5">
