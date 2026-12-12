@@ -218,6 +218,40 @@ describe("market feed", () => {
     expect(failing).toHaveBeenCalledTimes(2);
   });
 
+  it("uses valid history without current quote metadata and keeps the caches independent", async () => {
+    const { meta: _meta, ...history } = chart();
+    const fetcher = vi.fn(async () => Response.json({ chart: { result: [history] } }));
+    const client = createYahooClient(fetcher);
+    await expect(client("THYAO.IS")).rejects.toThrow();
+    const result = await client("THYAO.IS", "1d", "1d", "history");
+    expect(parseHistory(result).map((bar) => bar.close)).toEqual([100, 103]);
+    await client("THYAO.IS", "1d", "1d", "history");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await expect(client("THYAO.IS")).rejects.toThrow();
+  });
+
+  it("rejects known wrong BIST currencies and explicit history identity mismatches", async () => {
+    const base = chart();
+    const wrongCurrency = { ...base, meta: { ...base.meta, currency: "USD" } };
+    expect(() => parseQuote(wrongCurrency, "THYAO.IS")).toThrow("TRY değil");
+    for (const result of [wrongCurrency, chart("AKBNK.IS")]) {
+      const client = createYahooClient(async () => Response.json({ chart: { result: [result] } }));
+      await expect(client("THYAO.IS", "1d", "1d", "history")).rejects.toThrow();
+    }
+  });
+
+  it("preserves observation and original fetch timestamps for a cached HTTP 200", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
+    const load = createYahooClient(async () => Response.json({ chart: { result: [chart()] } }));
+    const first = parseQuote(await load("THYAO.IS"));
+    await vi.advanceTimersByTimeAsync(30_000);
+    const second = parseQuote(await load("THYAO.IS"));
+    expect(first.fetchedAt).toBe("2026-12-10T12:00:00.000Z");
+    expect(first.asOf).toBe(new Date(chart().meta.regularMarketTime * 1000).toISOString());
+    expect(second).toEqual(first);
+  });
+
   it("expires cached data and keeps history ranges separate", async () => {
     vi.useFakeTimers();
     const fetcher = vi.fn(

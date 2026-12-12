@@ -6,6 +6,7 @@ import {
   createYahooClient,
   parseQuote,
   parseHistory,
+  readMarketCurrency,
   collectQuotes,
   stockInput,
   historyInput,
@@ -49,10 +50,7 @@ export const fetchIndexes = createServerFn({ method: "GET" })
         const result = await yfFetch(idx.symbol);
         const meta = parseMeta(result);
         if (!meta) return null;
-        const change = meta.price - meta.prevClose;
-        const changePercent = meta.prevClose
-          ? (change / meta.prevClose) * 100
-          : 0;
+        const { change, changePercent } = meta;
         return {
           source: meta.source,
           asOf: meta.asOf,
@@ -116,7 +114,7 @@ export const fetchStockHistory = createServerFn({ method: "GET" })
   .validator((input: unknown) => historyInput.parse(input ?? {}))
   .handler(async ({ data }) => {
     const index = INDEX_SYMBOLS.find(({ symbol }) => symbol === data.symbol);
-    return parseHistory(await yfFetch(index?.symbol ?? formatYfSymbol(data.symbol), data.range, data.interval));
+    return parseHistory(await yfFetch(index?.symbol ?? formatYfSymbol(data.symbol), data.range, data.interval, "history"));
   });
 
 import { loadNews, loadCalendar } from "./content-feed";
@@ -154,13 +152,14 @@ export const fetchSingleAiAnalysis = createServerFn({ method: "GET" })
       .parse(input ?? {}),
   )
   .handler(async ({ data }) => {
-    const chart = await yfFetch(formatYfSymbol(data.symbol), "5y");
+    const fullSymbol = formatYfSymbol(data.symbol);
+    const chart = await yfFetch(fullSymbol, "5y", "1d", "history");
     const history = parseHistory(chart);
     const analysis = await runAIEngine(
       history,
       data.symbol,
       data.dataCount,
-      parseMeta(chart).currency,
+      readMarketCurrency(chart.meta, fullSymbol),
     );
     return { symbol: data.symbol, analysis };
   });
@@ -182,13 +181,13 @@ const scanLoader = createResourceLoader(async (key: string) => {
   return scanPage(
     universe,
     async (fullSymbol) => {
-      const chart = await yfFetch(fullSymbol, "3mo");
+      const chart = await yfFetch(fullSymbol, "3mo", "1d", "history");
       const history = parseHistory(chart);
       if (history.length < 50) throw new Error("Yeterli geçmiş yok.");
       const symbol = fullSymbol.replace(/\.IS$/, "");
       const analysis = runSimpleTechnicalEngine(history, symbol);
       return analysis.decision === "AL" || analysis.decision === "SAT"
-        ? { symbol, currency: parseMeta(chart).currency, analysis }
+        ? { symbol, currency: readMarketCurrency(chart.meta, fullSymbol), analysis }
         : null;
     },
     offset,

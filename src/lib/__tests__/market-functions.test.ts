@@ -189,7 +189,7 @@ describe("market server functions", () => {
 
   it("passes the requested intraday interval independently from the history range", async () => {
     await fetchStockHistory({ data: { symbol: "MGROS", range: "1d", interval: "5m" } });
-    expect(provider).toHaveBeenCalledWith("MGROS.IS", "1d", "5m");
+    expect(provider).toHaveBeenCalledWith("MGROS.IS", "1d", "5m", "history");
   });
 
   it("requests market card history with the provider's exact index, FX and commodity symbols", async () => {
@@ -207,7 +207,7 @@ describe("market server functions", () => {
       ),
     );
     expect(provider.mock.calls).toEqual(
-      symbols.map((symbol) => [symbol, "1mo", "1d"]),
+      symbols.map((symbol) => [symbol, "1mo", "1d", "history"]),
     );
   });
 });

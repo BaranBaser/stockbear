@@ -164,46 +164,40 @@ function KarsilastirPage() {
   const fetchHistory = useServerFn(fetchStockHistory);
 
   const queryFn = useCallback(
-    async (s: string) => {
-      try {
-        const r = await fetchHistory({ data: { symbol: s, range: "6mo" } });
-        return r ?? [];
-      } catch (e) {
-        console.warn("fetchComparisonHistory error:", e);
-        return [];
-      }
-    },
+    (symbol: string) => fetchHistory({ data: { symbol, range: "6mo" } }),
     [fetchHistory],
   );
 
-  const { data: hist0 = [], isLoading: loading0 } = useQuery({
+  const { data: hist0 = [], isLoading: loading0, isError: historyError0, refetch: refreshHistory0 } = useQuery({
     queryKey: ["stock-history", symbols[0], "6mo"],
     queryFn: () => queryFn(symbols[0]),
     staleTime: 300_000,
     throwOnError: false,
     enabled: symbols.length > 0,
   });
-  const { data: hist1 = [], isLoading: loading1 } = useQuery({
+  const { data: hist1 = [], isLoading: loading1, isError: historyError1, refetch: refreshHistory1 } = useQuery({
     queryKey: ["stock-history", symbols[1], "6mo"],
     queryFn: () => queryFn(symbols[1]),
     staleTime: 300_000,
     throwOnError: false,
     enabled: symbols.length > 1,
   });
-  const { data: hist2 = [], isLoading: loading2 } = useQuery({
+  const { data: hist2 = [], isLoading: loading2, isError: historyError2, refetch: refreshHistory2 } = useQuery({
     queryKey: ["stock-history", symbols[2], "6mo"],
     queryFn: () => queryFn(symbols[2]),
     staleTime: 300_000,
     throwOnError: false,
     enabled: symbols.length > 2,
   });
-  const { data: hist3 = [], isLoading: loading3 } = useQuery({
+  const { data: hist3 = [], isLoading: loading3, isError: historyError3, refetch: refreshHistory3 } = useQuery({
     queryKey: ["stock-history", symbols[3], "6mo"],
     queryFn: () => queryFn(symbols[3]),
     staleTime: 300_000,
     throwOnError: false,
     enabled: symbols.length > 3,
   });
+  const historyErrors = [historyError0, historyError1, historyError2, historyError3];
+  const refreshHistories = [refreshHistory0, refreshHistory1, refreshHistory2, refreshHistory3];
   const allHistories = [hist0, hist1, hist2, hist3];
   const histories = allHistories.slice(0, symbols.length);
   const historiesLoading = [loading0, loading1, loading2, loading3]
@@ -349,7 +343,18 @@ function KarsilastirPage() {
           </div>
         )}
         {symbols.map((s, i) => (
-          <StockRow key={s} symbol={s} index={i} history={histories[i] || []} />
+          <div key={s} className="min-w-0 space-y-2">
+            {historyErrors[i] && (
+              <MarketDataStatus
+                isError
+                hasData={histories[i].length > 0}
+                asOf={histories[i].at(-1)?.date}
+                onRetry={refreshHistories[i]}
+                label={s + " geçmiş verisi"}
+              />
+            )}
+            <StockRow symbol={s} index={i} history={histories[i]} />
+          </div>
         ))}
       </div>
 
